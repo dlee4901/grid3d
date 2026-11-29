@@ -18,15 +18,15 @@ public class Entity : INameId
         Cost = cost;
     }
     
-    public static Entity Create(EntityConfig config, int playerController)
+    public static Entity Create(EntityConfig config, int playerController, int side, GridDirectionFacing facing)
     {
         var entity = new Entity(config.Id, config.Cost)
         {
-            Facing = playerController == 2 ? GridDirectionFacing.South : GridDirectionFacing.North
+            Facing = facing
         };
         entity.AddComponent(new HealthComponent(config.Health));
         entity.AddComponent(new AbilityComponent(config.Abilities));
-        entity.AddComponent(new ControlComponent(playerController));
+        entity.AddComponent(new ControlComponent(playerController, side));
         entity.AddComponent(new StatusComponent(config.Statuses));
         return entity;
     }

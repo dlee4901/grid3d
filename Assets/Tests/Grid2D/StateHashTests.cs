@@ -8,7 +8,7 @@ public class StateHashTests
     {
         var executor = TestGame.Start(TestContent.Step, TestContent.Cheap);
         executor.Apply(new AbilityCommand(1, TestContent.Step, TestGame.Player1Position, new[] { 1 }, elapsedMs: 1500));
-        executor.Apply(new PassCommand(2, 2500));
+        executor.Apply(new EndTurnCommand(2, 2500));
         executor.Apply(new AbilityCommand(1, TestContent.Step, 1, new[] { 2 }));
         return executor;
     }
@@ -52,7 +52,7 @@ public class StateHashTests
         var executor = TestGame.Start(TestContent.Step, TestContent.Cheap);
         var count = executor.Log.Count;
         var hash = executor.StateHash;
-        Assert.IsFalse(executor.Apply(new PassCommand(2)));
+        Assert.IsFalse(executor.Apply(new EndTurnCommand(2)));
         Assert.AreEqual(count, executor.Log.Count);
         Assert.AreEqual(hash, executor.StateHash);
     }
@@ -97,7 +97,7 @@ public class StateHashTests
         {
             var executor = TestGame.Start(TestContent.Cheap, TestContent.Cheap);
             executor.State.SpendTime(1, 1);
-            executor.Apply(new PassCommand(1));
+            executor.Apply(new EndTurnCommand(1));
             Assert.AreEqual(1, errors.Count);
             StringAssert.Contains("outside a command", errors[0]);
         }

@@ -6,6 +6,7 @@ public sealed class TooltipContent
 {
     public string Title;
     public int? Cooldown;
+    public int? Cost;
     public GlyphShape Glyph;
     public string Body;
     public readonly Dictionary<string, TooltipContent> Links = new();
@@ -13,7 +14,6 @@ public sealed class TooltipContent
 
 public static class TooltipText
 {
-    private static readonly string ValueColor = ColorUtility.ToHtmlStringRGB(new Color32(255, 216, 128, 255));
     private static readonly string BuffedColor = ColorUtility.ToHtmlStringRGB(new Color32(128, 232, 128, 255));
     private static readonly string NerfedColor = ColorUtility.ToHtmlStringRGB(new Color32(255, 128, 112, 255));
     private static readonly string LinkColor = ColorUtility.ToHtmlStringRGB(new Color32(176, 216, 255, 255));
@@ -65,22 +65,35 @@ public static class TooltipText
     }
 
     public static TooltipContent ForEntity(Entity entity)
-        => new() { Title = entity.Id, Body = Kind("Unit") };
+    {
+        var content = new TooltipContent { Title = entity.Id, Body = Kind("Unit") };
+        if (IdRegistry<EntityConfig>.TryGet(entity.Id, out var config) && config.Cost > 0) content.Cost = config.Cost;
+        return content;
+    }
 
-    public static TooltipContent ForTerrain(TerrainType terrain, GridState state, int turns)
+    public static TooltipContent ForTerrain(TerrainType terrain, GridState state, int turns, bool captureZone = false)
     {
         IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config);
         var content = new TooltipContent { Title = Title(config) };
-        var kind = turns > 0 ? $"{Kind("Terrain")}{Separator}{Kind("Fades in")} {Value(ValueColor, turns.ToString())} {Kind("turns")}" : Kind("Terrain");
+        var kind = turns > 0 ? $"{Kind("Terrain")}{Separator}{Kind("Fades in")} {turns} {Kind("turns")}" : Kind("Terrain");
         content.Body = $"{kind}\n{Body(config, state, null, content)}";
+        if (captureZone) content.Body += $"\n\n{Kind("Capture Zone")}\n{CaptureRules(state.Definition)}";
         return content;
+    }
+
+    private static string CaptureRules(GridDefinition definition)
+    {
+        var owners = definition.Format.HasTeammates() ? "your team's units" : "your units";
+        return $"If only {owners} are in the zone at the start of your turn, you gain a hold. " +
+               $"Reach {definition.CaptureTurns} holds in a row to win. " +
+               "Any other unit in the zone resets your count.";
     }
 
     private static TooltipContent TurnBreakdown(int rounds, int players, int turns)
         => new()
         {
             Title = Count(turns, "turn"),
-            Body = $"{Value(ValueColor, rounds.ToString())}  {Plural(rounds, "round")}\n{Value(ValueColor, $"×{players}")}  {Plural(players, "player")}"
+            Body = $"{rounds}  {Plural(rounds, "round")}\n×{players}  {Plural(players, "player")}"
         };
 
     private static string Count(int count, string noun) => $"{count} {Plural(count, noun)}";
@@ -102,14 +115,14 @@ public static class TooltipText
                 if (turns <= 0) return name;
                 var turnsId = $"val:{token}";
                 content.Links[turnsId] = TurnBreakdown(terrainEffect.Rounds, state.Definition.PlayerCount, turns);
-                return $"{name} {Link(turnsId, ValueColor, turns.ToString())}";
+                return $"{name} {Link(turnsId, LinkColor, turns.ToString())}";
             }
             if (caster != null && effect is DamageEffect damage && damage.Amount.TryGetConstant(out var baseAmount))
             {
                 var roll = DamageBreakdown.ForCaster(state, caster, baseAmount);
                 var id = $"val:{token}";
                 content.Links[id] = Breakdown(token, roll);
-                var color = roll.Amount > baseAmount ? BuffedColor : roll.Amount < baseAmount ? NerfedColor : ValueColor;
+                var color = roll.Amount > baseAmount ? BuffedColor : roll.Amount < baseAmount ? NerfedColor : LinkColor;
                 return Link(id, color, roll.Amount.ToString());
             }
             if (!effect.TryGetValueRange(state, out var min, out var max)) return $"{{{token}}}";
@@ -120,14 +133,14 @@ public static class TooltipText
                 content.Links[id] = ForStatusConfig(statusConfig, state);
                 return Link(id, LinkColor, $"{value} {statusConfig.DisplayName ?? statusConfig.Id}");
             }
-            return Value(ValueColor, value);
+            return value;
         });
 
     private static TooltipContent Breakdown(string token, DamageRoll roll)
     {
-        var lines = new List<string> { $"{Value(ValueColor, roll.BaseAmount.ToString())}  base" };
+        var lines = new List<string> { $"{roll.BaseAmount}  base" };
         foreach (var (source, delta) in roll.Modifiers)
-            lines.Add($"{Value(delta >= 0 ? BuffedColor : NerfedColor, delta >= 0 ? $"+{delta}" : delta.ToString())}  {SourceName(source)}");
+            lines.Add($"{(delta >= 0 ? $"+{delta}" : delta.ToString())}  {SourceName(source)}");
         return new TooltipContent { Title = $"{Humanize(token)} {roll.Amount}", Body = string.Join("\n", lines) };
     }
 
@@ -143,7 +156,6 @@ public static class TooltipText
 
     private static string Kind(string text) => $"<color=#{KindColor}>{text}</color>";
 
-    private static string Value(string color, string text) => $"<color=#{color}>{text}</color>";
 
     private static string Link(string id, string color, string text) => $"<link=\"{id}\"><color=#{color}>{text}</color></link>";
 }

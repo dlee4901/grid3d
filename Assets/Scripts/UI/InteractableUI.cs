@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Serialization;
-using UnityEngine.UI;
 
 public class InteractableUI : LoggableBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
@@ -16,11 +15,6 @@ public class InteractableUI : LoggableBehaviour, IPointerEnterHandler, IPointerE
     [FormerlySerializedAs("_hoverTriggerTime")]
     [SerializeField] private float _holdTime = 0.5f;
 
-    [Header("Overlay Colors")]
-    [SerializeField] private Color32 _defaultOverlayColor = new Color32(255, 255, 255, 0);
-    [SerializeField] private Color32 _hoverOverlayColor = new Color32(255, 255, 255, 5);
-    [SerializeField] private Color32 _pressOverlayColor = new Color32(0, 0, 0, 10);
-
     [Header("Visual Scales")]
     [SerializeField] private float _hoverScale = 1f;
     [SerializeField] private float _pressScale = 1f;
@@ -32,7 +26,8 @@ public class InteractableUI : LoggableBehaviour, IPointerEnterHandler, IPointerE
         set => _holdTime = value;
     }
 
-    private Image _overlayImage;
+    private ButtonFrame _frame;
+    private bool _started;
     private Vector3 _baseScale = Vector3.one;
 
     private bool _inside;
@@ -42,15 +37,9 @@ public class InteractableUI : LoggableBehaviour, IPointerEnterHandler, IPointerE
 
     private void Start()
     {
-        var child = new GameObject("Overlay").AddComponent<Image>();
-        child.rectTransform.anchorMin = new Vector2(0, 0);
-        child.rectTransform.anchorMax = new Vector2(1, 1);
-        child.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 0);
-        child.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 0);
-        child.transform.SetParent(transform, false);
-        _overlayImage = child.GetComponent<Image>();
-        _overlayImage.raycastTarget = false;
+        _frame = GetComponentInChildren<ButtonFrame>(true);
         _baseScale = transform.localScale;
+        _started = true;
         ApplyVisual();
     }
 
@@ -109,8 +98,8 @@ public class InteractableUI : LoggableBehaviour, IPointerEnterHandler, IPointerE
 
     private void ApplyVisual()
     {
-        if (_overlayImage == null) return;
-        _overlayImage.color = _pressed ? _pressOverlayColor : _inside ? _hoverOverlayColor : _defaultOverlayColor;
+        if (!_started) return;
+        if (_frame != null) _frame.SetPressed(_pressed);
         ChangeScale(_pressed ? _pressScale : _inside ? _hoverScale : 1f);
     }
 

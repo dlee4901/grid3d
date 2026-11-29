@@ -14,25 +14,25 @@ public class LockstepSessionTests
 
     private static GridDefinition FindMap(string id) => id == Map.Id ? Map : null;
 
-    private static Peer CreatePeer(LoopbackLink link, string playerId, bool isHost, TeamData team)
+    private static Peer CreatePeer(LoopbackLink link, string playerId, bool isHost, TeamData team, TimeRange? timeRange = null)
     {
         var peer = new Peer { Link = link };
-        peer.Session = new LockstepSession(link, playerId, isHost, isHost ? Map.Id : null, FindMap, team);
+        peer.Session = new LockstepSession(link, playerId, isHost, isHost ? Map.Id : null, FindMap, team, timeRange);
         peer.Session.MatchStarted += setup =>
         {
-            peer.Executor = TurnExecutor.ForDefinition(FindMap(setup.MapId));
+            peer.Executor = TurnExecutor.ForDefinition(FindMap(setup.MapId), setup.StartingTimeMs);
             foreach (var command in setup.SeedCommands()) peer.Executor.Apply(command);
             peer.Session.Attach(peer.Executor);
         };
         return peer;
     }
 
-    private static (Peer host, Peer guest) Connect(TeamData guestTeam = null)
+    private static (Peer host, Peer guest) Connect(TeamData guestTeam = null, TimeRange? hostRange = null, TimeRange? guestRange = null)
     {
         var (hostLink, guestLink) = LoopbackLink.CreatePair();
-        var host = CreatePeer(hostLink, "host", true, TestGame.Team(Map, TestGame.Player1Position, TestContent.Step));
+        var host = CreatePeer(hostLink, "host", true, TestGame.Team(Map, TestGame.Player1Position, TestContent.Step), hostRange);
         var guest = CreatePeer(guestLink, "guest", false,
-                               guestTeam ?? TestGame.Team(Map, TestGame.Player2Position, TestContent.Step));
+                               guestTeam ?? TestGame.Team(Map, TestGame.Player2Position, TestContent.Step), guestRange);
         host.Session.Start();
         guest.Session.Start();
         Pump(host.Link, guest.Link);
@@ -85,6 +85,25 @@ public class LockstepSessionTests
         Assert.AreEqual(host.Executor.StateHash, guest.Executor.StateHash);
         Assert.AreEqual(LockstepSession.SessionPhase.Playing, host.Session.Phase);
         Assert.AreEqual(LockstepSession.SessionPhase.Playing, guest.Session.Phase);
+    }
+
+    [Test]
+    public void OverlappingTimeRanges_StartAtTheLowestSharedTime()
+    {
+        var (host, guest) = Connect(hostRange: new TimeRange(300_000, 900_000), guestRange: new TimeRange(600_000, 1_800_000));
+        Assert.AreEqual(LockstepSession.SessionPhase.Playing, host.Session.Phase);
+        Assert.AreEqual(LockstepSession.SessionPhase.Playing, guest.Session.Phase);
+        Assert.AreEqual(600_000, host.Executor.State.GetTimeMs(1));
+        Assert.AreEqual(600_000, guest.Executor.State.GetTimeMs(2));
+    }
+
+    [Test]
+    public void DisjointTimeRanges_FailBeforeMatchStarts()
+    {
+        var (host, guest) = Connect(hostRange: new TimeRange(300_000, 600_000), guestRange: new TimeRange(900_000, 1_800_000));
+        Assert.AreEqual(LockstepSession.SessionPhase.Failed, host.Session.Phase);
+        Assert.AreEqual("time ranges do not overlap", host.Session.FailureReason);
+        Assert.IsNull(guest.Executor);
     }
 
     [Test]

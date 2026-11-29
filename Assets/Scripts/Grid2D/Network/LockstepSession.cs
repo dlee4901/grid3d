@@ -11,6 +11,7 @@ public sealed class LockstepSession
     private readonly string _hostMapId;
     private readonly Func<string, GridDefinition> _findMap;
     private readonly TeamData _localTeam;
+    private readonly TimeRange _timeRange;
 
     private string _remotePlayerId;
     private TeamData _remoteTeam;
@@ -27,7 +28,8 @@ public sealed class LockstepSession
     public event Action<string> Failed;
 
     public LockstepSession(IPeerLink link, string localPlayerId, bool isHost, string hostMapId,
-                           Func<string, GridDefinition> findMap, TeamData localTeam)
+                           Func<string, GridDefinition> findMap, TeamData localTeam,
+                           TimeRange? timeRange = null)
     {
         _link = link;
         _localPlayerId = localPlayerId;
@@ -35,6 +37,7 @@ public sealed class LockstepSession
         _hostMapId = hostMapId;
         _findMap = findMap;
         _localTeam = localTeam;
+        _timeRange = timeRange ?? TimeRange.Default;
         _link.Received += OnReceived;
     }
 
@@ -69,7 +72,7 @@ public sealed class LockstepSession
         switch (message.Type)
         {
             case NetMessageType.Hello: OnHello(message.PlayerId); break;
-            case NetMessageType.Team: OnTeam(message.Team); break;
+            case NetMessageType.Team: OnTeam(message.Team, message.TimeRange); break;
             case NetMessageType.Setup: OnSetup(message.Setup); break;
             case NetMessageType.Command: OnRemoteCommand(message); break;
         }
@@ -83,10 +86,10 @@ public sealed class LockstepSession
             return;
         }
         _remotePlayerId = playerId;
-        if (!_isHost) Send(NetMessage.ForTeam(_localTeam));
+        if (!_isHost) Send(NetMessage.ForTeam(_localTeam, _timeRange));
     }
 
-    private void OnTeam(TeamData team)
+    private void OnTeam(TeamData team, TimeRange remoteRange)
     {
         if (!_isHost || _remotePlayerId == null || _remoteTeam != null)
         {
@@ -94,7 +97,12 @@ public sealed class LockstepSession
             return;
         }
         _remoteTeam = team;
-        var setup = new MatchSetup(_hostMapId, new[] { _localPlayerId, _remotePlayerId }, new[] { _localTeam, team });
+        if (!_timeRange.TryOverlapStart(remoteRange, out var startingTimeMs))
+        {
+            Fail("time ranges do not overlap");
+            return;
+        }
+        var setup = new MatchSetup(_hostMapId, new[] { _localPlayerId, _remotePlayerId }, new[] { _localTeam, team }, startingTimeMs);
         var issue = setup.Validate(_findMap(_hostMapId));
         if (issue != null)
         {
@@ -117,6 +125,8 @@ public sealed class LockstepSession
             issue = "seats do not match the handshake";
         if (issue == null && !SamePlacements(setup.Teams[setup.SeatOf(_localPlayerId) - 1], _localTeam))
             issue = "host changed this player's team";
+        if (issue == null && !_timeRange.Contains(setup.StartingTimeMs))
+            issue = "host picked a time outside this player's range";
         if (issue != null)
         {
             Fail($"invalid setup: {issue}");

@@ -6,7 +6,7 @@ public class CommandAuthorityTests
     public void OffTurnCommand_IsRejected()
     {
         var executor = TestGame.Start(TestContent.Cheap, TestContent.Cheap);
-        Assert.IsFalse(executor.Apply(new PassCommand(2)));
+        Assert.IsFalse(executor.Apply(new EndTurnCommand(2)));
         Assert.AreEqual(1, executor.State.ActivePlayer);
     }
 

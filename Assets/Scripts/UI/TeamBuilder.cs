@@ -16,8 +16,9 @@ public class TeamBuilder : LoggableBehaviour
         public int[] Positions;
     }
 
+    private const string SceneName = "TeamBuilderScene";
     private const string NewTeamName = "New Team";
-    private const string NewTeamOption = "<align=center>+</align>";
+    public const string NewTeamOption = "<align=center>+</align>";
 
     [SerializeField] private GameBootstrap _bootstrap;
     [SerializeField] private GridManager _gridManager;
@@ -30,15 +31,15 @@ public class TeamBuilder : LoggableBehaviour
     [SerializeField] private SquarePortrait _unitCardPrefab;
     [SerializeField] private PortraitElements _unitCardElements = PortraitElements.Cost;
     [SerializeField] private float _unitCardHoldTime;
-    [SerializeField] private DropShadow.Direction _unitCardShadow = DropShadow.Direction.Right;
     [SerializeField] private ScrollRect _unitScroll;
     [SerializeField] private EntityView _entityView;
     [SerializeField] private ResolutionOrderView _resolutionOrder;
     [SerializeField] private float _dragLift = 0.5f;
     [SerializeField] private float _holdTime = 0.25f;
 
-    private static string _mapId = "8x8";
+    private static string _mapId = "KOTH_8x8";
     private static string _teamId;
+    private static bool _startNewTeam;
 
     private GridDefinition _map;
     private readonly List<DraftUnit> _units = new();
@@ -63,6 +64,15 @@ public class TeamBuilder : LoggableBehaviour
     private readonly List<SavedTeam> _teams = new();
     private readonly List<(EntityConfig Config, SquarePortrait Card)> _cards = new();
 
+    public static void OpenFor(string mapId, bool newTeam)
+    {
+        _mapId = mapId;
+        _teamId = null;
+        _startNewTeam = newTeam;
+        GameView.ReturnScene = SceneManager.GetActiveScene().name;
+        SceneManager.LoadScene(SceneName);
+    }
+
     private void Start()
     {
         _bootstrap.RegisterContent();
@@ -81,7 +91,9 @@ public class TeamBuilder : LoggableBehaviour
         BindPanel();
         var teams = TeamsForMap();
         var team = teams.Find(t => t.Id == _teamId) ?? (teams.Count > 0 ? teams[0] : null);
-        if (team != null) Open(team);
+        var startNew = _startNewTeam;
+        _startNewTeam = false;
+        if (team != null && !startNew) Open(team);
         else NewTeam();
     }
 
@@ -202,7 +214,7 @@ public class TeamBuilder : LoggableBehaviour
         var state = _gridManager.GridState;
         if (unit != null && state.GetEntity(new GridPosition(state, unit.Positions[_side - 1])) is { } placed) return placed.Facing;
         IdRegistry<EntityConfig>.TryGet(unit?.UnitId ?? armedUnitId, out var config);
-        return Entity.Create(config, _side).Facing;
+        return _map.CreateEntity(config, _side).Facing;
     }
 
     private void StartDrag(DraftUnit unit, string armedUnitId, bool fromCard)
@@ -310,15 +322,24 @@ public class TeamBuilder : LoggableBehaviour
     private void Move(DraftUnit unit, int position)
     {
         unit.Positions[_side - 1] = position;
-        if (_map.IsMirrored) unit.Positions[2 - _side] = _map.Mirror(position);
+        if (_map.IsSymmetric) CopyToOtherSeats(unit, position);
         _selected = null;
         Save();
         Rebuild();
     }
 
+    private void CopyToOtherSeats(DraftUnit unit, int position)
+    {
+        for (var seat = 1; seat <= _map.PlayerCount; seat++)
+        {
+            if (seat == _side) continue;
+            unit.Positions[seat - 1] = _map.SeatPosition(position, _side, seat);
+        }
+    }
+
     private void ToggleSide()
     {
-        _side = 3 - _side;
+        _side = _side % _map.PlayerCount + 1;
         _selected = null;
         _armedUnitId = null;
         Rebuild();
@@ -476,7 +497,7 @@ public class TeamBuilder : LoggableBehaviour
             var gridPosition = new GridPosition(state, _selected.Positions[_side - 1]);
             player.OnPositionSelected(new GridSource(state, gridPosition, state.GetEntity(gridPosition)));
         }
-        else if (_armedUnitId != null && IdRegistry<EntityConfig>.TryGet(_armedUnitId, out var config)) _entityView.ShowDetached(Entity.Create(config, _side));
+        else if (_armedUnitId != null && IdRegistry<EntityConfig>.TryGet(_armedUnitId, out var config)) _entityView.ShowDetached(_map.CreateEntity(config, _side));
         else _entityView.ShowDetached(null);
         RefreshHighlights();
         RefreshPanel();
@@ -530,15 +551,9 @@ public class TeamBuilder : LoggableBehaviour
 
     private static int CostOf(string unitId) => IdRegistry<EntityConfig>.TryGet(unitId, out var config) ? config.Cost : 0;
 
-    private static IEnumerable<GridDefinition> Maps()
-    {
-        foreach (var field in typeof(MapConfigs).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
-            if (field.GetValue(null) is GridDefinition map) yield return map;
-    }
-
     private void BindPanel()
     {
-        var maps = new List<GridDefinition>(Maps());
+        var maps = new List<GridDefinition>(MapConfigs.All());
         maps.Sort((a, b) => a.Size.CompareTo(b.Size));
         _mapDropdown.ClearOptions();
         _mapDropdown.AddOptions(maps.ConvertAll(map => map.Id));
@@ -564,7 +579,6 @@ public class TeamBuilder : LoggableBehaviour
             IdRegistry<EntityAssets>.TryGet(config.Id, out var assets);
             var card = Instantiate(_unitCardPrefab, _unitGrid);
             card.Configure(_unitCardElements);
-            card.SetShadowDirection(_unitCardShadow);
             card.Button.HoldTime = _unitCardHoldTime;
             card.Init(assets.Model2D);
             card.SetCost(config.Cost);

@@ -31,22 +31,23 @@ public class SavedTeamTests
     private static string Unit => TestContent.UnitWith(TestContent.Cheap);
 
     [Test]
-    public void PointSymmetricMap_IsMirrored()
+    public void PointSymmetricMap_IsSymmetric()
     {
         var map = Mirrored();
-        Assert.IsTrue(map.IsMirrored);
-        Assert.AreEqual(15, map.Mirror(0));
-        Assert.AreEqual(13, map.Mirror(2));
+        Assert.IsTrue(map.IsSymmetric);
+        Assert.AreEqual(15, map.SeatPosition(0, 1, 2));
+        Assert.AreEqual(13, map.SeatPosition(2, 1, 2));
+        Assert.AreEqual(2, map.SeatPosition(13, 2, 1));
     }
 
     [Test]
     public void AsymmetricSpawns_AreNotMirrored()
-        => Assert.IsFalse(Map("Test.Lopsided", new[] { 0, 1 }, new[] { 12, 13, 14, 15 }).IsMirrored);
+        => Assert.IsFalse(Map("Test.Lopsided", new[] { 0, 1 }, new[] { 12, 13, 14, 15 }).IsSymmetric);
 
     [Test]
     public void AsymmetricLayout_IsNotMirrored()
         => Assert.IsFalse(Map("Test.Holey", new[] { 0, 1, 2, 3 }, new[] { 12, 13, 14, 15 },
-            new[] { "####", "#.##", "####", "####" }).IsMirrored);
+            new[] { "####", "#.##", "####", "####" }).IsSymmetric);
 
     [Test]
     public void ForSeat_UsesThatSidesSquares_InTeamOrder()

@@ -1,24 +1,29 @@
 using UnityEngine;
 
 public enum CubeFace { Top, Side, Bottom }
-public enum HighlightType { AvailableSources, AvailableTargets, SelectionArea, EffectArea, Selected, Hover, StartingPositions, PossibleTargets, ConfirmTarget }
+public enum HighlightType { AvailableSources, AvailableTargets, SelectionArea, EffectArea, PositionSelected, StartingPositions, PossibleTargets, ConfirmTarget }
 
 public class PositionCube : LoggableBehaviour
 {
     [SerializeField] private MeshRenderer _meshRenderer;
-    [SerializeField] private HighlightPalette _palette;
+    [SerializeField] private GridPalette _palette;
+    [SerializeField] private int _faceSlot = 0;
     [SerializeField] private int _overlaySlot = 1;
 
-    [SerializeField] private Color _edgeColor = Color.white;
     [SerializeField, ColorUsage(false, true)] private Color _edgeEmission = Color.black;
     [SerializeField, ColorUsage(false, true)] private Color _topEmission = Color.black;
     [SerializeField, ColorUsage(false, true)] private Color _sideEmission = Color.black;
     [SerializeField, ColorUsage(false, true)] private Color _bottomEmission = Color.black;
 
+    private Material _face;
     private Material _overlay;
-    private TerrainAssets _terrain;
     private bool _danger;
+    private bool _captureZone;
+    private Color? _unitEdge;
+    private HighlightType? _highlight;
 
+    private static readonly int TopColorId = Shader.PropertyToID("_TopColor");
+    private static readonly int SideColorId = Shader.PropertyToID("_SideColor");
     private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
     private static readonly int EdgeEmissionId = Shader.PropertyToID("_EdgeEmission");
     private static readonly int[] FaceEmissionIds =
@@ -31,14 +36,19 @@ public class PositionCube : LoggableBehaviour
     private void Awake()
     {
         var materials = _meshRenderer.sharedMaterials;
+        _face = new Material(materials[_faceSlot]);
         _overlay = new Material(materials[_overlaySlot]);
+        materials[_faceSlot] = _face;
         materials[_overlaySlot] = _overlay;
         _meshRenderer.sharedMaterials = materials;
+        _palette.Changed += Apply;
         Apply();
     }
 
     private void OnDestroy()
     {
+        _palette.Changed -= Apply;
+        if (_face != null) Destroy(_face);
         if (_overlay != null) Destroy(_overlay);
     }
 
@@ -48,15 +58,21 @@ public class PositionCube : LoggableBehaviour
     }
 
     public void SetHighlight(HighlightType highlightType)
-        => _overlay.SetColor(EdgeEmissionId, _palette.EdgeEmissionFor(highlightType));
+    {
+        _highlight = highlightType;
+        ApplyEdge();
+    }
 
     public void ClearHighlight()
-        => _overlay.SetColor(EdgeEmissionId, _edgeEmission);
-
-    public void SetTerrainEmission(TerrainAssets terrain)
     {
-        _terrain = terrain;
-        ApplyFaces();
+        _highlight = null;
+        ApplyEdge();
+    }
+
+    private void ApplyEdge()
+    {
+        var emission = _highlight.HasValue ? _palette.EdgeEmissionFor(_highlight.Value) : _unitEdge ?? _edgeEmission;
+        _overlay.SetColor(EdgeEmissionId, emission);
     }
 
     public void SetDanger(bool danger)
@@ -66,19 +82,40 @@ public class PositionCube : LoggableBehaviour
         ApplyFaces();
     }
 
+    public void SetUnitEdge(Color? edge)
+    {
+        if (_unitEdge == edge) return;
+        _unitEdge = edge;
+        ApplyEdge();
+    }
+
+    public void SetCaptureZone(bool captureZone)
+    {
+        if (_captureZone == captureZone) return;
+        _captureZone = captureZone;
+        ApplyFaceColors();
+    }
+
+    private void ApplyFaceColors()
+    {
+        _face.SetColor(TopColorId, _captureZone ? _palette.CaptureFace : _palette.TileFace);
+        _face.SetColor(SideColorId, _palette.TileFace);
+    }
+
     private void ApplyFaces()
     {
-        var top = _terrain != null ? _terrain.TopEmission : _topEmission;
+        var top = _topEmission;
         if (_danger) top += _palette.DangerFace;
         _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Top], top);
-        _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Side], _terrain != null ? _terrain.SideEmission : _sideEmission);
+        _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Side], _sideEmission);
     }
 
     private void Apply()
     {
-        _overlay.SetColor(OutlineColorId, _edgeColor);
-        _overlay.SetColor(EdgeEmissionId, _edgeEmission);
+        _overlay.SetColor(OutlineColorId, _palette.TileEdge);
+        ApplyEdge();
         _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Bottom], _bottomEmission);
+        ApplyFaceColors();
         ApplyFaces();
     }
 }

@@ -18,7 +18,11 @@ public class NetMessageTests
     public void Team_RoundTrips()
     {
         var map = TestGame.Map();
-        var team = RoundTrip(NetMessage.ForTeam(TestGame.Team(map, TestGame.Player2Position, TestContent.Cheap))).Team;
+        var message = RoundTrip(NetMessage.ForTeam(TestGame.Team(map, TestGame.Player2Position, TestContent.Cheap),
+                                                   new TimeRange(300_000, 1_200_000)));
+        var team = message.Team;
+        Assert.AreEqual(300_000, message.TimeRange.MinMs);
+        Assert.AreEqual(1_200_000, message.TimeRange.MaxMs);
         Assert.AreEqual(map.Id, team.MapId);
         Assert.AreEqual(TestGame.Player2Position, team.UnitStartPositions[0].Position);
     }

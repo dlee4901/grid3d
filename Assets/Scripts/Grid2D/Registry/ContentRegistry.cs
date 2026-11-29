@@ -29,11 +29,10 @@ public static class ContentRegistry
 
     private static void RegisterMaps()
     {
-        foreach (var field in typeof(MapConfigs).GetFields(BindingFlags.Public | BindingFlags.Static))
-            if (field.GetValue(null) is GridDefinition map)
-            {
-                map.Init();
-                IdRegistry<GridDefinition>.Register(map);
-            }
+        foreach (var map in MapConfigs.All())
+        {
+            map.Init();
+            IdRegistry<GridDefinition>.Register(map);
+        }
     }
 }

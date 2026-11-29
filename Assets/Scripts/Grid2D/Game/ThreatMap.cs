@@ -10,7 +10,7 @@ public static class ThreatMap
         foreach (var unit in state.ResolutionOrder.Entities)
         {
             if (!unit.TryGetComponent<ControlComponent>(out var control)) continue;
-            if (control.PlayerController == 0 || control.PlayerController == threatenedPlayer) continue;
+            if (control.PlayerController == 0 || control.Side == state.Definition.SideOf(threatenedPlayer)) continue;
             if (!unit.TryGetComponent<AbilityComponent>(out var abilities)) continue;
             new Search(state, unit, abilities.List, threat).Run();
         }

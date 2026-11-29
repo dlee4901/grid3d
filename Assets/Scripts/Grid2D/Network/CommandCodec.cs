@@ -4,10 +4,11 @@ using System.Text;
 
 public static class CommandCodec
 {
-    public const byte Version = 3;
+    public const byte Version = 4;
     public const int MaxTargets = 64;
 
     private const byte AbilityTag = 1;
+    private const byte EndTurnTag = 2;
     private const byte ForfeitTag = 3;
 
     public static byte[] Encode(Command command)
@@ -28,6 +29,11 @@ public static class CommandCodec
                     writer.Write(path.Length);
                     foreach (var position in path) writer.Write(position);
                     writer.Write(ability.ElapsedMs);
+                    writer.Write(ability.AutoEndTurn);
+                    break;
+                case EndTurnCommand endTurn:
+                    writer.Write(EndTurnTag);
+                    writer.Write(endTurn.ElapsedMs);
                     break;
                 case ForfeitCommand:
                     writer.Write(ForfeitTag);
@@ -48,6 +54,7 @@ public static class CommandCodec
         return reader.ReadByte() switch
         {
             AbilityTag => ReadAbility(reader, issuer),
+            EndTurnTag => new EndTurnCommand(issuer, reader.ReadInt32()),
             ForfeitTag => new ForfeitCommand(issuer),
             _ => null
         };
@@ -66,6 +73,7 @@ public static class CommandCodec
         if (pathCount < 0 || pathCount > MaxTargets) return null;
         var path = new int[pathCount];
         for (var i = 0; i < pathCount; i++) path[i] = reader.ReadInt32();
-        return new AbilityCommand(issuer, abilityId, source, targets, path, reader.ReadInt32());
+        var elapsedMs = reader.ReadInt32();
+        return new AbilityCommand(issuer, abilityId, source, targets, path, elapsedMs, reader.ReadBoolean());
     }
 }

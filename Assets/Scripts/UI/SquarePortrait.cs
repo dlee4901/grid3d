@@ -27,8 +27,6 @@ public class SquarePortrait : LoggableBehaviour
     [FormerlySerializedAs("_topCounter")] [SerializeField] private Counter _counter;
     [SerializeField] private GameObject _cooldown;
     [SerializeField] private TMP_Text _cooldownText;
-    [SerializeField] private Color32 _borderColor = new(255, 255, 255, 64);
-    [SerializeField] private Color32 _armedBorderColor = new(255, 192, 64, 255);
     [SerializeField] private Color32 _placedTint = new(96, 96, 96, 255);
 
     public InteractableUI Button => _button;
@@ -50,11 +48,6 @@ public class SquarePortrait : LoggableBehaviour
     }
 
     public void Configure(PortraitElements elements) => _elements = elements;
-
-    public void SetShadowDirection(DropShadow.Direction direction)
-    {
-        foreach (var shadow in GetComponentsInChildren<DropShadow>(true)) shadow.SetDirection(direction);
-    }
 
     public void PlaceCounter(PortraitCorner corner) => Place((RectTransform)_counter.transform, corner);
 
@@ -89,9 +82,11 @@ public class SquarePortrait : LoggableBehaviour
         if (visible) _cooldownText.text = turns.Value.ToString();
     }
 
-    public void SetBorderColor(Color color) => _border.color = color;
+    private ButtonFrame Frame => _border.GetComponentInParent<ButtonFrame>();
 
-    public void SetArmed(bool armed) => _border.color = armed ? _armedBorderColor : _borderColor;
+    public void SetBorderOverride(Color? color) => Frame.SetBorderOverride(color);
+
+    public void SetArmed(bool armed) => Frame.SetOn(armed);
 
     public void SetPlaced(bool placed)
     {

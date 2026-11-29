@@ -6,6 +6,8 @@ public class TargetingDisplay
     private readonly GridManager _manager;
     private readonly HighlightRenderer _highlights;
 
+    public bool Enabled { get; set; } = true;
+
     public TargetingDisplay(GridManager manager, HighlightRenderer highlights)
     {
         _manager = manager;
@@ -16,12 +18,18 @@ public class TargetingDisplay
     {
         _manager.ClearPreview();
         _highlights.Clear();
+        if (!Enabled)
+        {
+            _highlights.SetSelected(null);
+            return;
+        }
         _highlights.SetSelected(selected);
         if (available != null) _highlights.Highlight(available, HighlightType.AvailableSources);
     }
 
     public void Show(TargetingSnapshot snapshot)
     {
+        if (!Enabled) return;
         var targeting = snapshot.Ability.Targeting;
         _highlights.SetSelected(snapshot.Source.Position);
         _highlights.Clear();
@@ -46,7 +54,8 @@ public class TargetingDisplay
             else _highlights.Highlight(area, HighlightType.EffectArea);
         }
         if (snapshot.TargetCount != targeting.Targets
-            || !_manager.Preview(seat => AbilityCommand.From(seat, snapshot.Ability.Id, snapshot.Source.Position, snapshot.Targets, snapshot.Path)))
+            || !_manager.Preview(seat => AbilityCommand.From(seat, snapshot.Ability.Id, snapshot.Source.Position, snapshot.Targets,
+                                                             snapshot.Path, autoEndTurn: _manager.AutoEndTurn)))
         {
             _manager.ClearPreview();
             return;

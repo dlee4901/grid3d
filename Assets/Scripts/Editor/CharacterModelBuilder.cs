@@ -37,6 +37,7 @@ public static class CharacterModelBuilder
         public string RunClip;
         public string AttackClip;
         public float Height;
+        public float Yaw;
         public string Texture;
     }
 
@@ -45,6 +46,7 @@ public static class CharacterModelBuilder
         public AnimatorController Controller;
         public AnimationClip Idle;
         public AnimationClip Run;
+        public AnimationClip Casting;
         public readonly Dictionary<CasterAction, AnimationClip> Actions = new();
     }
 
@@ -96,9 +98,9 @@ public static class CharacterModelBuilder
         return spec;
     }
 
-    private static Spec Monster(string name, float height, string idle, string run, string attack) =>
+    private static Spec Monster(string name, float height, string idle, string run, string attack, float yaw = 0f) =>
         new() { Name = name, Model = Monsters + name + ".fbx", Family = Family.Monster, Height = height,
-                IdleClip = idle, RunClip = run, AttackClip = attack };
+                IdleClip = idle, RunClip = run, AttackClip = attack, Yaw = yaw };
 
     private static readonly Spec[] Characters =
     {
@@ -119,8 +121,11 @@ public static class CharacterModelBuilder
         Medium("SkeletonRogue", Skeletons + "Characters/Skeleton_Rogue.fbx", (Skeletons + "Assets/Skeleton_Crossbow.fbx", false)),
         Large("BarbarianLarge", Adventurers + "Characters/Barbarian_Large.fbx", (Adventurers + "Assets/axe_2handed_Large.fbx", false)),
         Large("SkeletonGolem", Skeletons + "Characters/Skeleton_Golem.fbx", (Skeletons + "Assets/Skeleton_Golem_Axe.fbx", false)),
-        Monster("Slime", 0.5f, "Armature|Slime_Idle", "Armature|Slime_Walk", "Armature|Slime_Attack"),
+        Monster("Slime", 0.5f, "Armature|Slime_Idle", "Armature|Slime_Walk", "Armature|Slime_Attack", 90f),
         Monster("Bat", 0.5f, "BatArmature|Bat_Flying", "BatArmature|Bat_Flying", "BatArmature|Bat_Attack"),
+        Medium("TestBody", MaterialFolder + "/test_body.fbx"),
+        Medium("TestBody1", MaterialFolder + "/test_body1.fbx"),
+        Medium("CharacterMold", MaterialFolder + "/character_mold.fbx"),
     };
 
     private static (string File, string Clip) IdleOf(Spec spec) => spec.Family switch
@@ -129,6 +134,13 @@ public static class CharacterModelBuilder
         Family.Medium => (MediumGeneral, "Idle_A"),
         Family.Monster => (spec.Model, spec.IdleClip),
         _ => (LargeGeneral, "Idle_A"),
+    };
+
+    private static (string File, string Clip) CastingOf(Spec spec) => spec.Family switch
+    {
+        Family.Classic => (Classic + spec.Name + ".fbx", "Spellcasting"),
+        Family.Medium => (MediumRanged, "Ranged_Magic_Spellcasting"),
+        _ => IdleOf(spec),
     };
 
     private static (string File, string Clip) RunOf(Spec spec) => spec.Family switch
@@ -154,7 +166,7 @@ public static class CharacterModelBuilder
     [MenuItem("Tools/Build Character Models")]
     private static void Build()
     {
-        foreach (var file in Characters.SelectMany(spec => new[] { IdleOf(spec), RunOf(spec) }).GroupBy(source => source.File))
+        foreach (var file in Characters.SelectMany(spec => new[] { IdleOf(spec), RunOf(spec), CastingOf(spec) }).GroupBy(source => source.File))
             MarkLoops(file.Key, file.Select(source => source.Clip).ToHashSet());
         if (!AssetDatabase.IsValidFolder(Visuals + "Animations")) AssetDatabase.CreateFolder(Visuals.TrimEnd('/'), "Animations");
         if (!AssetDatabase.IsValidFolder(ControllerFolder)) AssetDatabase.CreateFolder(Visuals + "Animations", "KayKit");
@@ -190,9 +202,11 @@ public static class CharacterModelBuilder
             Controller = AnimatorController.CreateAnimatorControllerAtPath(BaseControllerPath),
             Idle = FindClip((MediumGeneral, "Idle_A")),
             Run = FindClip((MediumMovement, "Running_A")),
+            Casting = FindClip((MediumRanged, "Ranged_Magic_Spellcasting")),
         };
         var controller = result.Controller;
         controller.AddParameter(EntityModel.MovingParameter, AnimatorControllerParameterType.Bool);
+        controller.AddParameter(EntityModel.CastingParameter, AnimatorControllerParameterType.Bool);
         var machine = controller.layers[0].stateMachine;
 
         var idle = machine.AddState("Idle", new Vector3(300f, 0f));
@@ -202,6 +216,10 @@ public static class CharacterModelBuilder
         run.motion = result.Run;
         Connect(idle, run, AnimatorConditionMode.If, EntityModel.MovingParameter);
         Connect(run, idle, AnimatorConditionMode.IfNot, EntityModel.MovingParameter);
+        var casting = machine.AddState("Casting", new Vector3(300f, -120f));
+        casting.motion = result.Casting;
+        Connect(idle, casting, AnimatorConditionMode.If, EntityModel.CastingParameter);
+        Connect(casting, idle, AnimatorConditionMode.IfNot, EntityModel.CastingParameter);
 
         var row = 0;
         foreach (var (action, source) in MediumActions)
@@ -227,6 +245,7 @@ public static class CharacterModelBuilder
         {
             new(baseController.Idle, idle),
             new(baseController.Run, FindClip(RunOf(spec))),
+            new(baseController.Casting, FindClip(CastingOf(spec))),
         };
         foreach (var (action, placeholder) in baseController.Actions)
             clips.Add(new(placeholder, ActionOf(spec, action) is { } source ? FindClip(source) : idle));
@@ -275,15 +294,33 @@ public static class CharacterModelBuilder
             Debug.LogError($"[Characters] model not found: {spec.Model}");
             return null;
         }
-        var root = (GameObject)PrefabUtility.InstantiatePrefab(model);
+        var instance = (GameObject)PrefabUtility.InstantiatePrefab(model);
+        var root = Turned(instance, spec);
         root.name = spec.Name;
-        root.transform.localScale = Vector3.one * (spec.Height > 0f ? spec.Height * HumanHeight() / HeightOf(root) : Scale);
-        Configure(root, controller);
+        root.transform.localScale = Vector3.one * ScaleOf(spec, root);
+        Configure(root, instance, controller);
         if (spec.Texture != null) Retexture(root, spec);
         foreach (var (prop, leftHand) in spec.Props) Attach(root.transform, prop, leftHand ? "handslot.l" : "handslot.r");
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabFolder}/{spec.Name}.prefab");
         Object.DestroyImmediate(root);
         return prefab;
+    }
+
+    // Our own models are authored at final size, so they keep the FBX/importer scale; vendored packs get normalized.
+    private static float ScaleOf(Spec spec, GameObject root)
+    {
+        if (spec.Model.StartsWith(MaterialFolder + "/")) return 1f;
+        if (spec.Height > 0f) return spec.Height * HumanHeight() / HeightOf(root);
+        return Scale;
+    }
+
+    private static GameObject Turned(GameObject instance, Spec spec)
+    {
+        if (spec.Yaw == 0f) return instance;
+        var root = new GameObject(spec.Name);
+        instance.transform.SetParent(root.transform, false);
+        instance.transform.localRotation = Quaternion.Euler(0f, spec.Yaw, 0f);
+        return root;
     }
 
     private static float HumanHeight()
@@ -327,9 +364,11 @@ public static class CharacterModelBuilder
             renderer.sharedMaterials = renderer.sharedMaterials.Select(m => m == source ? material : m).ToArray();
     }
 
-    private static void Configure(GameObject root, RuntimeAnimatorController controller)
+    private static void Configure(GameObject root, RuntimeAnimatorController controller) => Configure(root, root, controller);
+
+    private static void Configure(GameObject root, GameObject rig, RuntimeAnimatorController controller)
     {
-        if (!root.TryGetComponent(out Animator animator)) animator = root.AddComponent<Animator>();
+        if (!rig.TryGetComponent(out Animator animator)) animator = rig.AddComponent<Animator>();
         animator.runtimeAnimatorController = controller;
         animator.applyRootMotion = false;
         if (!root.TryGetComponent(out EntityModel model)) model = root.AddComponent<EntityModel>();

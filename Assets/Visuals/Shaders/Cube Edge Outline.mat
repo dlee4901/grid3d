@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Inset: 0.02
     - _Smoothing: 1
     - _Thickness: 0.02
     m_Colors:

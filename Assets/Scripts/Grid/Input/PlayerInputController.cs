@@ -8,7 +8,8 @@ public class PlayerInputController : LoggableBehaviour
     public string ActiveAbilityId { get; private set; }
     public event System.Action<string> OnActiveAbilityChanged;
     public event System.Action TargetingChanged;
-    public bool CanConfirm => State is PreviewState { Castable: true };
+    public bool CanAct => _ctx.Dispatcher.Enabled && _ctx.Grid.CanPlayerAct(_ctx.Dispatcher.LocalSeat);
+    public bool CanConfirm => State is AbilityPreviewState { Castable: true } or EndTurnPreviewState { Confirmable: true };
     
     private PlayerInputContext _ctx;
 
@@ -17,6 +18,7 @@ public class PlayerInputController : LoggableBehaviour
         _ctx = new PlayerInputContext
         {
             Controller = this,
+            Manager = manager,
             Input = input,
             Dispatcher = dispatcher,
             Turns = manager.Turns,
@@ -31,6 +33,13 @@ public class PlayerInputController : LoggableBehaviour
         input.OnPositionSelected += clicked => State.OnPositionSelected(clicked);
         input.OnPositionDragged += dragged => State.OnDrag(dragged);
         input.OnCancelClicked += () => State.OnCancel();
+    }
+
+    public void SetDisplayEnabled(bool enabled)
+    {
+        if (_ctx.Display.Enabled == enabled) return;
+        _ctx.Display.Enabled = enabled;
+        ResetToIdle();
     }
 
     public void Rebind(CommandDispatcher dispatcher, GridState grid)
@@ -56,7 +65,8 @@ public class PlayerInputController : LoggableBehaviour
 
     private static bool IsTyping() =>
         EventSystem.current != null
-        && EventSystem.current.currentSelectedGameObject is { } selected
+        && EventSystem.current.currentSelectedGameObject is var selected
+        && selected != null
         && selected.TryGetComponent<TMP_InputField>(out var field) && field.isFocused;
 
     private static readonly Key[] AbilityKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
@@ -71,7 +81,29 @@ public class PlayerInputController : LoggableBehaviour
 
     public void OnAbilityActivate(Ability ability, GridSource source) => State.OnAbilityActivate(ability, source);
     public void OnPositionSelected(GridSource source) => State.OnPositionSelected(source);
-    public void Confirm() => (State as PreviewState)?.Confirm();
+    public void Confirm()
+    {
+        if (State is AbilityPreviewState ability) ability.Confirm();
+        else if (State is EndTurnPreviewState endTurn) endTurn.Confirm();
+    }
+
+    public void ToggleEndTurnPreview()
+    {
+        if (State is EndTurnPreviewState)
+        {
+            ResetToIdle();
+            return;
+        }
+        if (!CanAct) return;
+        TransitionTo(new EndTurnPreviewState(_ctx));
+    }
+
+    public void EndTurn()
+    {
+        if (!CanAct) return;
+        var ok = _ctx.Dispatcher.Submit(seat => new EndTurnCommand(seat, _ctx.Turns.ElapsedMs(seat)));
+        Log($"EndTurnCommand ok={ok}");
+    }
     public void Cancel() => State.OnCancel();
 
     public void DeselectAbility()

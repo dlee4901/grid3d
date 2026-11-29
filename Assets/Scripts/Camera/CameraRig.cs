@@ -15,8 +15,12 @@ public class CameraRig : LoggableBehaviour
     [SerializeField, FormerlySerializedAs("_maxHeight")] private float _maxDistance = 20f;
     [SerializeField] private float _zoomStep = 1f;
     [SerializeField] private float _smoothTime = 0.15f;
+    [SerializeField] private float _handoffSmoothTime = 0.3f;
     [SerializeField] private float _orbitDegreesPerPixel = 0.25f;
     [SerializeField] private float _minElevation = 0f;
+    [SerializeField] private float _startElevation = TopElevation;
+    [SerializeField] private float _orbitElevation = 45f;
+    [SerializeField] private float _idleOrbitDegreesPerSecond;
 
     private Transform[] _targets;
     private CinemachineFollow[] _follows;
@@ -40,6 +44,9 @@ public class CameraRig : LoggableBehaviour
     private float _distance;
     private float _shownDistance;
     private float _distanceVelocity;
+    private bool _handingOff;
+
+    private static (float Yaw, float Elevation, float Distance)? _handoff;
 
     public bool TopDown { get; private set; } = true;
 
@@ -68,12 +75,34 @@ public class CameraRig : LoggableBehaviour
         }
         _focus = _shownFocus = _bounds.center;
         _distance = _shownDistance = _defaultDistance;
+        _elevation = _shownElevation = _startElevation;
+        TopDown = _startElevation >= TopElevation;
         for (var i = 0; i < _targets.Length; i++) Apply(i);
         _panAction = InputSystem.actions.FindAction("Player/Pan");
         _pointAction = InputSystem.actions.FindAction("Player/Point");
         _zoomAction = InputSystem.actions.FindAction("Player/Zoom");
         FaceLocalPlayer();
         _gridManager.StateChanged += FaceLocalPlayer;
+        StartFromHandoff();
+    }
+
+    public void HandOff() => _handoff = (BaseYaw(_active) + _shownYaw, _shownElevation, _shownDistance);
+
+    private void StartFromHandoff()
+    {
+        if (_handoff is not { } view) return;
+        _handoff = null;
+        _shownYaw = _yaw + Mathf.DeltaAngle(BaseYaw(_active) + _yaw, view.Yaw);
+        _shownElevation = view.Elevation;
+        _shownDistance = view.Distance;
+        _handingOff = true;
+        Apply(_active);
+    }
+
+    public void Retarget(Bounds bounds)
+    {
+        _bounds = bounds;
+        _focus = bounds.center;
     }
 
     public void ResetView()
@@ -84,12 +113,19 @@ public class CameraRig : LoggableBehaviour
         _elevation = TopElevation;
     }
 
-    public void Rotate() => _yaw += QuarterTurn;
+    public void Rotate() => _yaw = (Mathf.Floor(_yaw / QuarterTurn) + 1f) * QuarterTurn;
 
     public void ToggleTopDown()
     {
         TopDown = !TopDown;
-        if (TopDown) _elevation = TopElevation;
+        if (!TopDown)
+        {
+            _focus = _bounds.center;
+            _elevation = _orbitElevation;
+            return;
+        }
+        _elevation = TopElevation;
+        _yaw = Mathf.Round(_yaw / QuarterTurn) * QuarterTurn;
     }
 
     private void Update()
@@ -97,16 +133,33 @@ public class CameraRig : LoggableBehaviour
         if (_targets == null) return;
         ReadDrag();
         ReadZoom();
+        IdleOrbit();
         Smooth();
         Apply(_active);
     }
 
+    private void IdleOrbit()
+    {
+        var step = _idleOrbitDegreesPerSecond * Time.deltaTime;
+        _yaw += step;
+        _shownYaw += step;
+    }
+
     private void Smooth()
     {
-        _shownFocus = Vector3.SmoothDamp(_shownFocus, _focus, ref _focusVelocity, _smoothTime);
-        _shownYaw = Mathf.SmoothDamp(_shownYaw, _yaw, ref _yawVelocity, _smoothTime);
-        _shownElevation = Mathf.SmoothDamp(_shownElevation, _elevation, ref _elevationVelocity, _smoothTime);
-        _shownDistance = Mathf.SmoothDamp(_shownDistance, _distance, ref _distanceVelocity, _smoothTime);
+        var smoothTime = _handingOff ? _handoffSmoothTime : _smoothTime;
+        _shownFocus = Vector3.SmoothDamp(_shownFocus, _focus, ref _focusVelocity, smoothTime);
+        _shownYaw = Mathf.SmoothDamp(_shownYaw, _yaw, ref _yawVelocity, smoothTime);
+        _shownElevation = Mathf.SmoothDamp(_shownElevation, _elevation, ref _elevationVelocity, smoothTime);
+        _shownDistance = Mathf.SmoothDamp(_shownDistance, _distance, ref _distanceVelocity, smoothTime);
+        if (_handingOff && Settled()) _handingOff = false;
+    }
+
+    private bool Settled()
+    {
+        if (Mathf.Abs(Mathf.DeltaAngle(_shownYaw, _yaw)) > 0.01f) return false;
+        if (Mathf.Abs(_shownElevation - _elevation) > 0.01f) return false;
+        return Mathf.Abs(_shownDistance - _distance) <= 0.001f;
     }
 
     private void Apply(int index)

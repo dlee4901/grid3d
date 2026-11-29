@@ -5,11 +5,12 @@ public enum NetMessageType : byte { Hello = 1, Team = 2, Setup = 3, Command = 4 
 
 public sealed class NetMessage
 {
-    public const byte ProtocolVersion = 1;
+    public const byte ProtocolVersion = 2;
 
     public NetMessageType Type { get; private set; }
     public string PlayerId { get; private set; }
     public TeamData Team { get; private set; }
+    public TimeRange TimeRange { get; private set; }
     public MatchSetup Setup { get; private set; }
     public int Sequence { get; private set; }
     public ulong StateHash { get; private set; }
@@ -18,7 +19,8 @@ public sealed class NetMessage
     private NetMessage() { }
 
     public static NetMessage Hello(string playerId) => new() { Type = NetMessageType.Hello, PlayerId = playerId };
-    public static NetMessage ForTeam(TeamData team) => new() { Type = NetMessageType.Team, Team = team };
+    public static NetMessage ForTeam(TeamData team, TimeRange timeRange)
+        => new() { Type = NetMessageType.Team, Team = team, TimeRange = timeRange };
     public static NetMessage ForSetup(MatchSetup setup) => new() { Type = NetMessageType.Setup, Setup = setup };
 
     public static NetMessage ForCommand(int sequence, ulong stateHash, byte[] commandBytes)
@@ -39,6 +41,8 @@ public sealed class NetMessage
                 case NetMessageType.Team:
                     WireFormat.WriteId(writer, Team.MapId);
                     WireFormat.WriteTeam(writer, Team);
+                    writer.Write(TimeRange.MinMs);
+                    writer.Write(TimeRange.MaxMs);
                     break;
                 case NetMessageType.Setup:
                     WriteBlob(writer, Setup.Encode());
@@ -71,7 +75,10 @@ public sealed class NetMessage
                 var mapId = WireFormat.ReadId(reader);
                 if (mapId == null) return null;
                 var team = WireFormat.ReadTeam(reader, mapId);
-                return team == null ? null : ForTeam(team);
+                if (team == null) return null;
+                var minMs = reader.ReadInt32();
+                var maxMs = reader.ReadInt32();
+                return ForTeam(team, new TimeRange(minMs, maxMs));
             case NetMessageType.Setup:
                 var setupBytes = ReadBlob(reader);
                 return setupBytes != null && MatchSetup.TryDecode(setupBytes, out var setup) ? ForSetup(setup) : null;

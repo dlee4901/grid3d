@@ -12,6 +12,7 @@ public class GridManager : LoggableBehaviour
     [SerializeField] private int _fixedSeat = 1;
     [SerializeField] private bool _timersEnabled = true;
     [SerializeField] private bool _castingEnabled = true;
+    [SerializeField] private bool _boardPreview;
 
     private Camera _mainCamera;
     private InputAction _selectAction;
@@ -25,7 +26,7 @@ public class GridManager : LoggableBehaviour
     public GridState DisplayedState => _preview ?? GridState;
     public bool IsPreviewing => _preview != null;
     public Command PreviewCommand { get; private set; }
-    public bool PreviewsTurnEnd { get; private set; }
+    public bool AutoEndTurn { get; private set; } = true;
     public GridInput Input { get; private set; }
     public PlayerInputController Player { get; private set; }
     public TurnController Turns { get; private set; }
@@ -33,8 +34,19 @@ public class GridManager : LoggableBehaviour
     public GridRenderer Renderer => _renderer;
     public int LocalSeat => _seatMode == SeatMode.Hotseat ? GridState.ActivePlayer : _fixedSeat;
     public int ViewerSeat => _seatMode == SeatMode.Hotseat ? 1 : _fixedSeat;
+    public int ViewerSide => GridState.Definition.SideOf(ViewerSeat);
     public bool IsNetworked => _seatMode == SeatMode.Fixed;
     public string StopReason { get; private set; }
+
+    public bool BoardPreview
+    {
+        get => _boardPreview;
+        set
+        {
+            _boardPreview = value;
+            ApplyBoardPreview();
+        }
+    }
 
     public event Action StateChanged;
     public event Action DisplayChanged;
@@ -52,7 +64,7 @@ public class GridManager : LoggableBehaviour
         {
             command = build(seat);
             return command;
-        }, PreviewsTurnEnd);
+        });
         if (preview == null) return false;
         _preview = preview;
         _previewBuild = build;
@@ -61,9 +73,9 @@ public class GridManager : LoggableBehaviour
         return true;
     }
 
-    public void TogglePreviewTurnEnd()
+    public void ToggleAutoEndTurn()
     {
-        PreviewsTurnEnd = !PreviewsTurnEnd;
+        AutoEndTurn = !AutoEndTurn;
         if (_previewBuild != null && !Preview(_previewBuild)) ClearPreview();
     }
 
@@ -87,7 +99,8 @@ public class GridManager : LoggableBehaviour
         Turns = gameObject.AddComponent<TurnController>();
     }
 
-    public void StartGame(GridDefinition definition, IReadOnlyList<Command> seedCommands, int fixedSeat = 0)
+    public void StartGame(GridDefinition definition, IReadOnlyList<Command> seedCommands, int fixedSeat = 0,
+                          int startingTimeMs = GridState.DefaultStartingTimeMs)
     {
         if (IsGameStarted) return;
         if (fixedSeat > 0)
@@ -99,7 +112,7 @@ public class GridManager : LoggableBehaviour
         _mainCamera = Camera.main;
         _selectAction = InputSystem.actions.FindAction("Player/Select");
 
-        _executor = TurnExecutor.ForDefinition(definition);
+        _executor = TurnExecutor.ForDefinition(definition, startingTimeMs);
         _dispatcher = new CommandDispatcher(_executor, () => LocalSeat) { Enabled = _castingEnabled };
         if (seedCommands != null) foreach (var command in seedCommands) _executor.Apply(command);
 
@@ -112,26 +125,41 @@ public class GridManager : LoggableBehaviour
         Turns.Init(this, _timersEnabled);
 
         IsGameStarted = true;
+        ApplyBoardPreview();
         GameStarted?.Invoke();
     }
 
-    public void Restart(IReadOnlyList<Command> seedCommands)
+    public void Restart(IReadOnlyList<Command> seedCommands) => Restart(GridState.Definition, seedCommands);
+
+    public void Restart(GridDefinition definition, IReadOnlyList<Command> seedCommands)
     {
+        var mapChanged = definition != GridState.Definition;
+        var startingTimeMs = GridState.StartingTimeMs;
         _executor.CommandApplied -= OnCommandApplied;
         _preview = null;
         PreviewCommand = null;
         _previewBuild = null;
-        _executor = TurnExecutor.ForDefinition(GridState.Definition);
+        _executor = TurnExecutor.ForDefinition(definition, startingTimeMs);
         _dispatcher = new CommandDispatcher(_executor, () => LocalSeat) { Enabled = _castingEnabled };
         if (seedCommands != null) foreach (var command in seedCommands) _executor.Apply(command);
         _lastActivePlayer = GridState.ActivePlayer;
         _executor.CommandApplied += OnCommandApplied;
+        if (mapChanged) _renderer.Rebuild();
 
         Input.SetState(GridState);
         Player.Rebind(_dispatcher, GridState);
         Restarted?.Invoke();
         StateChanged?.Invoke();
         DisplayChanged?.Invoke();
+    }
+
+    private void ApplyBoardPreview()
+    {
+        if (!IsGameStarted) return;
+        Input.PressesEnabled = !_boardPreview;
+        Player.SetDisplayEnabled(!_boardPreview);
+        _renderer.Entities.PreviewMode = _boardPreview;
+        _renderer.RefreshUnitEdges();
     }
 
     public void AttachSession(LockstepSession session)

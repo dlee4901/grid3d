@@ -49,10 +49,10 @@ public class AbilityRulesTests
     {
         var executor = TestGame.Start(TestContent.Axe, TestContent.Tough, player2Position: 3);
         Assert.IsTrue(executor.Apply(SwingEast()));
-        Assert.IsTrue(executor.Apply(new PassCommand(2)));
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
         Assert.AreEqual(2, executor.State.ActivePlayer);
         Assert.AreEqual(0, AxeOf(executor).Cooldown);
-        Assert.IsTrue(executor.Apply(new PassCommand(2)));
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
         Assert.AreEqual(1, executor.State.ActivePlayer);
         Assert.IsTrue(executor.Apply(SwingEast()));
     }
@@ -71,7 +71,7 @@ public class AbilityRulesTests
     {
         var executor = TestGame.Start(TestContent.Poke, TestContent.Cheap);
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Poke, TestGame.Player1Position, new[] { 1 })));
-        Assert.IsTrue(executor.Apply(new PassCommand(2)));
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Poke, TestGame.Player1Position, new[] { 1 })));
     }
 

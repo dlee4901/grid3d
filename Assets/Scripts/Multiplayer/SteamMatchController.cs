@@ -7,6 +7,7 @@ public class SteamMatchController : LoggableBehaviour
     private GridDefinition _map;
     private TeamData _hostTeam;
     private TeamData _guestTeam;
+    private TimeRange _timeRange;
 
     private SteamMatchService _match;
     private SteamPeerLink _link;
@@ -15,8 +16,9 @@ public class SteamMatchController : LoggableBehaviour
     private string _status = "";
     private string _joinCode = "";
 
-    public void Init(GridManager gridManager, GridDefinition map, TeamData hostTeam, TeamData guestTeam)
+    public void Init(GridManager gridManager, GridDefinition map, TeamData hostTeam, TeamData guestTeam, TimeRange timeRange)
     {
+        _timeRange = timeRange;
         _gridManager = gridManager;
         _map = map;
         _hostTeam = hostTeam;
@@ -56,7 +58,7 @@ public class SteamMatchController : LoggableBehaviour
         _link = link;
         _link.Disconnected += OnOpponentGone;
         _session = new LockstepSession(link, _match.LocalPlayerId, isHost, isHost ? _map.Id : null, FindMap,
-                                       isHost ? _hostTeam : _guestTeam);
+                                       isHost ? _hostTeam : _guestTeam, _timeRange);
         _session.MatchStarted += OnMatchStarted;
         _session.Failed += reason => SetStatus($"Match stopped: {reason}");
         _session.Start();
@@ -71,7 +73,7 @@ public class SteamMatchController : LoggableBehaviour
 
     private void OnMatchStarted(MatchSetup setup)
     {
-        _gridManager.StartGame(FindMap(setup.MapId), setup.SeedCommands(), _session.LocalSeat);
+        _gridManager.StartGame(FindMap(setup.MapId), setup.SeedCommands(), _session.LocalSeat, setup.StartingTimeMs);
         _gridManager.AttachSession(_session);
         SetStatus($"Playing as seat {_session.LocalSeat}");
     }

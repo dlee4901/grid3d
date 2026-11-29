@@ -68,7 +68,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: a8b6fddb956d4da38994dfa59e23ecb2, type: 2}
   - {fileID: 2100000, guid: 3e742db5ac244454ae62a4975289dbd0, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
@@ -129,8 +129,8 @@ MonoBehaviour:
   _debug: 0
   _meshRenderer: {fileID: 2540024472595878609}
   _palette: {fileID: 11400000, guid: 6b2f480ac91d4e77a3e58c2bd17f9046, type: 2}
+  _faceSlot: 0
   _overlaySlot: 1
-  _edgeColor: {r: 1, g: 1, b: 1, a: 1}
   _edgeEmission: {r: 0, g: 0, b: 0, a: 0}
   _topEmission: {r: 0, g: 0, b: 0, a: 0}
   _sideEmission: {r: 0, g: 0, b: 0, a: 0}

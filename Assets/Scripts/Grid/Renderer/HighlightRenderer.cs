@@ -10,6 +10,7 @@ public class HighlightRenderer : LoggableBehaviour
     [SerializeField] private Color32 _directionChevronColor = new(255, 255, 255, 90);
     [SerializeField] private Material _projectileMaterial;
     [SerializeField] private float _projectileWidth = 0.08f;
+    [SerializeField] private GridPalette _gridPalette;
 
     private PositionCube[] _positionCubes;
     private SpriteRenderer[] _directionalArrows;
@@ -26,6 +27,12 @@ public class HighlightRenderer : LoggableBehaviour
 
     public void Build(PositionCube[] positionCubes)
     {
+        _gridPalette.Changed -= RefreshUnitEdges;
+        _gridPalette.Changed += RefreshUnitEdges;
+        DestroyArrows();
+        _highlights.Clear();
+        _danger.Clear();
+        _selectedIndex = null;
         _positionCubes = positionCubes;
         var state = _gridManager.GridState;
         _directionalArrows = new SpriteRenderer[state.Size];
@@ -42,7 +49,15 @@ public class HighlightRenderer : LoggableBehaviour
                 _directionalArrows[position.Dim1] = arrow;
             }
         }
-        _projectiles = new LinePool(transform, _projectileMaterial);
+        _projectiles ??= new LinePool(transform, _projectileMaterial);
+        _projectiles.HideAll();
+    }
+
+    private void DestroyArrows()
+    {
+        if (_directionalArrows == null) return;
+        foreach (var arrow in _directionalArrows)
+            if (arrow != null) Destroy(arrow.gameObject);
     }
 
     public void SetDanger(IEnumerable<GridPosition> positions)
@@ -68,7 +83,7 @@ public class HighlightRenderer : LoggableBehaviour
         if (!index.HasValue) return;
         var cube = _positionCubes[index.Value];
         if (_highlights.TryGetValue(index.Value, out var type)) cube.SetHighlight(type);
-        else if (index == _selectedIndex) cube.SetHighlight(HighlightType.Selected);
+        else if (index == _selectedIndex) cube.SetHighlight(HighlightType.PositionSelected);
         else cube.ClearHighlight();
     }
 
@@ -85,6 +100,25 @@ public class HighlightRenderer : LoggableBehaviour
         _highlights.Clear();
         RefreshCube(_selectedIndex);
         HighlightsChanged?.Invoke();
+    }
+
+    private void OnDestroy() => _gridPalette.Changed -= RefreshUnitEdges;
+
+    private void RefreshUnitEdges() => _gridRenderer.RefreshUnitEdges();
+
+    public void SetUnitEdges(GridState state, int viewerSide, bool shown)
+    {
+        for (var i = 0; i < _positionCubes.Length; i++)
+        {
+            if (_positionCubes[i] == null) continue;
+            _positionCubes[i].SetUnitEdge(shown ? UnitEdge(state.GetEntity(i), viewerSide) : null);
+        }
+    }
+
+    private Color? UnitEdge(Entity entity, int viewerSide)
+    {
+        if (entity == null || !entity.TryGetComponent<ControlComponent>(out var control)) return null;
+        return _gridPalette.TeamEdgeEmissionForSide(control.Side, viewerSide);
     }
 
     public void Highlight(HashSet<GridPosition> positions, HighlightType type)

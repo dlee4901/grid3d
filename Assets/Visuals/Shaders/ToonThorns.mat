@@ -25,15 +25,19 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _InnerBand: 0.3
-    - _MidBand: 0.7
+    - _BandA: 0.6
+    - _BandB: 0.8
+    - _BandC: 2
+    - _Flicker: 0
+    - _LightThreshold: 0.1
+    - _Lit: 1
+    - _ShadowStrength: 0.6
     - _Speed: 1.2
-    - _Sway: 0.06
-    - _TipStart: 0.78
+    - _Sway: 0.03
     m_Colors:
-    - _InnerColor: {r: 0.38, g: 0.58, b: 0.16, a: 1}
-    - _MidColor: {r: 0.2, g: 0.36, b: 0.1, a: 1}
-    - _OuterColor: {r: 0.07, g: 0.13, b: 0.05, a: 1}
-    - _TipColor: {r: 0.86, g: 0.8, b: 0.56, a: 1}
+    - _ColorA: {r: 0.3, g: 0.22, b: 0.12, a: 1}
+    - _ColorB: {r: 0.55, g: 0.45, b: 0.28, a: 1}
+    - _ColorC: {r: 0.92, g: 0.86, b: 0.7, a: 1}
+    - _ColorD: {r: 0.92, g: 0.86, b: 0.7, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -4,18 +4,21 @@ using System.Text;
 
 public sealed class MatchSetup
 {
-    public const byte Version = 1;
+    public const byte Version = 2;
     public const int MaxPlayers = 8;
 
     public string MapId { get; }
     public IReadOnlyList<string> PlayerIds { get; }
     public IReadOnlyList<TeamData> Teams { get; }
+    public int StartingTimeMs { get; }
 
-    public MatchSetup(string mapId, IReadOnlyList<string> playerIds, IReadOnlyList<TeamData> teams)
+    public MatchSetup(string mapId, IReadOnlyList<string> playerIds, IReadOnlyList<TeamData> teams,
+                      int startingTimeMs = GridState.DefaultStartingTimeMs)
     {
         MapId = mapId;
         PlayerIds = playerIds;
         Teams = teams;
+        StartingTimeMs = startingTimeMs;
     }
 
     public int SeatOf(string playerId)
@@ -38,6 +41,7 @@ public sealed class MatchSetup
         if (map == null || map.Id != MapId) return $"map '{MapId}' does not match";
         if (PlayerIds.Count != map.PlayerCount) return $"expected {map.PlayerCount} players, got {PlayerIds.Count}";
         if (Teams.Count != PlayerIds.Count) return $"expected {PlayerIds.Count} teams, got {Teams.Count}";
+        if (StartingTimeMs <= 0) return $"starting time {StartingTimeMs}ms is not positive";
 
         var seen = new HashSet<string>();
         foreach (var playerId in PlayerIds)
@@ -74,6 +78,7 @@ public sealed class MatchSetup
         {
             writer.Write(Version);
             WireFormat.WriteId(writer, MapId);
+            writer.Write(StartingTimeMs);
             writer.Write((byte)PlayerIds.Count);
             for (var i = 0; i < PlayerIds.Count; i++)
             {
@@ -92,6 +97,7 @@ public sealed class MatchSetup
         if (reader.ReadByte() != Version) return null;
         var mapId = WireFormat.ReadId(reader);
         if (mapId == null) return null;
+        var startingTimeMs = reader.ReadInt32();
         var playerCount = reader.ReadByte();
         if (playerCount > MaxPlayers) return null;
 
@@ -106,6 +112,6 @@ public sealed class MatchSetup
             playerIds.Add(playerId);
             teams.Add(team);
         }
-        return new MatchSetup(mapId, playerIds, teams);
+        return new MatchSetup(mapId, playerIds, teams, startingTimeMs);
     }
 }

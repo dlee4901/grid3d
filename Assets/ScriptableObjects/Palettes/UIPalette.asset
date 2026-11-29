@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70cd7777812c4e11aaea38de7c93fb02, type: 3}
+  m_Name: UIPalette
+  m_EditorClassIdentifier: Assembly-CSharp::UIPalette
+  _panelFace:
+    serializedVersion: 2
+    rgba: 2155905152
+  _buttonFill:
+    serializedVersion: 2
+    rgba: 4282400832
+  _buttonBorder:
+    serializedVersion: 2
+    rgba: 4288716960
+  _lit:
+    serializedVersion: 2
+    rgba: 4294967295
+  _controlsLit:
+    serializedVersion: 2
+    rgba: 4278239487
+  _ally:
+    serializedVersion: 2
+    rgba: 4294938672
+  _neutral:
+    serializedVersion: 2
+    rgba: 4294926512
+  _enemy:
+    serializedVersion: 2
+    rgba: 4282135270
+  _captureCounter:
+    serializedVersion: 2
+    rgba: 4285571232

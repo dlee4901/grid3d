@@ -8,7 +8,7 @@ public class Health : LoggableBehaviour
     [SerializeField] private TMP_Text _counterText;
     [SerializeField] private Sprite _deathSprite;
     
-    [SerializeField] private TeamPalette _teamPalette;
+    [SerializeField] private UIPalette _uiPalette;
     [SerializeField] private Image _border;
     [SerializeField] private int _borderAlpha = 64;
 
@@ -66,9 +66,9 @@ public class Health : LoggableBehaviour
         ApplyIconColor();
     }
 
-    public void SetOwner(Entity entity, int viewerPlayer)
+    public void SetOwner(Entity entity, int viewerSide)
     {
-        _ownerColor = _teamPalette.ColorFor(entity, viewerPlayer);
+        _ownerColor = _uiPalette.TeamColorFor(entity, viewerSide);
         ApplyIconColor();
     }
 

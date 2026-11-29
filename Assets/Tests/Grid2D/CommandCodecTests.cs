@@ -32,6 +32,23 @@ public class CommandCodecTests
     }
 
     [Test]
+    public void AbilityCommand_AutoEndTurn_RoundTrips()
+    {
+        var bytes = CommandCodec.Encode(new AbilityCommand(1, "Fireball", 15, new[] { 37 }, autoEndTurn: false));
+        Assert.IsTrue(CommandCodec.TryDecode(bytes, 1, out var decoded));
+        Assert.IsFalse(((AbilityCommand)decoded).AutoEndTurn);
+    }
+
+    [Test]
+    public void EndTurnCommand_RoundTrips()
+    {
+        var bytes = CommandCodec.Encode(new EndTurnCommand(2, 1500));
+        Assert.IsTrue(CommandCodec.TryDecode(bytes, 2, out var decoded));
+        Assert.AreEqual(1500, ((EndTurnCommand)decoded).ElapsedMs);
+        Assert.AreEqual(2, decoded.IssuingPlayer);
+    }
+
+    [Test]
     public void ForfeitCommand_RoundTrips()
     {
         var bytes = CommandCodec.Encode(new ForfeitCommand(2));

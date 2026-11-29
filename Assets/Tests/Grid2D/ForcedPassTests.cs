@@ -14,7 +14,7 @@ public class ForcedPassTests
     public void SkippedPlayer_ActsAgainOnceWarmupEnds()
     {
         var executor = TestGame.Start(TestContent.WarmingUp, TestContent.Cheap);
-        Assert.IsTrue(executor.Apply(new PassCommand(2)));
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
         Assert.AreEqual(1, executor.State.ActivePlayer);
     }
 
@@ -29,7 +29,7 @@ public class ForcedPassTests
     public void AfterDraw_TurnCommandsAreRejected()
     {
         var executor = TestGame.Start(TestContent.Locked, TestContent.Locked);
-        Assert.IsFalse(executor.Apply(new PassCommand(executor.State.ActivePlayer)));
+        Assert.IsFalse(executor.Apply(new EndTurnCommand(executor.State.ActivePlayer)));
     }
 
     [Test]
@@ -38,7 +38,7 @@ public class ForcedPassTests
         var executor = TestGame.Start(TestContent.Cheap, TestContent.Locked);
         for (var cycle = 0; cycle < 3; cycle++)
         {
-            Assert.IsTrue(executor.Apply(new PassCommand(1)));
+            Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
             Assert.AreEqual(1, executor.State.ActivePlayer);
         }
         Assert.AreEqual(GameOutcome.InProgress, executor.State.Outcome);

@@ -4,6 +4,7 @@ Shader "Grid3D/Cube Edge Outline"
     {
         _OutlineColor("Outline Color", Color) = (1, 1, 1, 1)
         _Thickness("Outline Thickness (world units)", Float) = 0.02
+        _Inset("Edge Inset (world units)", Float) = 0
         _Smoothing("Edge Smoothing", Range(0, 2)) = 1
         [HDR] _EdgeEmission("Edge Emission", Color) = (0, 0, 0, 0)
         [HDR] _TopEmission("Face Emission - Top", Color) = (0, 0, 0, 0)
@@ -42,6 +43,7 @@ Shader "Grid3D/Cube Edge Outline"
             CBUFFER_START(UnityPerMaterial)
                 float4 _OutlineColor;
                 float _Thickness;
+                float _Inset;
                 float _Smoothing;
                 float4 _EdgeEmission;
                 float4 _TopEmission;
@@ -91,17 +93,20 @@ Shader "Grid3D/Cube Edge Outline"
                 float distanceToEdge = min(distances.x, min(distances.y, distances.z));
 
                 float aa = max(fwidth(distanceToEdge) * _Smoothing, 1e-5);
-                float outline = 1.0 - smoothstep(_Thickness - aa, _Thickness + aa, distanceToEdge);
+                float halfThickness = _Thickness * 0.5;
+                float distanceToLine = abs(distanceToEdge - _Inset - halfThickness);
+                float outline = 1.0 - smoothstep(halfThickness - aa, halfThickness + aa, distanceToLine);
 
                 half3 faceEmission = lerp(
                     lerp(_SideEmission.rgb, _BottomEmission.rgb, step(normalOS.y, -0.5)),
                     _TopEmission.rgb,
                     step(0.5, normalOS.y));
 
-                float coverage = _OutlineColor.a * outline;
-                half3 rgb = _OutlineColor.rgb * coverage
-                          + _EdgeEmission.rgb * outline
-                          + faceEmission * (1.0 - outline);
+                float3 emission = _EdgeEmission.rgb;
+                float lit = saturate(max(emission.r, max(emission.g, emission.b)));
+                float3 edgeLine = lerp(_OutlineColor.rgb * _OutlineColor.a, float3(0, 0, 0), lit) + emission;
+                float coverage = outline * max(_OutlineColor.a, lit);
+                half3 rgb = edgeLine * outline + faceEmission * (1.0 - outline);
 
                 return half4(rgb, coverage);
             }

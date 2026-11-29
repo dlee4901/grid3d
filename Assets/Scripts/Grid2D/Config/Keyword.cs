@@ -9,7 +9,7 @@ public static class KeywordText
 
     public static string Describe(Keyword keyword) => keyword switch
     {
-        Keyword.Opener => "If this is the first ability used this turn, this unit can act again.",
+        Keyword.Opener => "If this is the first ability this unit used this turn, it can act again.",
         _ => ""
     };
 }

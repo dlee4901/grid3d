@@ -68,7 +68,7 @@ MonoBehaviour:
   m_text: 1
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: ab1fe7a1ac58643bc8a2449b42380983, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 6e9433de0520437d84207bfc68925809, type: 2}
+  m_sharedMaterial: {fileID: 5855757067458011504, guid: ab1fe7a1ac58643bc8a2449b42380983, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -189,15 +189,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InteractableUI
   _debug: 0
   _holdTime: 0.5
-  _defaultOverlayColor:
-    serializedVersion: 2
-    rgba: 16777215
-  _hoverOverlayColor:
-    serializedVersion: 2
-    rgba: 100663295
-  _pressOverlayColor:
-    serializedVersion: 2
-    rgba: 167772160
   _hoverScale: 1
   _pressScale: 0.98
   _scaleTargets: []
@@ -223,12 +214,6 @@ MonoBehaviour:
   _counter: {fileID: 8003666466137686568}
   _cooldown: {fileID: 6974447589929159388}
   _cooldownText: {fileID: 8641954176398722878}
-  _borderColor:
-    serializedVersion: 2
-    rgba: 1090519039
-  _armedBorderColor:
-    serializedVersion: 2
-    rgba: 4282433791
   _placedTint:
     serializedVersion: 2
     rgba: 4284506208
@@ -722,17 +707,9 @@ PrefabInstance:
       value: 26.95
       objectReference: {fileID: 0}
     - target: {fileID: 4375948378184206316, guid: 4732d8027055349ceaf8aaff5320861c, type: 3}
-      propertyPath: m_fontStyle
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4375948378184206316, guid: 4732d8027055349ceaf8aaff5320861c, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 2100000, guid: cfb3870a2f164b1fa673d3201f2850a6, type: 2}
-    - target: {fileID: 4532611281262642039, guid: 4732d8027055349ceaf8aaff5320861c, type: 3}
-      propertyPath: _direction
-      value: 0
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 3304244205484598261, guid: f4b9d07331ffc43e8a079c71a7a21ebc, type: 2}
     - target: {fileID: 6210963788679689376, guid: 4732d8027055349ceaf8aaff5320861c, type: 3}
       propertyPath: m_Pivot.x
       value: 0

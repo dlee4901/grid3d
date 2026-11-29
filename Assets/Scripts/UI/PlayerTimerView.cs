@@ -3,8 +3,10 @@ using UnityEngine;
 
 public class PlayerTimerView : LoggableBehaviour
 {
+    [SerializeField] private UIPalette _palette;
     [SerializeField] private TMP_Text _playerText;
     [SerializeField] private TMP_Text _timeText;
+    [SerializeField] private Counter _captureCounter;
     [SerializeField] private Color _activeColor = Color.white;
     [SerializeField] private Color _inactiveColor = new Color(1f, 1f, 1f, 0.4f);
 
@@ -21,6 +23,12 @@ public class PlayerTimerView : LoggableBehaviour
         if (seconds == _shownSeconds) return;
         _shownSeconds = seconds;
         _timeText.text = TimerClock.Format(ms);
+    }
+
+    public void SetCaptureHold(int holds, int target)
+    {
+        _captureCounter.SetIconColor(_palette.CaptureCounter);
+        _captureCounter.SetText($"{holds}/{target}");
     }
 
     public void SetActiveVisual(bool active)

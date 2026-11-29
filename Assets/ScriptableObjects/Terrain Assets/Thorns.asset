@@ -14,6 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainAssets
   <Id>k__BackingField: Thorns
   DisplayName: Thorns
-  TopEmission: {r: 0, g: 0, b: 0, a: 1}
-  SideEmission: {r: 0, g: 0, b: 0, a: 1}
   Prop: {fileID: 555200494606748983, guid: 378e60ef91e24a2194b6f1558b3d7219, type: 3}

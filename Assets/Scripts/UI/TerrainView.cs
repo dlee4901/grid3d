@@ -77,7 +77,7 @@ public class TerrainView : StateView
         _gridManager.Player.DeselectAbility();
         var shown = _gridManager.DisplayedState;
         shown.TryGetTerrain(cell, out var terrain);
-        _tooltips.OpenRoot(this, TooltipText.ForTerrain(terrain, shown, shown.GetTerrainTurns(cell)), rect, TooltipSide.Right);
+        _tooltips.OpenRoot(this, TooltipText.ForTerrain(terrain, shown, shown.GetTerrainTurns(cell), shown.Definition.IsCaptureZone(cell)), rect, TooltipSide.Right);
         _tooltipCell = cell;
     }
 
@@ -99,7 +99,6 @@ public class TerrainView : StateView
     private IEnumerator RenderSnapshot(Texture2D snapshot, TerrainType terrain, TerrainAssets assets)
     {
         var cube = Instantiate(_gridManager.Renderer.PositionCubePrefab, _studioPosition, Quaternion.identity);
-        cube.SetTerrainEmission(terrain == TerrainType.Plain ? null : assets);
         var top = _studioPosition + Vector3.up * (cube.transform.localScale.y * 0.5f);
         var prop = assets != null && assets.Prop != null ? Instantiate(assets.Prop, top, Quaternion.identity) : null;
         var target = new RenderTexture(_snapshotResolution, _snapshotResolution, 24);

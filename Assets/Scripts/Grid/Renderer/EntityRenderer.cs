@@ -19,10 +19,14 @@ public class EntityRenderer : LoggableBehaviour
         public readonly Queue<Vector3> Waypoints = new();
         public float MoveStartTime;
         public Quaternion? CastFacing;
+        public float CastFacingUntil;
         public Quaternion? Aim;
         public float TurnVelocity;
         public Vector3 Guide;
         public Vector3 MoveVelocity;
+        public float DropHeight;
+        public float DropSpeed;
+        public float DropStart;
     }
 
     [SerializeField] private GridManager _gridManager;
@@ -35,10 +39,14 @@ public class EntityRenderer : LoggableBehaviour
     [SerializeField] private bool _showHealthCounters = true;
     [SerializeField] private float _pulseStrength = 0.35f;
     [SerializeField] private float _pulseFrequency = 1f;
-    [SerializeField] private float _moveSpeed = 12f;
+    [SerializeField] private float _secondsPerCell = 0.1f;
     [SerializeField] private float _moveSmoothTime = 0.08f;
     [SerializeField] private float _previewMoveDelay = 1f;
     [SerializeField] private float _turnSmoothTime = 0.12f;
+    [SerializeField] private float _castFacingHold = 0.5f;
+    [SerializeField] private float _dropHeight = 2f;
+    [SerializeField] private float _dropGravity = 30f;
+    [SerializeField] private float _dropStagger = 0.05f;
 
     private readonly Dictionary<int, EntityView> _views = new();
     private Canvas _overlayCanvas;
@@ -46,6 +54,11 @@ public class EntityRenderer : LoggableBehaviour
     private int _hiddenUid = -1;
     private int _aimUid = -1;
     private Quaternion _aimRotation;
+    private bool _previewMode;
+    private int _dropsQueued;
+    private readonly HashSet<string> _landed = new();
+    private string _viewsMapId;
+    private string _landedMapId;
 
     private GridState Displayed => _gridManager.DisplayedState;
 
@@ -56,6 +69,16 @@ public class EntityRenderer : LoggableBehaviour
         {
             if (_showHealthCounters == value) return;
             _showHealthCounters = value;
+            foreach (var view in _views.Values) ApplyCounterVisibility(view);
+        }
+    }
+
+    public bool PreviewMode
+    {
+        get => _previewMode;
+        set
+        {
+            _previewMode = value;
             foreach (var view in _views.Values) ApplyCounterVisibility(view);
         }
     }
@@ -144,19 +167,57 @@ public class EntityRenderer : LoggableBehaviour
 
     private void Update()
     {
-        var step = _moveSpeed * Time.deltaTime;
+        var step = Time.deltaTime / _secondsPerCell;
+        var caster = PreviewCaster();
         foreach (var view in _views.Values)
         {
+            if (view.DropHeight > 0f)
+            {
+                Drop(view);
+                continue;
+            }
             if (HasStarted(view))
             {
                 view.Guide = Vector3.MoveTowards(view.Guide, view.Waypoints.Peek(), step);
                 if (view.Guide == view.Waypoints.Peek()) view.Waypoints.Dequeue();
             }
             Follow(view);
-            if (view.Visual != null) view.Visual.SetMoving(IsMoving(view));
-            if (view.CastFacing != null && (view.Visual == null || !view.Visual.IsActing)) view.CastFacing = null;
+            if (view.Visual != null) view.Visual.SetPose(PoseOf(view, caster), _secondsPerCell);
+            if (view.CastFacing != null && Time.time >= view.CastFacingUntil && (view.Visual == null || !view.Visual.IsActing)) view.CastFacing = null;
             Turn(view);
         }
+    }
+
+    private static EntityModel.Pose PoseOf(EntityView view, (int Uid, EntityModel.Pose Pose) caster)
+    {
+        if (IsMoving(view)) return EntityModel.Pose.Moving;
+        if (view.Entity.Uid == caster.Uid && caster.Pose == EntityModel.Pose.Casting) return EntityModel.Pose.Casting;
+        return EntityModel.Pose.Idle;
+    }
+
+    private (int Uid, EntityModel.Pose Pose) PreviewCaster()
+    {
+        if (_gridManager.Player?.State is not AbilityPreviewState) return (-1, EntityModel.Pose.Idle);
+        if (_gridManager.PreviewCommand is not AbilityCommand cast) return (-1, EntityModel.Pose.Idle);
+        var caster = _gridManager.GridState.GetEntity(cast.SourcePosition);
+        if (caster == null) return (-1, EntityModel.Pose.Idle);
+        return (caster.Uid, PreviewPose(caster.Uid));
+    }
+
+    private EntityModel.Pose PreviewPose(int casterUid)
+    {
+        if (Displayed.Moves.Any(move => move.Uid == casterUid)) return EntityModel.Pose.Moving;
+        return EntityModel.Pose.Casting;
+    }
+
+    private void Drop(EntityView view)
+    {
+        var started = Time.time >= view.DropStart;
+        view.Model.SetActive(view.Shown && started);
+        if (!started) return;
+        view.DropSpeed += _dropGravity * Time.deltaTime;
+        view.DropHeight = Mathf.Max(0f, view.DropHeight - view.DropSpeed * Time.deltaTime);
+        view.Model.transform.position = view.Guide + Vector3.up * view.DropHeight;
     }
 
     private void PlayCast(Command command)
@@ -165,7 +226,9 @@ public class EntityRenderer : LoggableBehaviour
         var caster = _gridManager.GridState.GetEntity(cast.SourcePosition);
         if (caster == null || !_views.TryGetValue(caster.Uid, out var view) || view.Visual == null) return;
         view.Visual.Play(visuals.CasterAction);
-        if (TryAim(cast, out _, out var rotation)) view.CastFacing = rotation;
+        if (!TryAim(cast, out _, out var rotation)) return;
+        view.CastFacing = rotation;
+        view.CastFacingUntil = Time.time + _castFacingHold;
     }
 
     private bool TryAim(AbilityCommand cast, out Entity caster, out Quaternion rotation)
@@ -173,7 +236,6 @@ public class EntityRenderer : LoggableBehaviour
         rotation = Quaternion.identity;
         caster = _gridManager.GridState.GetEntity(cast.SourcePosition);
         if (caster == null || cast.TargetPositions.Length == 0) return false;
-        if (!IdRegistry<AbilityConfig>.TryGet(cast.AbilityId, out var config) || config.Targeting is not DirectionTargeting) return false;
         var target = new GridPosition(_gridManager.GridState, cast.TargetPositions[0]);
         var offset = _gridRenderer.CellCenter(target) - _gridRenderer.CellCenter(caster.Position);
         offset.y = 0f;
@@ -187,6 +249,7 @@ public class EntityRenderer : LoggableBehaviour
         _aimUid = -1;
         if (_gridManager.PreviewCommand is not AbilityCommand cast) return;
         if (!TryAim(cast, out var caster, out _aimRotation)) return;
+        if (PreviewPose(caster.Uid) != EntityModel.Pose.Casting) return;
         _aimUid = caster.Uid;
     }
 
@@ -259,7 +322,7 @@ public class EntityRenderer : LoggableBehaviour
         var movePath = PathFromMoves(view, cell);
         view.Cell = cell;
         view.Waypoints.Clear();
-        if (view.PreviewMoved && (!previewing || movePath == null))
+        if ((view.PreviewMoved && !previewing) || (previewing && movePath == null))
         {
             view.PreviewMoved = false;
             Place(view, _gridRenderer.CellCenter(cell));
@@ -293,6 +356,11 @@ public class EntityRenderer : LoggableBehaviour
     private void ClearViews()
     {
         _hiddenUid = -1;
+        _dropsQueued = 0;
+        _landed.Clear();
+        _landedMapId = _viewsMapId;
+        foreach (var view in _views.Values)
+            if (view.DropHeight <= 0f) _landed.Add(LandingKey(view.Entity));
         foreach (var view in _views.Values)
         {
             Destroy(view.Model);
@@ -305,19 +373,19 @@ public class EntityRenderer : LoggableBehaviour
     {
         var shown = new HashSet<int>();
         UpdateAim();
-        foreach (var position in Displayed.GetOccupiedEntityPositions())
+        foreach (var entity in Displayed.ResolutionOrder.Entities)
         {
-            var entity = Displayed.GetEntity(position);
+            var position = entity.Position;
             if (!_views.TryGetValue(entity.Uid, out var view) && !TryCreateView(entity, out view)) continue;
             view.Entity = entity;
             view.Shown = entity.Uid != _hiddenUid;
-            view.Model.SetActive(view.Shown);
+            view.Model.SetActive(view.Shown && view.DropHeight <= 0f);
             view.Aim = entity.Uid == _aimUid ? _aimRotation : null;
             MoveTo(view, position);
             if (entity.TryGetComponent<HealthComponent>(out var health))
             {
                 view.Counter.SetHealthCount(health.Current);
-                view.Counter.SetOwner(entity, _gridManager.ViewerSeat);
+                view.Counter.SetOwner(entity, _gridManager.ViewerSide);
                 view.Counter.SetPrevious(RealHealth(entity.Uid, health.Current));
                 view.Counter.SetDead(false);
             }
@@ -376,10 +444,29 @@ public class EntityRenderer : LoggableBehaviour
             Cell = entity.Position
         };
         view.Guide = view.Model.transform.position;
+        var landed = _landedMapId == Displayed.Definition.Id && _landed.Contains(LandingKey(entity));
+        _viewsMapId = Displayed.Definition.Id;
+        if (_previewMode && !landed) QueueDrop(view);
         if (!view.Model.TryGetComponent(out view.Visual)) LogError($"Model for '{entity.Id}' has no EntityModel component");
         view.Height = ModelHeight(view.Model);
         _views[entity.Uid] = view;
         return true;
+    }
+
+    private static string LandingKey(Entity entity)
+    {
+        var player = entity.TryGetComponent<ControlComponent>(out var control) ? control.PlayerController : 0;
+        return $"{player}:{entity.Id}:{entity.Position.Dim1}";
+    }
+
+    private void QueueDrop(EntityView view)
+    {
+        view.DropHeight = _dropHeight;
+        view.DropSpeed = 0f;
+        view.DropStart = Mathf.Max(Time.time, _gridRenderer.TilesLandedAt) + _dropsQueued * _dropStagger;
+        _dropsQueued++;
+        view.Model.transform.position = view.Guide + Vector3.up * _dropHeight;
+        view.Model.SetActive(false);
     }
 
     public static float ModelHeight(GameObject model)
@@ -394,6 +481,7 @@ public class EntityRenderer : LoggableBehaviour
     private void ApplyCounterVisibility(EntityView view)
     {
         var hasHealth = view.Entity.TryGetComponent<HealthComponent>(out HealthComponent _);
-        view.Counter.gameObject.SetActive(view.Shown && hasHealth && (_showHealthCounters || view.Counter.ForceVisible || view.Counter.Change != 0));
+        view.Counter.gameObject.SetActive(!_previewMode && view.Shown && hasHealth
+                                          && (_showHealthCounters || view.Counter.ForceVisible || view.Counter.Change != 0));
     }
 }

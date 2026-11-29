@@ -64,7 +64,7 @@ public class TerrainTests
     }
 
     private static void EndTurn(TurnExecutor executor, int player)
-        => Assert.IsTrue(executor.Apply(new PassCommand(player)));
+        => Assert.IsTrue(executor.Apply(new EndTurnCommand(player)));
 
     [Test]
     public void UnitStartingOnBurning_GainsBurnImmediately_AndFireGoesOut()

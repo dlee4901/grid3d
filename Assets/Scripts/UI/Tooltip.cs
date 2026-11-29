@@ -15,7 +15,7 @@ public class Tooltip : MonoBehaviour
     [SerializeField] private ShapeGlyph _shapeGlyphPrefab;
     [SerializeField] private float _counterSize = 48f;
     [SerializeField] private float _gap;
-    [SerializeField] private float _frameInset = 2f;
+    [SerializeField] private float _frameInset;
     [SerializeField] private float _minWidth = 384f;
 
     public RectTransform Panel => (RectTransform)transform;
@@ -31,6 +31,7 @@ public class Tooltip : MonoBehaviour
         var icons = 0;
         if (content.Glyph != null) { AddGlyph(content.Glyph); icons++; }
         if (content.Cooldown.HasValue) { AddCounter(_cooldownStyle, content.Cooldown.Value); icons++; }
+        if (content.Cost.HasValue) { AddCounter(CounterStyle.Cost, content.Cost.Value); icons++; }
         _body.text = content.Body;
         FitWidth(icons);
         Side = side;

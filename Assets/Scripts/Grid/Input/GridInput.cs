@@ -23,6 +23,7 @@ public class GridInput : LoggableBehaviour
     private GridPosition? _dragPosition;
 
     public bool IsPointerOverUI { get; private set; }
+    public bool PressesEnabled { get; set; } = true;
 
     public event Action<GridSource> OnPositionPressed;
     public event Action<GridSource> OnPositionSelected;
@@ -48,6 +49,7 @@ public class GridInput : LoggableBehaviour
     {
         if (!_initialized) return;
         IsPointerOverUI = IsPointerOverAnyUI();
+        if (!PressesEnabled) return;
         if (IsPointerOverUI)
         {
             _cancelPressTime = null;

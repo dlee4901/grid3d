@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: ToonFlame
-  m_Shader: {fileID: 4800000, guid: 5e6f7a8b9c0d41e2f3a4b5c6d7e8f9a0, type: 3}
+  m_Shader: {fileID: 4800000, guid: de2de4c7a6064ed48bda79e47367315d, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -25,13 +25,19 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _InnerBand: 0.4
-    - _MidBand: 0.7
-    - _Speed: 2.5
-    - _Wobble: 0.35
+    - _BandA: 0.3
+    - _BandB: 0.6
+    - _BandC: 0.85
+    - _Flicker: 0.12
+    - _LightThreshold: 0.1
+    - _Lit: 0
+    - _ShadowStrength: 0.6
+    - _Speed: 4
+    - _Sway: 0.15
     m_Colors:
-    - _InnerColor: {r: 3, g: 2.4, b: 0.8, a: 1}
-    - _MidColor: {r: 2.5, g: 1, b: 0.15, a: 1}
-    - _OuterColor: {r: 2, g: 0.35, b: 0.1, a: 1}
+    - _ColorA: {r: 3, g: 2.4, b: 0.8, a: 1}
+    - _ColorB: {r: 2.5, g: 1, b: 0.15, a: 1}
+    - _ColorC: {r: 2, g: 0.35, b: 0.1, a: 1}
+    - _ColorD: {r: 1.2, g: 0.15, b: 0.05, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -13,10 +13,10 @@ public class ResolutionOrderView : StateView
     [SerializeField] private float _slideSmoothTime = 0.15f;
     [SerializeField] private int _dragSortingOrder = 10;
 
-    [SerializeField] private Color _selectedColor = new Color32(255, 255, 255, 160);
-    [SerializeField] private Color _unhighlightedColor = new Color32(255, 255, 255, 64);
-    [SerializeField] private HighlightPalette _palette;
+    [SerializeField] private GridPalette _palette;
     [SerializeField] private bool _reorderable;
+    [SerializeField] private ScrollRect _scroll;
+    [SerializeField] private InteractableUI _scrollToStart;
 
     public event Action<IReadOnlyList<int>> Reordered;
         
@@ -34,18 +34,25 @@ public class ResolutionOrderView : StateView
     private readonly List<int> _shownUids = new();
     private bool _shownPreview;
     private bool _outlinesDirty;
+    private bool _returning;
+    private float _returnVelocity;
 
     protected override void OnGameStarted()
     {
         _gridManager.Player.SelectionChanged += OnSelectionChanged;
         _gridManager.Renderer.Highlights.HighlightsChanged += MarkOutlinesDirty;
         _gridManager.Restarted += ForgetShown;
+        _scroll.onValueChanged.AddListener(ShowScrollToStart);
+        _scrollToStart.OnClickCompleted += ReturnToStart;
+        ShowScrollToStart(_scroll.normalizedPosition);
         base.OnGameStarted();
     }
 
     protected override void OnDestroy()
     {
         base.OnDestroy();
+        _scroll.onValueChanged.RemoveListener(ShowScrollToStart);
+        _scrollToStart.OnClickCompleted -= ReturnToStart;
         if (_gridManager == null) return;
         _gridManager.Restarted -= ForgetShown;
         if (_gridManager.Player == null) return;
@@ -99,7 +106,7 @@ public class ResolutionOrderView : StateView
         portrait.SetHealthVisible(hasHealth);
         if (!hasHealth) return;
         portrait.Health.SetHealthCount(health.Current);
-        portrait.Health.SetOwner(entity, _gridManager.ViewerSeat);
+        portrait.Health.SetOwner(entity, _gridManager.ViewerSide);
     }
 
     private void SlideFrom(Icon icon, float offset)
@@ -160,6 +167,7 @@ public class ResolutionOrderView : StateView
     private void LateUpdate()
     {
         foreach (var icon in _icons) Slide(icon);
+        ReturnScroll();
         if (!_outlinesDirty) return;
         _outlinesDirty = false;
         RefreshOutlines();
@@ -182,6 +190,35 @@ public class ResolutionOrderView : StateView
         visual.anchoredPosition = new Vector2(next, 0f);
     }
 
+    private void ShowScrollToStart(Vector2 position)
+        => _scrollToStart.gameObject.SetActive(-_scroll.content.anchoredPosition.x > FirstIconEnd());
+
+    private float FirstIconEnd()
+    {
+        var width = _icons.Count > 0 ? _icons[0].Rect.rect.width : 0f;
+        return _container.padding.left + width;
+    }
+
+    private void ReturnToStart()
+    {
+        _scroll.StopMovement();
+        _returnVelocity = 0f;
+        _returning = true;
+    }
+
+    private void ReturnScroll()
+    {
+        if (!_returning) return;
+        var content = _scroll.content;
+        var next = Mathf.SmoothDamp(content.anchoredPosition.x, 0f, ref _returnVelocity, _slideSmoothTime);
+        if (Mathf.Abs(next) < SlideSettlePixels)
+        {
+            next = 0f;
+            _returning = false;
+        }
+        content.anchoredPosition = new Vector2(next, content.anchoredPosition.y);
+    }
+
     private void MarkOutlinesDirty() => _outlinesDirty = true;
 
     private void OnSelectionChanged(GridSource? selection) => _outlinesDirty = true;
@@ -194,16 +231,16 @@ public class ResolutionOrderView : StateView
         foreach (var icon in _icons)
         {
             if (!icon.Portrait.gameObject.activeSelf || icon.Entity == null) continue;
-            icon.Portrait.SetBorderColor(BorderColor(icon.Entity, selected));
+            var isSelected = selected != null && icon.Entity.Uid == selected.Uid;
+            icon.Portrait.SetBorderOverride(isSelected ? _palette.UIColorFor(HighlightType.PositionSelected) : HighlightColor(icon.Entity));
         }
     }
   
-    private Color BorderColor(Entity entity, Entity selected)
+    private Color? HighlightColor(Entity entity)
     {
-        if (selected != null && entity.Uid == selected.Uid) return _selectedColor;
-        if (_gridManager.Renderer.Highlights.TryGetHighlight(entity.Position, out var type) && SyncsToStrip(type))
-            return _palette.UIColorFor(type);
-        return _unhighlightedColor;
+        if (!_gridManager.Renderer.Highlights.TryGetHighlight(entity.Position, out var type)) return null;
+        if (!SyncsToStrip(type)) return null;
+        return _palette.UIColorFor(type);
     }
 
     private static bool SyncsToStrip(HighlightType type) 

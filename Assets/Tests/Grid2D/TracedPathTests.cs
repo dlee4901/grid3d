@@ -23,6 +23,21 @@ public class TracedPathTests
     }
 
     [Test]
+    public void TracedPath_RecordsSquaresPassedThrough()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (0, TestContent.FlyKit) }, new[] { (1, TestContent.Tough) });
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, AbilityConfigs.MoveFly.Id, 0, new[] { 4 }, new[] { 1, 4 })));
+        var moves = executor.State.Moves;
+        Assert.AreEqual(2, moves.Count);
+        Assert.AreEqual(0, moves[0].From.Dim1);
+        Assert.AreEqual(1, moves[0].To.Dim1);
+        Assert.AreEqual(1, moves[1].From.Dim1);
+        Assert.AreEqual(4, moves[1].To.Dim1);
+        Assert.IsNotNull(executor.State.GetEntity(1));
+        Assert.IsNotNull(executor.State.GetEntity(4));
+    }
+
+    [Test]
     public void TracedPath_RejectsRevisit()
     {
         var executor = Start();

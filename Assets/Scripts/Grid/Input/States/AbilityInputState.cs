@@ -69,7 +69,7 @@ public abstract class AbilityInputState : PlayerInputState
         var trace = _trace;
         _trace = null;
         if (trace is not { Count: > 0 }) return false;
-        Ctx.Controller.TransitionTo(new PreviewState(Ctx, Ability, _source, new List<GridPosition> { trace[trace.Count - 1] }, trace));
+        Ctx.Controller.TransitionTo(new AbilityPreviewState(Ctx, Ability, _source, new List<GridPosition> { trace[trace.Count - 1] }, trace));
         return true;
     }
 

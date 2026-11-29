@@ -16,7 +16,7 @@ public class AbilitySelectedState : AbilityInputState
         Ctx.Controller.LogState($"Target selected: {position} ({targets.Count}/{TargetCount})");
         if (targets.Count == TargetCount)
         {
-            Ctx.Controller.TransitionTo(new PreviewState(Ctx, Ability, Source, targets));
+            Ctx.Controller.TransitionTo(new AbilityPreviewState(Ctx, Ability, Source, targets));
             return;
         }
         Targets.Add(position);

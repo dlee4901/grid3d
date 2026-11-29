@@ -5,9 +5,8 @@ public class GameBootstrap : LoggableBehaviour
 {
     private enum StartMode { Local, Steam }
 
-    private const string TestTeamId = "TestTeam";
-
     private static bool _contentRegistered;
+    private static bool _gameContentRegistered;
 
     [SerializeField] private GridManager _gridManager;
     [SerializeField] private List<EntityAssets> _entityAssets;
@@ -15,9 +14,9 @@ public class GameBootstrap : LoggableBehaviour
     [SerializeField] private List<AbilityVisuals> _abilityVisuals;
     [SerializeField] private List<TerrainAssets> _terrainAssets;
     [SerializeField] private bool _autoStart = true;
-    [SerializeField] private string _mapId = "8x8";
-    [SerializeField] private string _team1Id = TestTeamId;
-    [SerializeField] private string _team2Id = TestTeamId;
+    [SerializeField] private string _mapId = "KOTH_8x8";
+    [SerializeField] private string _team1Id;
+    [SerializeField] private string _team2Id;
     [SerializeField] private StartMode _startMode = StartMode.Local;
 
     private void Start()
@@ -25,37 +24,64 @@ public class GameBootstrap : LoggableBehaviour
         if (!_autoStart) return;
 
         RegisterContent();
-        if (!IdRegistry<GridDefinition>.TryGet(_mapId, out var definition))
+        var request = MatchRequest.Current ?? DefaultRequest();
+        if (!IdRegistry<GridDefinition>.TryGet(request.MapId, out var definition))
         {
-            LogError($"{_mapId} not found");
+            LogError($"{request.MapId} not found");
             return;
         }
 
-        CreateTestTeam();
-        var saved1 = JsonHandler.LoadData<SavedTeam>(_team1Id);
-        var saved2 = JsonHandler.LoadData<SavedTeam>(_team2Id);
-        foreach (var saved in new[] { saved1, saved2 })
-            if (saved.Validate(definition) is { } savedIssue) LogError($"Team '{saved.Id}': {savedIssue}");
-        var team1 = saved1.ForSeat(1);
-        var team2 = saved2.ForSeat(2);
-        var teams = new[] { team1, team2 };
+        if (request.Online)
+        {
+            StartOnline(definition, request);
+            return;
+        }
+        StartLocal(definition, request);
+    }
 
+    private MatchRequest DefaultRequest()
+    {
+        var online = _startMode == StartMode.Steam;
+        var teamIds = online ? new[] { _team1Id } : new[] { _team1Id, _team2Id };
+        return new MatchRequest(_mapId, teamIds, TimeRange.Default, online);
+    }
+
+    private SavedTeam LoadTeam(string id, GridDefinition definition)
+    {
+        var saved = JsonHandler.LoadData<SavedTeam>(id);
+        if (saved.Validate(definition) is { } issue) LogError($"Team '{saved.Id}': {issue}");
+        return saved;
+    }
+
+    private void StartOnline(GridDefinition definition, MatchRequest request)
+    {
+        var saved = LoadTeam(request.TeamIds[0], definition);
+        var hostTeam = saved.ForSeat(1);
+        var guestTeam = saved.ForSeat(2);
+        ValidateContent(definition, new[] { hostTeam, guestTeam });
+        gameObject.AddComponent<SteamMatchController>().Init(_gridManager, definition, hostTeam, guestTeam, request.TimeRange);
+    }
+
+    private void StartLocal(GridDefinition definition, MatchRequest request)
+    {
+        var teams = new List<TeamData>();
+        var playerIds = new List<string>();
+        for (var seat = 1; seat <= definition.PlayerCount; seat++)
+        {
+            var teamId = request.TeamIds[System.Math.Min(definition.SideOf(seat), request.TeamIds.Count) - 1];
+            teams.Add(LoadTeam(teamId, definition).ForSeat(seat));
+            playerIds.Add($"local-{seat}");
+        }
         ValidateContent(definition, teams);
 
-        if (_startMode == StartMode.Steam)
-        {
-            gameObject.AddComponent<SteamMatchController>().Init(_gridManager, definition, team1, team2);
-            return;
-        }
-
-        var setup = new MatchSetup(definition.Id, new[] { "local-1", "local-2" }, teams);
+        var setup = new MatchSetup(definition.Id, playerIds, teams, request.TimeRange.MinMs);
         var issue = setup.Validate(definition);
         if (issue != null)
         {
             LogError($"Match setup invalid: {issue}");
             return;
         }
-        _gridManager.StartGame(definition, setup.SeedCommands());
+        _gridManager.StartGame(definition, setup.SeedCommands(), 0, setup.StartingTimeMs);
     }
 
     private void ValidateContent(GridDefinition map, IReadOnlyList<TeamData> teams)
@@ -80,22 +106,17 @@ public class GameBootstrap : LoggableBehaviour
     {
         if (_contentRegistered) return;
         _contentRegistered = true;
-        ContentRegistry.RegisterAll();
+        RegisterGameContent();
         RegistryManager.Register(_entityAssets);
         RegistryManager.Register(_statusAssets);
         RegistryManager.Register(_abilityVisuals);
         RegistryManager.Register(_terrainAssets);
     }
 
-    private static void CreateTestTeam()
+    public static void RegisterGameContent()
     {
-        if (JsonHandler.Exists(TestTeamId)) return;
-        JsonHandler.SaveData(new SavedTeam(TestTeamId, "8x8", new List<SavedUnit>
-        {
-            new("Rogue", new[] { 9, 54 }),
-            new("Fire Mage", new[] { 11, 52 }),
-            new("Barbarian", new[] { 12, 51 }),
-            new("Knight", new[] { 14, 49 })
-        }));
+        if (_gameContentRegistered) return;
+        _gameContentRegistered = true;
+        ContentRegistry.RegisterAll();
     }
 }

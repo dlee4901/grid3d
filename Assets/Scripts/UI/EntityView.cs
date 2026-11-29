@@ -165,7 +165,7 @@ public class EntityView : StateView
         _portrait.Init(entityAssets.Model2D);
         _portrait.SetCost(IdRegistry<EntityConfig>.TryGet(entity.Id, out var config) ? config.Cost : 0);
         _portrait.SetHealthVisible(entity.TryGetComponent<HealthComponent>(out _));
-        _portrait.Health.SetOwner(entity, _gridManager.ViewerSeat);
+        _portrait.Health.SetOwner(entity, _gridManager.ViewerSide);
         _labelUid = entity.Uid;
         
         if (entity.TryGetComponent<AbilityComponent>(out var abilities))

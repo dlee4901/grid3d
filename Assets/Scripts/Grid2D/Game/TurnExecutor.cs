@@ -15,18 +15,17 @@ public sealed class TurnExecutor
         StateHash = state.ComputeHash();
     }
 
-    public static TurnExecutor ForDefinition(GridDefinition definition)
-        => new TurnExecutor(new GridState(definition));
+    public static TurnExecutor ForDefinition(GridDefinition definition, int startingTimeMs = GridState.DefaultStartingTimeMs)
+        => new TurnExecutor(new GridState(definition, startingTimeMs));
 
     public event System.Action<Command> CommandApplied;
 
-    public GridState Preview(Command command, bool throughTurnEnd = true)
+    public GridState Preview(Command command)
     {
-        var state = new GridState(_state.Definition);
+        var state = new GridState(_state.Definition, _state.StartingTimeMs);
         foreach (var logged in _log) logged.ApplyTo(state);
         if (command.RequiresActiveTurn && !state.CanPlayerAct(command.IssuingPlayer)) return null;
         state.ClearMoves();
-        state.HoldTurnEnd = !throughTurnEnd;
         return command.ApplyTo(state) ? state : null;
     }
 

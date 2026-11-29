@@ -53,7 +53,7 @@ Knight 4/5
 
 Druid 5/6
 - move 1 (orthogonal nonlinear 3) traverse squares
-- summon thorns 2 (orthogonal nonlinear 2 passthru:entity) apply terrain THORNS 3 (if entity moves onto square, inflict 1 damage) in an area (all linear 1).
+- summon thorns 2 (orthogonal nonlinear 2 passthru:entity) apply terrain THORNS 3 (if entity moves off square, inflict 1 damage) in an area (all linear 1).
 - summon bat 3 WARMUP 3 (orthogonal nonlinear 1) spawn Bat
 
 Engineer 5/4

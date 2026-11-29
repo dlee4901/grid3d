@@ -20,10 +20,11 @@ public class PreviewTests
     }
 
     [Test]
-    public void Preview_HeldBeforeTurnEnd_KeepsTurn()
+    public void Preview_WithoutAutoEndTurn_KeepsTurn()
     {
-        var executor = TestGame.Start(TestContent.KillThenCount, TestContent.Cheap, player2Position: 1);
-        var held = executor.Preview(Hit(), throughTurnEnd: false);
+        var executor = TestGame.Start(TestContent.KillThenCount, TestContent.Tough, player2Position: 1);
+        var held = executor.Preview(new AbilityCommand(1, TestContent.KillThenCount, TestGame.Player1Position, new[] { 1 },
+                                                       autoEndTurn: false));
         Assert.AreEqual(1, held.ActivePlayer);
         Assert.AreEqual(2, executor.Preview(Hit()).ActivePlayer);
     }

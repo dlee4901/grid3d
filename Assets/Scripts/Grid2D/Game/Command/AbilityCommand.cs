@@ -9,9 +9,10 @@ public sealed class AbilityCommand : Command
     public int[] TargetPositions { get; }
     public int[] Path { get; }
     public int ElapsedMs { get; }
+    public bool AutoEndTurn { get; }
 
     public AbilityCommand(int issuingPlayer, string abilityId, int sourcePosition, int[] targetPositions, int[] path = null,
-                          int elapsedMs = 0)
+                          int elapsedMs = 0, bool autoEndTurn = true)
     {
         IssuingPlayer = issuingPlayer;
         AbilityId = abilityId;
@@ -19,12 +20,14 @@ public sealed class AbilityCommand : Command
         TargetPositions = targetPositions;
         Path = path is { Length: > 0 } ? path : null;
         ElapsedMs = elapsedMs;
+        AutoEndTurn = autoEndTurn;
     }
 
     public static AbilityCommand From(int issuingPlayer, string abilityId, GridPosition source,
                                       IReadOnlyList<GridPosition> targets, IReadOnlyList<GridPosition> path = null,
-                                      int elapsedMs = 0)
-        => new(issuingPlayer, abilityId, source.Dim1, Indices(targets), path == null ? null : Indices(path), elapsedMs);
+                                      int elapsedMs = 0, bool autoEndTurn = true)
+        => new(issuingPlayer, abilityId, source.Dim1, Indices(targets), path == null ? null : Indices(path), elapsedMs,
+               autoEndTurn);
 
     private static int[] Indices(IReadOnlyList<GridPosition> positions)
     {
@@ -68,20 +71,15 @@ public sealed class AbilityCommand : Command
                             $"(locked {ability.Locked}, cooldown {ability.Cooldown})");
             return false;
         }
-        var first = !state.HasActedThisTurn;
         if (!ability.Execute(state, sourcePosition, targetPositions, path)) return false;
         abilities.OnCast(ability);
+        state.MarkActed(entity, (ability.Keywords & Keyword.Opener) != 0);
         state.ResolutionOrder.MoveToFront(entity);
         state.Triggers.Resolve();
         state.SpendTime(IssuingPlayer, ElapsedMs);
+        state.CheckEliminations();
         if (state.IsGameOver) return true;
-        if (!first || (ability.Keywords & Keyword.Opener) == 0)
-        {
-            state.AdvanceTurn();
-            return true;
-        }
-        state.SetActingUnit(entity);
-        if (state.GetAvailableEntityPositions().Count == 0) state.AdvanceTurn();
+        if (AutoEndTurn && state.GetAvailableEntityPositions().Count == 0) state.AdvanceTurn();
         return true;
     }
 }

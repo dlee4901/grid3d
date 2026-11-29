@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 public sealed class MoveEffect : AbilityEffect
 {
     public bool Teleport { get; init; }
@@ -19,10 +21,16 @@ public sealed class MoveEffect : AbilityEffect
             ctx.State.ChangeEntityPosition(from, ctx.Position, applyTerrain: !Flying);
             return;
         }
+        var passedThrough = new List<GridPosition>();
         foreach (var next in path)
         {
-            if (ctx.State.GetEntity(next) != null) continue;
-            if (!ctx.State.ChangeEntityPosition(from, next, applyTerrain: !Flying)) return;
+            if (ctx.State.GetEntity(next) != null)
+            {
+                passedThrough.Add(next);
+                continue;
+            }
+            if (!ctx.State.ChangeEntityPosition(from, next, applyTerrain: !Flying, passedThrough: passedThrough)) return;
+            passedThrough.Clear();
             from = next;
         }
     }

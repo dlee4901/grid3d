@@ -21,7 +21,7 @@ public class PassiveAbilityTests
         => Assert.IsTrue(executor.Apply(new AbilityCommand(player, ability, source, new[] { target })));
 
     private static void EndTurn(TurnExecutor executor, int player)
-        => Assert.IsTrue(executor.Apply(new PassCommand(player)));
+        => Assert.IsTrue(executor.Apply(new EndTurnCommand(player)));
 
     [Test]
     public void Burn_TicksAtEndOfOwnersTurn_ThenExpires()

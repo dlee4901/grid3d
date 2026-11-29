@@ -6,7 +6,7 @@ public class StatusMechanicsTests
     private static bool Cast(TurnExecutor executor, int player, string ability, int source, int target)
         => executor.Apply(new AbilityCommand(player, ability, source, new[] { target }));
 
-    private static void Pass(TurnExecutor executor, int player) => Assert.IsTrue(executor.Apply(new PassCommand(player)));
+    private static void Pass(TurnExecutor executor, int player) => Assert.IsTrue(executor.Apply(new EndTurnCommand(player)));
 
     private static Entity At(TurnExecutor executor, int position) => executor.State.GetEntity(position);
 

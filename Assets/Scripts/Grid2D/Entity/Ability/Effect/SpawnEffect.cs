@@ -11,6 +11,7 @@ public sealed class SpawnEffect : AbilityEffect
         if (ctx.Target != null) return;
         var entity = Exact ? ctx.Source?.Copy() : Create(ctx);
         if (entity == null || !ctx.State.SetEntityPosition(ctx.Position, entity)) return;
+        ctx.State.MarkActed(entity, false);
         foreach (var (id, count) in Statuses)
             if (IdRegistry<StatusConfig>.TryGet(id, out var status)) ctx.State.ApplyStatus(entity, status, count);
     }
@@ -25,6 +26,6 @@ public sealed class SpawnEffect : AbilityEffect
         }
         var player = 0;
         if (ctx.Source != null && ctx.Source.TryGetComponent<ControlComponent>(out var control)) player = control.PlayerController;
-        return Entity.Create(config, player);
+        return ctx.State.Definition.CreateEntity(config, player);
     }
 }

@@ -1,17 +1,16 @@
 public class ControlComponent : IEntityComponent
 {
     public int PlayerController { get; internal set; } = 0;
+    public int Side { get; internal set; } = 0;
     
-    public ControlComponent(int playerController)
+    public ControlComponent(int playerController, int side)
     {
         PlayerController = playerController;
+        Side = side;
     }
     
-    public IEntityComponent Copy() => new ControlComponent(PlayerController);
+    public IEntityComponent Copy() => new ControlComponent(PlayerController, Side);
 
     public bool IsAlly(ControlComponent controlComponent)
-        => controlComponent.PlayerController == PlayerController;
-        
-    public bool IsAlly(int playerController)
-        => playerController == PlayerController;
+        => controlComponent.Side == Side;
 }

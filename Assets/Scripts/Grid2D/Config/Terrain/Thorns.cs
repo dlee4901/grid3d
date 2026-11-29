@@ -6,8 +6,9 @@ public static partial class TerrainConfigs
     {
         Id = "Thorns",
         DisplayName = "Thorns",
-        Description = "When a unit moves onto this square, it takes {Damage} damage.",
+        Description = "When a unit moves off this square, it takes {Damage} damage.",
         AppliesOnPlace = false,
+        AppliesOnLeave = true,
         Effects = new List<AbilityEffect>
         {
             new DamageEffect { Relation = Occupant.Self, Amount = 1 }
