@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Engineer
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Engineer
-  Model3D: {fileID: 4054653547537677252, guid: 3932c678d605b49dab9191bc373682ed, type: 3}
-  Model2D: {fileID: -9099544102820203135, guid: 3e0312d8f71174bd8ade75f75dd4eef2, type: 3}
+  Model3D: {fileID: 0}
+  Model2D: {fileID: 0}

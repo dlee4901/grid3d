@@ -33,7 +33,7 @@ Assassin 3/3
 - backstab 1 OPENER (orthogonal linear 1 target:entity) deal 4 damage. if hitting back of target, kill it instead
 - mark for death 2 (orthogonal nonlinear 4 passthru:unit target:unit) mark a target. when this unit deals damage to that target, kill it. only 1 target can be marked at a time.
 
-Barbarian 3/5
+Viking 3/5
 - move 1 (orthogonal nonlinear 3) traverse squares
 - axe throw 2 (orthogonal linear 3 direction target:entity) deal 3 damage to first target hit. if target is adjacent, deal 5 damage instead and reduce cooldown by 1
 - snack 2 (self) gain POWER 1

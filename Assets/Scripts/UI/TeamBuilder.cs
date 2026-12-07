@@ -52,7 +52,6 @@ public class TeamBuilder : LoggableBehaviour
     private bool _dragging;
     private bool _draggingFromCard;
     private GameObject _ghost;
-    private float _ghostHeight;
     private EntityConfig _cardConfig;
     private Vector2 _cardPressPoint;
     private bool _cardMoved;
@@ -226,7 +225,6 @@ public class TeamBuilder : LoggableBehaviour
         _unitScroll.enabled = !fromCard;
         IdRegistry<EntityAssets>.TryGet(unit?.UnitId ?? armedUnitId, out var assets);
         _ghost = Instantiate(assets.Model3D, Vector3.zero, EntityRenderer.RotationOf(GhostFacing(unit, armedUnitId)));
-        _ghostHeight = EntityRenderer.ModelHeight(_ghost);
         _ghost.SetActive(!fromCard);
         if (unit != null) _gridManager.Renderer.Entities.HideModel(new GridPosition(_gridManager.GridState, unit.Positions[_side - 1]));
         Reselect();
@@ -271,10 +269,10 @@ public class TeamBuilder : LoggableBehaviour
             _ghost.transform.position = renderer.CellCenter(cell.Position);
             return;
         }
-        var head = renderer.CellCenter(new GridPosition(_gridManager.GridState, 0), _dragLift + _ghostHeight);
+        var dragBase = renderer.CellCenter(new GridPosition(_gridManager.GridState, 0), _dragLift);
         var ray = _gridManager.MainCamera.ScreenPointToRay(Pointer.current.position.ReadValue());
-        if (!new Plane(Vector3.up, head).Raycast(ray, out var distance)) return;
-        _ghost.transform.position = ray.GetPoint(distance) + Vector3.down * _ghostHeight;
+        if (!new Plane(Vector3.up, dragBase).Raycast(ray, out var distance)) return;
+        _ghost.transform.position = ray.GetPoint(distance);
     }
 
     private int PointerPosition() => _gridManager.Input.CellUnderPointer() is { } cell ? cell.Position.Dim1 : SavedUnit.Unplaced;
@@ -464,9 +462,21 @@ public class TeamBuilder : LoggableBehaviour
     private void SelectMap(string mapId)
     {
         if (mapId == _map.Id) return;
+        if (!IdRegistry<GridDefinition>.TryGet(mapId, out var map))
+        {
+            LogError($"Map '{mapId}' not found");
+            return;
+        }
+        EndDrag();
+        _pressedUnit = null;
         _mapId = mapId;
         _teamId = null;
-        SceneManager.LoadScene(gameObject.scene.name);
+        _map = map;
+        _side = 1;
+        _loadedId = null;
+        var teams = TeamsForMap();
+        if (teams.Count > 0) Open(teams[0]);
+        else NewTeam();
     }
 
     private List<SavedTeam> TeamsForMap()
@@ -483,7 +493,7 @@ public class TeamBuilder : LoggableBehaviour
 
     private void Rebuild()
     {
-        _gridManager.Restart(Seeds());
+        _gridManager.Restart(_map, Seeds());
         Reselect();
     }
 

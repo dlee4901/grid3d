@@ -93,6 +93,7 @@ mono_crash.*.json
 # Local tool configs
 .mcp.json
 /.claude/settings.local.json
+/context/
 
 # Unity Test Runner command-line results
 /TestResults*.xml

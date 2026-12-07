@@ -7,6 +7,6 @@ public static partial class UnitConfigs
         Id = "Druid",
         Cost = 5,
         Health = 6,
-        Abilities = new List<string> {"MoveStraight3Step", "Summon Thorns", "Summon Bat"}
+        Abilities = new List<string> {"MoveStraight3Step", "Summon Thorns"}
     };
 }

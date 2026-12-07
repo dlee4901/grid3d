@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: FireMage
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Fire Mage
-  Model3D: {fileID: 6769735443732236303, guid: 27ff49a3e50e14f79989e456f85b39dc, type: 3}
-  Model2D: {fileID: 21300000, guid: 98f43eab6214444269cf3f7fb096a27b, type: 3}
+  Model3D: {fileID: 6255243702749478260, guid: ced975e63415e465da7b44172e5da9f1, type: 3}
+  Model2D: {fileID: 21300000, guid: 82c8a2b1ed62549228fe5c91a34ed43c, type: 3}

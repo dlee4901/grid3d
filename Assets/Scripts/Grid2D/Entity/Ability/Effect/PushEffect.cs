@@ -19,7 +19,7 @@ public sealed class PushEffect : AbilityEffect
         {
             var next = new GridPosition(ctx.State, (position.Dim2.x + dx, position.Dim2.y + dy));
             if (!ctx.State.IsTraversable(next)) break;
-            ctx.State.ChangeEntityPosition(position, next);
+            ctx.State.ChangeEntityPosition(position, next, forced: true, forceSource: origin);
             position = next;
         }
     }

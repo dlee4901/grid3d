@@ -1,0 +1,119 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: WaterMage
+  m_Controller: {fileID: 9100000, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: ac5f5a8dbf9a64ee1a5bd35d9d22fbdf, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 64f30427b4c5a4ad1852741e48f9bb9d, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 6225dbc1b7dcd43c8ae4581f55c3202a, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: ac5f5a8dbf9a64ee1a5bd35d9d22fbdf, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 64f30427b4c5a4ad1852741e48f9bb9d, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 6225dbc1b7dcd43c8ae4581f55c3202a, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 0}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 6212732810977533645, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 6113401018514427147, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: ac5f5a8dbf9a64ee1a5bd35d9d22fbdf, type: 3}
+  - m_OriginalClip: {fileID: 1155715495440413379, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: -5776248143633796468, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 64f30427b4c5a4ad1852741e48f9bb9d, type: 3}
+  - m_OriginalClip: {fileID: 2787799545401144857, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 6225dbc1b7dcd43c8ae4581f55c3202a, type: 3}
+  - m_OriginalClip: {fileID: -9070364553814214401, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 7583647422020007276, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: -1987059246665768931, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: -7931177673623446226, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 8693152046941028281, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 104597703620434761, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 5676149581952311500, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 5561599531627586592, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: -454447876261231222, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: -6332971549032606526, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: -5161658694072397657, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: -554522240166643229, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}
+  - m_OriginalClip: {fileID: 1726035425419094033, guid: 90cc594e15b174006be4fb06aa2f6a92, type: 2}
+    m_OverrideClip: {fileID: -623603649343465320, guid: 02ed86b0d1abc4a29956b21be4d1a7eb, type: 3}

@@ -1,8 +1,12 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
 
 public static class EntityPortraitGenerator
 {
@@ -11,6 +15,7 @@ public static class EntityPortraitGenerator
     private const int CropPadding = 4;
     private const float Padding = 1.05f;
     private const string OutputFolder = "Assets/Visuals/Portraits";
+    private const string CharacterPrefabsFolder = "Assets/Prefabs/Characters";
 
     [MenuItem("Tools/Generate Missing Entity Portraits")]
     public static void GenerateMissing() => GenerateAll(onlyMissing: true);
@@ -18,40 +23,74 @@ public static class EntityPortraitGenerator
     [MenuItem("Tools/Regenerate All Entity Portraits")]
     private static void RegenerateAll() => GenerateAll(onlyMissing: false);
 
+    private static string NormalizeName(string raw) =>
+        string.IsNullOrEmpty(raw)
+            ? raw
+            : string.Concat(raw.Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => char.ToUpperInvariant(part[0]) + part.Substring(1)));
+
     private static void GenerateAll(bool onlyMissing)
     {
         var generated = false;
+        var coveredNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var guid in AssetDatabase.FindAssets("t:EntityAssets"))
         {
             var assets = AssetDatabase.LoadAssetAtPath<EntityAssets>(AssetDatabase.GUIDToAssetPath(guid));
-            if (assets == null || assets.Model3D == null || onlyMissing && assets.Model2D != null) continue;
-            GenerateFor(assets);
+            if (assets == null || assets.Model3D == null) continue;
+            var name = NormalizeName(assets.Id);
+            coveredNames.Add(name);
+            if (onlyMissing && assets.Model2D != null) continue;
+            var sprite = GenerateFor(name, assets.Model3D);
+            if (sprite == null) continue;
+            assets.Model2D = sprite;
+            EditorUtility.SetDirty(assets);
             generated = true;
         }
+
+        if (AssetDatabase.IsValidFolder(CharacterPrefabsFolder))
+        {
+            var prefabs = AssetDatabase.FindAssets("t:Prefab", new[] { CharacterPrefabsFolder })
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .OrderBy(p => Path.GetDirectoryName(p.Substring(CharacterPrefabsFolder.Length + 1)) is { Length: > 0 } ? 1 : 0)
+                .ThenBy(p => p.Count(c => c == '/'))
+                .ThenBy(p => p, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var path in prefabs)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null) continue;
+                var name = NormalizeName(prefab.name);
+                if (!coveredNames.Add(name)) continue;
+                if (onlyMissing && File.Exists($"{OutputFolder}/{name}_Portrait.png")) continue;
+                if (GenerateFor(name, prefab) != null) generated = true;
+            }
+        }
+
         if (generated) AssetDatabase.SaveAssets();
     }
 
-    private static void GenerateFor(EntityAssets assets)
+    private static Sprite GenerateFor(string id, GameObject modelPrefab)
     {
-        if (assets.Model3D == null)
+        if (modelPrefab == null)
         {
-            Debug.LogWarning($"[Portrait] {assets.Id} has no Model3D");
-            return;
+            Debug.LogWarning($"[Portrait] {id} has no Model3D");
+            return null;
         }
 
         var stage = new GameObject("PortraitStage") { hideFlags = HideFlags.HideAndDontSave };
         stage.transform.position = new Vector3(0f, 10000f, 0f);
 
-        var model = Object.Instantiate(assets.Model3D, stage.transform);
+        var model = Object.Instantiate(modelPrefab, stage.transform);
         model.transform.localPosition = Vector3.zero;
         model.transform.localRotation = Quaternion.identity;
         PoseFirstFrame(model);
 
         if (!TryGetBounds(model, out var bounds))
         {
-            Debug.LogWarning($"[Portrait] {assets.Id} model has no renderers");
+            Debug.LogWarning($"[Portrait] {id} model has no renderers");
             Object.DestroyImmediate(stage);
-            return;
+            return null;
         }
 
         var camera = BuildCamera(stage.transform, bounds);
@@ -62,7 +101,7 @@ public static class EntityPortraitGenerator
         if (texture != capture) Object.DestroyImmediate(capture);
 
         Directory.CreateDirectory(OutputFolder);
-        var path = $"{OutputFolder}/{assets.Id}_Portrait.png";
+        var path = $"{OutputFolder}/{id}_Portrait.png";
         File.WriteAllBytes(path, texture.EncodeToPNG());
         Object.DestroyImmediate(texture);
 
@@ -70,13 +109,14 @@ public static class EntityPortraitGenerator
         AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
         importer.alphaIsTransparency = true;
         importer.mipmapEnabled = false;
         importer.SaveAndReimport();
 
-        assets.Model2D = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-        EditorUtility.SetDirty(assets);
-        Debug.Log($"[Portrait] {assets.Id} -> {path}");
+        var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        Debug.Log($"[Portrait] {id} -> {path}");
+        return sprite;
     }
 
     private static Texture2D CropToContent(Texture2D source)

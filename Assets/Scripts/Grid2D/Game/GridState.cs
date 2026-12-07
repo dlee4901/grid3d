@@ -452,7 +452,7 @@ public sealed class GridState
     internal void ClearMoves() => _moves.Clear();
 
     internal bool ChangeEntityPosition(GridPosition startPosition, GridPosition targetPosition, bool teleport = false, bool applyTerrain = true,
-                                       IReadOnlyList<GridPosition> passedThrough = null)
+                                       IReadOnlyList<GridPosition> passedThrough = null, bool forced = false, GridPosition? forceSource = null)
     {
         if (!TryGetEntity(startPosition, out var entity) || !IsTraversable(targetPosition)) return false;
         var left = _terrain[startPosition.Dim1];
@@ -464,11 +464,11 @@ public sealed class GridState
         {
             foreach (var passed in passedThrough)
             {
-                _moves.Add(new EntityMove(entity.Uid, from, passed));
+                _moves.Add(new EntityMove(entity.Uid, from, passed, forced: forced, source: forceSource));
                 from = passed;
             }
         }
-        _moves.Add(new EntityMove(entity.Uid, from, targetPosition, teleport));
+        _moves.Add(new EntityMove(entity.Uid, from, targetPosition, teleport, forced, forceSource));
         if (!applyTerrain) return true;
         ApplyLeftTerrain(left, targetPosition);
         if (GetEntity(targetPosition) == entity) ApplyTerrainAt(targetPosition);

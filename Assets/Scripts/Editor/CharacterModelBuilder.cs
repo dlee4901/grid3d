@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 public static class CharacterModelBuilder
 {
@@ -18,19 +21,26 @@ public static class CharacterModelBuilder
     private const string MediumRanged = Rigs + "Rig_Medium_CombatRanged.fbx";
     private const string LargeGeneral = Rigs + "Rig_Large_General.fbx";
     private const string LargeMovement = Rigs + "Rig_Large_MovementBasic.fbx";
-    private const string ControllerFolder = Visuals + "Animations/KayKit";
+    private const string AnimationFolder = "Assets/Visuals/Animations";
+    private const string IdleAnim = "anim_idle.fbx";
+    private const string RunAnim = "anim_run.fbx";
+    private const string StaggerAnim = "anim_stagger.fbx";
+    private const string DeathAnim = "anim_death.fbx";
+    private const string ControllerFolder = AnimationFolder + "/Controllers";
     private const string BaseControllerPath = ControllerFolder + "/EntityAnimator.controller";
     private const string PrefabFolder = "Assets/Prefabs/Characters";
     private const string MaterialFolder = "Assets/Visuals/Characters";
     private const float Scale = 0.5f;
     private const string ReferenceHuman = Adventurers + "Characters/Rogue_Hooded.fbx";
 
-    private enum Family { Classic, Medium, Large, Monster }
+    private enum Family { Custom, Classic, Medium, Large, Monster }
 
     private sealed class Spec
     {
         public string Name;
+        public string RawName;
         public string Model;
+        public string Subfolder;
         public Family Family;
         public (string Prop, bool LeftHand)[] Props = { };
         public string IdleClip;
@@ -47,8 +57,16 @@ public static class CharacterModelBuilder
         public AnimationClip Idle;
         public AnimationClip Run;
         public AnimationClip Casting;
+        public AnimationClip Stagger;
+        public AnimationClip Death;
         public readonly Dictionary<CasterAction, AnimationClip> Actions = new();
     }
+
+    private static readonly Dictionary<(string Character, CasterAction Action), string> CustomActions = new()
+    {
+        { ("knight", CasterAction.MeleeSlice), "knight/knight_sword_slash.fbx" },
+        { ("knight", CasterAction.BlockAttack), "knight/knight_shield_bash.fbx" },
+    };
 
     private static readonly Dictionary<CasterAction, string> ClassicActions = new()
     {
@@ -84,6 +102,9 @@ public static class CharacterModelBuilder
         { CasterAction.UseItem, (MediumGeneral, "Use_Item") },
     };
 
+    private static Spec Custom(string rawName, string model) =>
+        new() { Name = ToPascalCase(rawName), RawName = rawName.ToLowerInvariant(), Model = model, Family = Family.Custom };
+
     private static Spec Classic1(string name) => new() { Name = name, Family = Family.Classic };
 
     private static Spec Medium(string name, string model, params (string, bool)[] props) =>
@@ -102,34 +123,71 @@ public static class CharacterModelBuilder
         new() { Name = name, Model = Monsters + name + ".fbx", Family = Family.Monster, Height = height,
                 IdleClip = idle, RunClip = run, AttackClip = attack, Yaw = yaw };
 
-    private static readonly Spec[] Characters =
+    private static IEnumerable<Spec> DiscoverCustomCharacters()
     {
-        Classic1("Knight"),
-        Classic1("Barbarian"),
-        Classic1("Mage"),
-        Classic1("Rogue"),
-        Retextured(MaterialFolder + "/assassin_texture.png", Medium("Assassin", Adventurers + "Characters/Rogue_Hooded.fbx",
-            (Adventurers + "Assets/dagger.fbx", false), (Adventurers + "Assets/dagger.fbx", true))),
-        Medium("Druid", Adventurers + "Characters/Druid.fbx", (Adventurers + "Assets/druid_staff.fbx", false)),
-        Medium("Engineer", Adventurers + "Characters/Engineer.fbx", (Adventurers + "Assets/engineer_Wrench.fbx", false)),
-        Medium("Necromancer", Skeletons + "Characters/Necromancer.fbx", (Skeletons + "Assets/Skeleton_Staff.fbx", false)),
-        Medium("SkeletonMinion", Skeletons + "Characters/Skeleton_Minion.fbx", (Skeletons + "Assets/Skeleton_Axe.fbx", false)),
-        Medium("Ranger", Adventurers + "Characters/Ranger.fbx", (Adventurers + "Assets/bow_withString.fbx", true)),
-        Medium("SkeletonWarrior", Skeletons + "Characters/Skeleton_Warrior.fbx",
-            (Skeletons + "Assets/Skeleton_Blade.fbx", false), (Skeletons + "Assets/Skeleton_Shield_Small_A.fbx", true)),
-        Medium("SkeletonMage", Skeletons + "Characters/Skeleton_Mage.fbx", (Skeletons + "Assets/Skeleton_Staff.fbx", false)),
-        Medium("SkeletonRogue", Skeletons + "Characters/Skeleton_Rogue.fbx", (Skeletons + "Assets/Skeleton_Crossbow.fbx", false)),
-        Large("BarbarianLarge", Adventurers + "Characters/Barbarian_Large.fbx", (Adventurers + "Assets/axe_2handed_Large.fbx", false)),
-        Large("SkeletonGolem", Skeletons + "Characters/Skeleton_Golem.fbx", (Skeletons + "Assets/Skeleton_Golem_Axe.fbx", false)),
-        Monster("Slime", 0.5f, "Armature|Slime_Idle", "Armature|Slime_Walk", "Armature|Slime_Attack", 90f),
-        Monster("Bat", 0.5f, "BatArmature|Bat_Flying", "BatArmature|Bat_Flying", "BatArmature|Bat_Attack"),
-        Medium("TestBody", MaterialFolder + "/test_body.fbx"),
-        Medium("TestBody1", MaterialFolder + "/test_body1.fbx"),
-        Medium("CharacterMold", MaterialFolder + "/character_mold.fbx"),
-    };
+        if (!AssetDatabase.IsValidFolder(MaterialFolder)) yield break;
+        var candidates = new List<Spec>();
+        foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { MaterialFolder }))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
+            var relative = path.Substring(MaterialFolder.Length + 1);
+            var dir = Path.GetDirectoryName(relative)?.Replace('\\', '/');
+            if (!string.IsNullOrEmpty(dir) && dir.Split('/').Any(seg => seg.Equals("Animations", StringComparison.OrdinalIgnoreCase)))
+                continue;
+            var spec = Custom(Path.GetFileNameWithoutExtension(path), path);
+            spec.Subfolder = string.IsNullOrEmpty(dir) ? null : dir;
+            candidates.Add(spec);
+        }
+
+        // Prioritize parent folder assets over subfolder assets; skip subfolder duplicates.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var spec in candidates
+            .OrderBy(s => string.IsNullOrEmpty(s.Subfolder) ? 0 : 1)
+            .ThenBy(s => s.Subfolder?.Count(c => c == '/') ?? 0)
+            .ThenBy(s => s.Subfolder, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(s => s.RawName, StringComparer.OrdinalIgnoreCase))
+        {
+            if (seen.Add(spec.Name))
+                yield return spec;
+        }
+    }
+
+    private static string ToPascalCase(string raw) =>
+        string.Concat(raw.Split(new[] { '_', '-', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => char.ToUpperInvariant(part[0]) + part.Substring(1)));
+
+    private static string ToSnakeCase(string pascal) =>
+        string.Concat(pascal.Select((c, i) => i > 0 && char.IsUpper(c) ? "_" + char.ToLowerInvariant(c) : char.ToLowerInvariant(c).ToString()));
+
+    private static string ResolveAnimation(string relativePath)
+    {
+        var parentCandidate = $"{AnimationFolder}/{relativePath}";
+        if (File.Exists(parentCandidate)) return parentCandidate;
+        if (!Directory.Exists(AnimationFolder)) return null;
+        foreach (var dir in Directory.GetDirectories(AnimationFolder).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+        {
+            var name = Path.GetFileName(dir);
+            if (name.Equals("Controllers", StringComparison.OrdinalIgnoreCase)) continue;
+            var subCandidate = $"{AnimationFolder}/{name}/{relativePath}";
+            if (File.Exists(subCandidate)) return subCandidate;
+        }
+        return null;
+    }
+
+    private static string CustomClipPath(Spec spec, string suffix, string fallbackRelative)
+    {
+        if (!string.IsNullOrEmpty(spec.RawName))
+        {
+            var classClip = ResolveAnimation($"{spec.RawName}/{spec.RawName}_{suffix}.fbx");
+            if (classClip != null) return classClip;
+        }
+        return ResolveAnimation(fallbackRelative) ?? $"{AnimationFolder}/{fallbackRelative}";
+    }
 
     private static (string File, string Clip) IdleOf(Spec spec) => spec.Family switch
     {
+        Family.Custom => (CustomClipPath(spec, "idle", IdleAnim), null),
         Family.Classic => (Classic + spec.Name + ".fbx", "Idle"),
         Family.Medium => (MediumGeneral, "Idle_A"),
         Family.Monster => (spec.Model, spec.IdleClip),
@@ -138,6 +196,7 @@ public static class CharacterModelBuilder
 
     private static (string File, string Clip) CastingOf(Spec spec) => spec.Family switch
     {
+        Family.Custom => (ResolveAnimation($"{spec.RawName}/{spec.RawName}_casting.fbx") ?? CustomClipPath(spec, "idle", IdleAnim), null),
         Family.Classic => (Classic + spec.Name + ".fbx", "Spellcasting"),
         Family.Medium => (MediumRanged, "Ranged_Magic_Spellcasting"),
         _ => IdleOf(spec),
@@ -145,66 +204,137 @@ public static class CharacterModelBuilder
 
     private static (string File, string Clip) RunOf(Spec spec) => spec.Family switch
     {
+        Family.Custom => (CustomClipPath(spec, "run", RunAnim), null),
         Family.Classic => (Classic + spec.Name + ".fbx", "Running_A"),
         Family.Medium => (MediumMovement, "Running_A"),
         Family.Monster => (spec.Model, spec.RunClip),
         _ => (LargeMovement, "Running_A"),
     };
 
-    private static (string File, string Clip)? ActionOf(Spec spec, CasterAction action) => spec.Family switch
+    private static (string File, string Clip)? StaggerOf(Spec spec) => spec.Family switch
     {
-        Family.Classic when ClassicActions.TryGetValue(action, out var clip) => (Classic + spec.Name + ".fbx", clip),
-        Family.Medium when MediumActions.TryGetValue(action, out var source) => source,
-        Family.Monster => (spec.Model, spec.AttackClip),
+        Family.Custom => (CustomClipPath(spec, "stagger", StaggerAnim), null),
         _ => null,
     };
 
-    private static readonly Dictionary<string, string> EntityModels = new() { { "Rogue", "Rogue" } };
+    private static (string File, string Clip)? DeathOf(Spec spec) => spec.Family switch
+    {
+        Family.Custom => (CustomClipPath(spec, "death", DeathAnim), null),
+        _ => null,
+    };
+
+    private static (string File, string Clip)? ActionOf(Spec spec, CasterAction action)
+    {
+        if (spec.Family == Family.Custom)
+        {
+            if (CustomActions.TryGetValue((spec.RawName, action), out var mapped))
+            {
+                var resolved = ResolveAnimation(mapped);
+                if (resolved != null) return (resolved, null);
+            }
+            var actionClip = ResolveAnimation($"{spec.RawName}/{spec.RawName}_{ToSnakeCase(action.ToString())}.fbx");
+            if (actionClip != null)
+                return (actionClip, null);
+            return null;
+        }
+        return spec.Family switch
+        {
+            Family.Classic when ClassicActions.TryGetValue(action, out var clip) => (Classic + spec.Name + ".fbx", clip),
+            Family.Medium when MediumActions.TryGetValue(action, out var source) => source,
+            Family.Monster => (spec.Model, spec.AttackClip),
+            _ => null,
+        };
+    }
 
     private static readonly string[] LoopingClips = { "Idle", "Walking", "Running" };
+    private static readonly CasterAction[] AllActions =
+        Enum.GetValues(typeof(CasterAction)).Cast<CasterAction>().Where(a => a != CasterAction.None).ToArray();
 
     [MenuItem("Tools/Build Character Models")]
     private static void Build()
     {
-        foreach (var file in Characters.SelectMany(spec => new[] { IdleOf(spec), RunOf(spec), CastingOf(spec) }).GroupBy(source => source.File))
-            MarkLoops(file.Key, file.Select(source => source.Clip).ToHashSet());
-        if (!AssetDatabase.IsValidFolder(Visuals + "Animations")) AssetDatabase.CreateFolder(Visuals.TrimEnd('/'), "Animations");
-        if (!AssetDatabase.IsValidFolder(ControllerFolder)) AssetDatabase.CreateFolder(Visuals + "Animations", "KayKit");
+        var specs = DiscoverCustomCharacters().ToArray();
+        var loopByFile = new Dictionary<string, HashSet<string>>();
+        foreach (var spec in specs)
+        {
+            foreach (var source in new[] { IdleOf(spec), RunOf(spec), CastingOf(spec) })
+            {
+                if (!loopByFile.TryGetValue(source.File, out var set)) loopByFile[source.File] = set = new HashSet<string>();
+                set.Add(source.Clip);
+            }
+            foreach (var source in new[] { StaggerOf(spec), DeathOf(spec) }.Concat(AllActions.Select(a => ActionOf(spec, a))))
+            {
+                if (source is { } s && !loopByFile.ContainsKey(s.File))
+                    loopByFile[s.File] = new HashSet<string>();
+            }
+        }
+        foreach (var (file, loops) in loopByFile)
+            ConfigureAnimationImport(file, loops);
+
+        EnsureFolder(ControllerFolder);
         var baseController = BuildBaseController();
-        var built = new Dictionary<string, GameObject>();
-        foreach (var spec in Characters)
+        var built = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
+        var count = 0;
+        foreach (var spec in specs)
         {
             var controller = BuildOverride(spec, baseController);
             var prefab = spec.Model == null ? Rewire(spec, controller) : BuildPrefab(spec, controller);
-            if (prefab != null) built[spec.Name] = prefab;
+            if (prefab == null) continue;
+            count++;
+            if (string.IsNullOrEmpty(spec.Subfolder) || !built.ContainsKey(spec.Name))
+                built[spec.Name] = prefab;
         }
-        foreach (var (entityId, prefabName) in EntityModels)
-            if (built.TryGetValue(prefabName, out var prefab)) PointEntityAt(entityId, prefab);
+        LinkBuiltPrefabs(built);
         AssetDatabase.SaveAssets();
-        Debug.Log($"[Characters] built {built.Count} character prefabs in {PrefabFolder}");
+        Debug.Log($"[Characters] built {count} character prefabs in {PrefabFolder}");
     }
 
-    private static void MarkLoops(string path, HashSet<string> loops)
+    private static void ConfigureAnimationImport(string path, HashSet<string> loops)
     {
-        var importer = (ModelImporter)AssetImporter.GetAtPath(path);
-        var clips = importer.clipAnimations.Length > 0 ? importer.clipAnimations : importer.defaultClipAnimations;
+        var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+        if (importer == null) return;
+        var changed = false;
+        if (path.StartsWith(AnimationFolder + "/", StringComparison.OrdinalIgnoreCase) && !importer.preserveHierarchy)
+        {
+            importer.preserveHierarchy = true;
+            changed = true;
+        }
+        var hadExplicit = importer.clipAnimations.Length > 0;
+        var clips = hadExplicit ? importer.clipAnimations : importer.defaultClipAnimations;
+        var loopAll = loops.Contains(null);
+        if (!hadExplicit) changed = true;
         foreach (var clip in clips)
-            clip.loopTime = loops.Contains(clip.name) || LoopingClips.Any(prefix => clip.name.StartsWith(prefix));
+        {
+            var shouldLoop = loopAll || loops.Contains(clip.name) || LoopingClips.Any(prefix => clip.name.StartsWith(prefix));
+            if (clip.loopTime == shouldLoop) continue;
+            clip.loopTime = shouldLoop;
+            changed = true;
+        }
+        if (!changed) return;
         importer.clipAnimations = clips;
         importer.SaveAndReimport();
+    }
+
+    private static AnimationClip CreatePlaceholder(AnimatorController controller, string name)
+    {
+        var clip = new AnimationClip { name = $"Placeholder_{name}" };
+        AssetDatabase.AddObjectToAsset(clip, controller);
+        return clip;
     }
 
     private static BaseController BuildBaseController()
     {
         AssetDatabase.DeleteAsset(BaseControllerPath);
+        var controller = AnimatorController.CreateAnimatorControllerAtPath(BaseControllerPath);
         var result = new BaseController
         {
-            Controller = AnimatorController.CreateAnimatorControllerAtPath(BaseControllerPath),
-            Idle = FindClip((MediumGeneral, "Idle_A")),
-            Run = FindClip((MediumMovement, "Running_A")),
-            Casting = FindClip((MediumRanged, "Ranged_Magic_Spellcasting")),
+            Controller = controller,
+            Idle = CreatePlaceholder(controller, "Idle"),
+            Run = CreatePlaceholder(controller, "Run"),
+            Casting = CreatePlaceholder(controller, "Casting"),
+            Stagger = CreatePlaceholder(controller, "Stagger"),
+            Death = CreatePlaceholder(controller, "Death"),
         };
-        var controller = result.Controller;
         controller.AddParameter(EntityModel.MovingParameter, AnimatorControllerParameterType.Bool);
         controller.AddParameter(EntityModel.CastingParameter, AnimatorControllerParameterType.Bool);
         var machine = controller.layers[0].stateMachine;
@@ -221,10 +351,20 @@ public static class CharacterModelBuilder
         Connect(idle, casting, AnimatorConditionMode.If, EntityModel.CastingParameter);
         Connect(casting, idle, AnimatorConditionMode.IfNot, EntityModel.CastingParameter);
 
+        var stagger = machine.AddState("Stagger", new Vector3(600f, -120f));
+        stagger.motion = result.Stagger;
+        var staggerExit = stagger.AddTransition(idle);
+        staggerExit.hasExitTime = true;
+        staggerExit.exitTime = 0.9f;
+        staggerExit.duration = 0.1f;
+
+        var death = machine.AddState("Death", new Vector3(900f, -120f));
+        death.motion = result.Death;
+
         var row = 0;
-        foreach (var (action, source) in MediumActions)
+        foreach (var action in AllActions)
         {
-            var clip = FindClip(source);
+            var clip = CreatePlaceholder(controller, action.ToString());
             result.Actions[action] = clip;
             var state = machine.AddState(action.ToString(), new Vector3(300f + 250f * (row % 3), 120f + 60f * (row / 3)));
             state.motion = clip;
@@ -234,18 +374,24 @@ public static class CharacterModelBuilder
             exit.duration = 0.1f;
             row++;
         }
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
         return result;
     }
 
     private static AnimatorOverrideController BuildOverride(Spec spec, BaseController baseController)
     {
-        var path = $"{ControllerFolder}/{spec.Name}.overrideController";
+        var folder = string.IsNullOrEmpty(spec.Subfolder) ? ControllerFolder : $"{AnimationFolder}/{spec.Subfolder}/Controllers";
+        EnsureFolder(folder);
+        var path = $"{folder}/{spec.Name}.overrideController";
         var idle = FindClip(IdleOf(spec));
         var clips = new List<KeyValuePair<AnimationClip, AnimationClip>>
         {
             new(baseController.Idle, idle),
             new(baseController.Run, FindClip(RunOf(spec))),
             new(baseController.Casting, FindClip(CastingOf(spec))),
+            new(baseController.Stagger, StaggerOf(spec) is { } stagger ? FindClip(stagger) : idle),
+            new(baseController.Death, DeathOf(spec) is { } death ? FindClip(death) : idle),
         };
         foreach (var (action, placeholder) in baseController.Actions)
             clips.Add(new(placeholder, ActionOf(spec, action) is { } source ? FindClip(source) : idle));
@@ -255,7 +401,11 @@ public static class CharacterModelBuilder
             overrides = new AnimatorOverrideController(baseController.Controller) { name = spec.Name };
             AssetDatabase.CreateAsset(overrides, path);
         }
-        else overrides.runtimeAnimatorController = baseController.Controller;
+        else
+        {
+            overrides.runtimeAnimatorController = null;
+            overrides.runtimeAnimatorController = baseController.Controller;
+        }
         overrides.ApplyOverrides(clips);
         EditorUtility.SetDirty(overrides);
         return overrides;
@@ -271,8 +421,13 @@ public static class CharacterModelBuilder
 
     private static AnimationClip FindClip((string File, string Clip) source)
     {
-        var clip = AssetDatabase.LoadAllAssetsAtPath(source.File).OfType<AnimationClip>().FirstOrDefault(c => c.name == source.Clip);
-        if (clip == null) Debug.LogError($"[Characters] clip '{source.Clip}' not found in {source.File}");
+        var clips = AssetDatabase.LoadAllAssetsAtPath(source.File)
+            .OfType<AnimationClip>()
+            .Where(c => !c.name.StartsWith("__preview__", StringComparison.Ordinal));
+        var clip = string.IsNullOrEmpty(source.Clip)
+            ? clips.FirstOrDefault()
+            : clips.FirstOrDefault(c => c.name == source.Clip);
+        if (clip == null) Debug.LogError($"[Characters] clip '{source.Clip ?? "<first>"}' not found in {source.File}");
         return clip;
     }
 
@@ -301,9 +456,25 @@ public static class CharacterModelBuilder
         Configure(root, instance, controller);
         if (spec.Texture != null) Retexture(root, spec);
         foreach (var (prop, leftHand) in spec.Props) Attach(root.transform, prop, leftHand ? "handslot.l" : "handslot.r");
-        var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabFolder}/{spec.Name}.prefab");
+        var folder = string.IsNullOrEmpty(spec.Subfolder) ? PrefabFolder : $"{PrefabFolder}/{spec.Subfolder}";
+        EnsureFolder(folder);
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{folder}/{spec.Name}.prefab");
         Object.DestroyImmediate(root);
         return prefab;
+    }
+
+    private static void EnsureFolder(string folderPath)
+    {
+        if (AssetDatabase.IsValidFolder(folderPath)) return;
+        var parts = folderPath.Split('/');
+        var current = parts[0];
+        for (var i = 1; i < parts.Length; i++)
+        {
+            var next = $"{current}/{parts[i]}";
+            if (!AssetDatabase.IsValidFolder(next))
+                AssetDatabase.CreateFolder(current, parts[i]);
+            current = next;
+        }
     }
 
     // Our own models are authored at final size, so they keep the FBX/importer scale; vendored packs get normalized.
@@ -392,12 +563,13 @@ public static class CharacterModelBuilder
         instance.transform.localScale = Vector3.one;
     }
 
-    private static void PointEntityAt(string entityId, GameObject prefab)
+    private static void LinkBuiltPrefabs(Dictionary<string, GameObject> built)
     {
         foreach (var guid in AssetDatabase.FindAssets("t:EntityAssets"))
         {
             var assets = AssetDatabase.LoadAssetAtPath<EntityAssets>(AssetDatabase.GUIDToAssetPath(guid));
-            if (assets == null || assets.Id != entityId) continue;
+            if (assets == null || string.IsNullOrEmpty(assets.Id)) continue;
+            if (!built.TryGetValue(assets.Id.Replace(" ", ""), out var prefab)) continue;
             assets.Model3D = prefab;
             EditorUtility.SetDirty(assets);
         }

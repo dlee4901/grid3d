@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Necromancer
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Necromancer
-  Model3D: {fileID: 1646323934095322163, guid: 38689baf399ce44f79608f4a022d2d50, type: 3}
-  Model2D: {fileID: -6348165233517909728, guid: d86b1c3f210144e2980aa57bae30a59b, type: 3}
+  Model3D: {fileID: 8268156012766934572, guid: b030553b95f004830911bb7e218f64e6, type: 3}
+  Model2D: {fileID: 21300000, guid: d86b1c3f210144e2980aa57bae30a59b, type: 3}

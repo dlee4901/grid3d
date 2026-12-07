@@ -6,8 +6,11 @@ public class EntityModel : LoggableBehaviour
 
     public const string MovingParameter = "Moving";
     public const string CastingParameter = "Casting";
+    public const string StaggerState = "Stagger";
+    public const string DeathState = "Death";
 
     private const float ActionBlendSeconds = 0.05f;
+    private const float DefaultDeathSeconds = 1f;
     private const float StepsPerRunCycle = 4f;
     private static readonly int RunHash = Animator.StringToHash("Run");
     private static readonly int MovingHash = Animator.StringToHash(MovingParameter);
@@ -16,10 +19,11 @@ public class EntityModel : LoggableBehaviour
     [SerializeField] private Animator _animator;
 
     private float _runCycleSeconds;
+    private bool _dead;
 
     public void SetPose(Pose pose, float secondsPerStep)
     {
-        if (!isActiveAndEnabled) return;
+        if (!isActiveAndEnabled || _dead) return;
         _animator.speed = pose == Pose.Moving ? RunSpeed(secondsPerStep) : 1f;
         _animator.SetBool(MovingHash, pose == Pose.Moving);
         _animator.SetBool(CastingHash, pose == Pose.Casting);
@@ -52,7 +56,7 @@ public class EntityModel : LoggableBehaviour
     {
         get
         {
-            if (_actionHash == 0 || !isActiveAndEnabled) return false;
+            if (_actionHash == 0 || !isActiveAndEnabled || _dead) return false;
             if (Time.frameCount <= _actionFrame + 1) return true;
             if (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == _actionHash) return true;
             if (_animator.GetNextAnimatorStateInfo(0).shortNameHash == _actionHash) return true;
@@ -63,10 +67,42 @@ public class EntityModel : LoggableBehaviour
 
     public void Play(CasterAction action)
     {
-        if (action == CasterAction.None || !isActiveAndEnabled) return;
-        var state = action.ToString();
+        if (action == CasterAction.None || !isActiveAndEnabled || _dead) return;
+        PlayState(action.ToString());
+    }
+
+    public void PlayStagger()
+    {
+        if (!isActiveAndEnabled || _dead) return;
+        PlayState(StaggerState);
+    }
+
+    public float PlayDeath()
+    {
+        if (!isActiveAndEnabled || _dead) return 0f;
+        _dead = true;
+        _actionHash = 0;
+        _animator.speed = 1f;
+        _animator.SetBool(MovingHash, false);
+        _animator.SetBool(CastingHash, false);
+        _animator.CrossFadeInFixedTime(DeathState, ActionBlendSeconds);
+        return DeathClipSeconds();
+    }
+
+    private void PlayState(string state)
+    {
         _actionHash = Animator.StringToHash(state);
         _actionFrame = Time.frameCount;
         _animator.CrossFadeInFixedTime(state, ActionBlendSeconds);
+    }
+
+    private float DeathClipSeconds()
+    {
+        if (_animator.runtimeAnimatorController is AnimatorOverrideController overrides)
+        {
+            var clip = overrides[$"Placeholder_{DeathState}"];
+            if (clip != null && clip.length > 0f) return clip.length;
+        }
+        return DefaultDeathSeconds;
     }
 }

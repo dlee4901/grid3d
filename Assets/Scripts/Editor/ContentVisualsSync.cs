@@ -71,9 +71,22 @@ public static class ContentVisualsSync
 
     private static void AssignModel(EntityAssets assets)
     {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{CharacterPrefabsFolder}/{assets.Id.Replace(" ", "")}.prefab");
+        var name = assets.Id.Replace(" ", "");
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{CharacterPrefabsFolder}/{name}.prefab")
+                     ?? FindPrefabInSubfolders(name);
         if (prefab != null) assets.Model3D = prefab;
-        else Debug.LogWarning($"[ContentSync] no prefab named '{assets.Id.Replace(" ", "")}' in {CharacterPrefabsFolder}; set Model3D on '{assets.Id}' by hand");
+        else Debug.LogWarning($"[ContentSync] no prefab named '{name}' in {CharacterPrefabsFolder}; set Model3D on '{assets.Id}' by hand");
+    }
+
+    private static GameObject FindPrefabInSubfolders(string name)
+    {
+        foreach (var guid in AssetDatabase.FindAssets($"t:Prefab {name}", new[] { CharacterPrefabsFolder }))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            if (string.Equals(Path.GetFileNameWithoutExtension(path), name, StringComparison.OrdinalIgnoreCase))
+                return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        }
+        return null;
     }
 
     private static List<string> RegisterInScenes(Dictionary<string, IReadOnlyList<UnityEngine.Object>> lists)

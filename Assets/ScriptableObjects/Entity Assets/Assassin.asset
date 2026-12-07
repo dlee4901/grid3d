@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Assassin
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Assassin
-  Model3D: {fileID: 3756341339742478992, guid: d2e632b0fecc843dcabe8a1dbda401bb, type: 3}
-  Model2D: {fileID: -4122428650286868189, guid: 87e5356c177544899a0a40e348a2f90f, type: 3}
+  Model3D: {fileID: 0}
+  Model2D: {fileID: 0}

@@ -18,6 +18,9 @@ public class EntityRenderer : LoggableBehaviour
         public bool PreviewMoved;
         public readonly Queue<Vector3> Waypoints = new();
         public float MoveStartTime;
+        public bool ForcedMove;
+        public bool ForcedStaggerPending;
+        public Quaternion? ForcedFacing;
         public Quaternion? CastFacing;
         public float CastFacingUntil;
         public Quaternion? Aim;
@@ -27,6 +30,7 @@ public class EntityRenderer : LoggableBehaviour
         public float DropHeight;
         public float DropSpeed;
         public float DropStart;
+        public int LastRealHealth = -1;
     }
 
     [SerializeField] private GridManager _gridManager;
@@ -47,8 +51,10 @@ public class EntityRenderer : LoggableBehaviour
     [SerializeField] private float _dropHeight = 2f;
     [SerializeField] private float _dropGravity = 30f;
     [SerializeField] private float _dropStagger = 0.05f;
+    [SerializeField] private float _deathHoldSeconds = 0.35f;
 
     private readonly Dictionary<int, EntityView> _views = new();
+    private readonly List<(GameObject Model, float DestroyAt)> _dying = new();
     private Canvas _overlayCanvas;
     private Camera _camera;
     private int _hiddenUid = -1;
@@ -126,6 +132,7 @@ public class EntityRenderer : LoggableBehaviour
             _gridManager.Restarted -= ClearViews;
             _gridManager.CommandApplied -= PlayCast;
         }
+        ClearDying();
         if (_overlayCanvas != null) Destroy(_overlayCanvas.gameObject);
     }
 
@@ -178,19 +185,34 @@ public class EntityRenderer : LoggableBehaviour
             }
             if (HasStarted(view))
             {
+                if (view.ForcedMove && view.ForcedStaggerPending)
+                {
+                    view.ForcedStaggerPending = false;
+                    view.Visual?.PlayStagger();
+                }
                 view.Guide = Vector3.MoveTowards(view.Guide, view.Waypoints.Peek(), step);
                 if (view.Guide == view.Waypoints.Peek()) view.Waypoints.Dequeue();
             }
             Follow(view);
             if (view.Visual != null) view.Visual.SetPose(PoseOf(view, caster), _secondsPerCell);
+            if (view.ForcedMove && !view.ForcedStaggerPending && !IsMoving(view) && (view.Visual == null || !view.Visual.IsActing))
+                ClearForcedMove(view);
             if (view.CastFacing != null && Time.time >= view.CastFacingUntil && (view.Visual == null || !view.Visual.IsActing)) view.CastFacing = null;
             Turn(view);
         }
+        CleanupDying();
+    }
+
+    private static void ClearForcedMove(EntityView view)
+    {
+        view.ForcedMove = false;
+        view.ForcedStaggerPending = false;
+        view.ForcedFacing = null;
     }
 
     private static EntityModel.Pose PoseOf(EntityView view, (int Uid, EntityModel.Pose Pose) caster)
     {
-        if (IsMoving(view)) return EntityModel.Pose.Moving;
+        if (IsMoving(view)) return view.ForcedMove ? EntityModel.Pose.Idle : EntityModel.Pose.Moving;
         if (view.Entity.Uid == caster.Uid && caster.Pose == EntityModel.Pose.Casting) return EntityModel.Pose.Casting;
         return EntityModel.Pose.Idle;
     }
@@ -206,7 +228,7 @@ public class EntityRenderer : LoggableBehaviour
 
     private EntityModel.Pose PreviewPose(int casterUid)
     {
-        if (Displayed.Moves.Any(move => move.Uid == casterUid)) return EntityModel.Pose.Moving;
+        if (Displayed.Moves.Any(move => move.Uid == casterUid && !move.Forced)) return EntityModel.Pose.Moving;
         return EntityModel.Pose.Casting;
     }
 
@@ -265,6 +287,7 @@ public class EntityRenderer : LoggableBehaviour
     private Quaternion WantedRotation(EntityView view)
     {
         if (view.CastFacing != null) return view.CastFacing.Value;
+        if (view.ForcedFacing != null && !view.ForcedStaggerPending) return view.ForcedFacing.Value;
         if (IsMoving(view))
         {
             var ahead = HasStarted(view) ? view.Waypoints.Peek() : view.Guide;
@@ -315,18 +338,27 @@ public class EntityRenderer : LoggableBehaviour
         {
             view.Cell = cell;
             view.Waypoints.Clear();
+            ClearForcedMove(view);
             view.PreviewMoved = previewing;
             Place(view, _gridRenderer.CellCenter(cell));
             return;
         }
-        var movePath = PathFromMoves(view, cell);
+        var moves = MovesTo(view, cell);
+        var movePath = PathFromMoves(moves);
         view.Cell = cell;
         view.Waypoints.Clear();
+        ClearForcedMove(view);
         if ((view.PreviewMoved && !previewing) || (previewing && movePath == null))
         {
             view.PreviewMoved = false;
             Place(view, _gridRenderer.CellCenter(cell));
             return;
+        }
+        if (moves != null && moves[^1].Forced)
+        {
+            view.ForcedMove = true;
+            view.ForcedStaggerPending = true;
+            view.ForcedFacing = ForcedFacingOf(moves);
         }
         var path = movePath ?? new List<GridPosition> { cell };
         if (movePath != null && previewing)
@@ -341,14 +373,36 @@ public class EntityRenderer : LoggableBehaviour
     private bool TeleportedTo(EntityView view, GridPosition cell)
         => Displayed.Moves.Any(move => move.Uid == view.Entity.Uid && move.Teleport && move.To.Equals(cell));
 
-    private List<GridPosition> PathFromMoves(EntityView view, GridPosition cell)
+    private List<EntityMove> MovesTo(EntityView view, GridPosition cell)
     {
         var moves = Displayed.Moves.Where(move => move.Uid == view.Entity.Uid).ToList();
         if (moves.Count == 0 || !moves[^1].To.Equals(cell)) return null;
         if (!_gridManager.IsPreviewing && !moves[0].From.Equals(view.Cell)) return null;
+        return moves;
+    }
+
+    private static List<GridPosition> PathFromMoves(List<EntityMove> moves)
+    {
+        if (moves == null) return null;
         var path = new List<GridPosition> { moves[0].From };
         path.AddRange(moves.Select(move => move.To));
         return path;
+    }
+
+    private Quaternion? ForcedFacingOf(List<EntityMove> moves)
+    {
+        var firstForced = moves.First(move => move.Forced);
+        var lastForced = moves.Last(move => move.Forced);
+        var offset = firstForced.Source is { } source
+            ? _gridRenderer.CellCenter(source) - _gridRenderer.CellCenter(firstForced.From)
+            : Vector3.zero;
+        offset.y = 0f;
+        if (offset == Vector3.zero)
+        {
+            offset = _gridRenderer.CellCenter(firstForced.From) - _gridRenderer.CellCenter(lastForced.To);
+            offset.y = 0f;
+        }
+        return offset == Vector3.zero ? null : Quaternion.LookRotation(offset);
     }
 
     private float Pulse() => _pulseStrength * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * _pulseFrequency * 2f * Mathf.PI));
@@ -367,6 +421,7 @@ public class EntityRenderer : LoggableBehaviour
             Destroy(view.Counter.gameObject);
         }
         _views.Clear();
+        ClearDying();
     }
 
     public void RefreshEntities()
@@ -384,6 +439,12 @@ public class EntityRenderer : LoggableBehaviour
             MoveTo(view, position);
             if (entity.TryGetComponent<HealthComponent>(out var health))
             {
+                if (!_gridManager.IsPreviewing)
+                {
+                    if (view.LastRealHealth >= 0 && health.Current < view.LastRealHealth && !view.ForcedStaggerPending)
+                        view.Visual?.PlayStagger();
+                    view.LastRealHealth = health.Current;
+                }
                 view.Counter.SetHealthCount(health.Current);
                 view.Counter.SetOwner(entity, _gridManager.ViewerSide);
                 view.Counter.SetPrevious(RealHealth(entity.Uid, health.Current));
@@ -405,10 +466,28 @@ public class EntityRenderer : LoggableBehaviour
                 ApplyCounterVisibility(view);
                 continue;
             }
-            Destroy(view.Model);
             Destroy(view.Counter.gameObject);
             _views.Remove(uid);
+            var deathSeconds = view.Visual != null ? view.Visual.PlayDeath() : 0f;
+            if (deathSeconds > 0f) _dying.Add((view.Model, Time.time + deathSeconds + _deathHoldSeconds));
+            else Destroy(view.Model);
         }
+    }
+
+    private void CleanupDying()
+    {
+        for (var i = _dying.Count - 1; i >= 0; i--)
+        {
+            if (_dying[i].Model != null && Time.time < _dying[i].DestroyAt) continue;
+            if (_dying[i].Model != null) Destroy(_dying[i].Model);
+            _dying.RemoveAt(i);
+        }
+    }
+
+    private void ClearDying()
+    {
+        foreach (var (model, _) in _dying) if (model != null) Destroy(model);
+        _dying.Clear();
     }
 
     private void ShowDeath(EntityView view, Entity real)
@@ -441,7 +520,8 @@ public class EntityRenderer : LoggableBehaviour
             Model = Instantiate(assets.Model3D, _gridRenderer.CellCenter(entity.Position), rotation, transform),
             Counter = Instantiate(_healthPrefab, _overlayCanvas.transform),
             Entity = entity,
-            Cell = entity.Position
+            Cell = entity.Position,
+            LastRealHealth = entity.TryGetComponent<HealthComponent>(out var health) ? health.Current : -1
         };
         view.Guide = view.Model.transform.position;
         var landed = _landedMapId == Displayed.Definition.Id && _landed.Contains(LandingKey(entity));
