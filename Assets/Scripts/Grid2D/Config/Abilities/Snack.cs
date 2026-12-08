@@ -6,11 +6,11 @@ public static partial class AbilityConfigs
     {
         Id = "Snack",
         DisplayName = "Snack",
-        Description = "Gain {Power}.",
+        Description = "Gain {Strength}.",
         Cooldown = 2,
         Effects = new List<AbilityEffect>
         {
-            new StatusEffect { Relation = Occupant.Self, Status = "Power", Amount = 1 }
+            new StatusEffect { Relation = Occupant.Self, Status = "Strength", Amount = 1 }
         },
         Targeting = new FillTargeting
         {

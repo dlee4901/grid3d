@@ -6,7 +6,7 @@ public static partial class AbilityConfigs
     {
         Id = "Fireball",
         DisplayName = "Fireball",
-        Description = "Deal {Damage} damage and apply {Burning} in an area.",
+        Description = "Deal {Damage} damage and apply {Burning} to empty squares in an area.",
         Effects = new List<AbilityEffect>()
         {
             new DamageEffect()
@@ -17,7 +17,7 @@ public static partial class AbilityConfigs
             },
             new TerrainEffect()
             {
-                Relation = Occupant.Any,
+                Relation = Occupant.Empty,
                 Terrain = TerrainType.Burning
             }
         },

@@ -7,6 +7,7 @@ public static partial class StatusConfigs
         Id = "Burn",
         DisplayName = "Burn",
         Description = "At the end of this unit's turn, take {Damage} damage and lose one stack.",
+        Polarity = StatusPolarity.Debuff,
         Trigger = new Trigger { On = GameEvent.TurnEnd },
         Effects = new List<AbilityEffect>
         {

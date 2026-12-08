@@ -19,7 +19,7 @@ public static class ContentVisualsSync
         var created = new List<string>();
         var entities = SyncAssets<EntityConfig, EntityAssets>(typeof(UnitConfigs), "Assets/ScriptableObjects/Entity Assets", created, AssignModel);
         var abilities = SyncAssets<AbilityConfig, AbilityVisuals>(typeof(AbilityConfigs), "Assets/ScriptableObjects/Ability Visuals", created);
-        var statuses = SyncAssets<StatusConfig, StatusAssets>(typeof(StatusConfigs), "Assets/ScriptableObjects/Status Assets", created);
+        var statuses = SyncAssets<StatusConfig, StatusAssets>(typeof(StatusConfigs), "Assets/ScriptableObjects/Status Assets", created, skip: status => !string.IsNullOrEmpty(status.SourceAbility));
         var terrain = SyncAssets<TerrainConfig, TerrainAssets>(typeof(TerrainConfigs), "Assets/ScriptableObjects/Terrain Assets", created);
         AssetDatabase.SaveAssets();
 
@@ -37,7 +37,8 @@ public static class ContentVisualsSync
     }
 
     private static List<UnityEngine.Object> SyncAssets<TConfig, TVisuals>(Type container, string folder, List<string> created,
-                                                                         Action<TVisuals> configure = null)
+                                                                         Action<TVisuals> configure = null,
+                                                                         Func<TConfig, bool> skip = null)
         where TConfig : INameId
         where TVisuals : ScriptableObject, INameId
     {
@@ -53,6 +54,7 @@ public static class ContentVisualsSync
         foreach (var field in container.GetFields(BindingFlags.Public | BindingFlags.Static))
         {
             if (field.GetValue(null) is not TConfig config || byId.ContainsKey(config.Id)) continue;
+            if (skip != null && skip(config)) continue;
             Directory.CreateDirectory(folder);
             var path = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{config.Id}.asset");
             var asset = ScriptableObject.CreateInstance<TVisuals>();

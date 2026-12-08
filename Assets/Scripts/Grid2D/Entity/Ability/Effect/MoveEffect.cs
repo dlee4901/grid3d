@@ -9,16 +9,19 @@ public sealed class MoveEffect : AbilityEffect
 
     internal override void Apply(in EffectContext ctx)
     {
-        var from = ctx.Source.Position;
+        var start = ctx.Source.Position;
+        var from = start;
         if (Teleport)
         {
-            ctx.State.ChangeEntityPosition(from, ctx.Position, true, !Flying);
+            ctx.State.ChangeEntityPosition(from, ctx.Position, teleport: true, flying: Flying);
+            EmitMoved(ctx, start);
             return;
         }
         var path = ctx.Path ?? ctx.Ability?.Targeting.GetSelectableSteps(ctx.Origin).PathTo(from, ctx.Position);
         if (path == null)
         {
-            ctx.State.ChangeEntityPosition(from, ctx.Position, applyTerrain: !Flying);
+            ctx.State.ChangeEntityPosition(from, ctx.Position, flying: Flying);
+            EmitMoved(ctx, start);
             return;
         }
         var passedThrough = new List<GridPosition>();
@@ -29,9 +32,17 @@ public sealed class MoveEffect : AbilityEffect
                 passedThrough.Add(next);
                 continue;
             }
-            if (!ctx.State.ChangeEntityPosition(from, next, applyTerrain: !Flying, passedThrough: passedThrough)) return;
+            if (!ctx.State.ChangeEntityPosition(from, next, flying: Flying, passedThrough: passedThrough)) return;
             passedThrough.Clear();
             from = next;
         }
+        EmitMoved(ctx, start);
+    }
+
+    private static void EmitMoved(in EffectContext ctx, GridPosition start)
+    {
+        if (ctx.Source.Position.Equals(start)) return;
+        if (ctx.State.GetEntity(ctx.Source.Position) != ctx.Source) return;
+        ctx.State.Triggers.Emit(new TriggerEvent(GameEvent.Moved, ctx.Source));
     }
 }

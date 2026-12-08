@@ -28,7 +28,36 @@ public class StatusComponent : IEntityComponent
         var status = Find(config);
         if (status == null)
         {
+            if (config.Counter == StatusCounter.Signed)
+            {
+                if (amount != 0) _statuses.Add(new Status(config, amount, param));
+                return false;
+            }
+            if (config.Counter == StatusCounter.Value)
+            {
+                if (amount >= 0) _statuses.Add(new Status(config, amount, param));
+                return false;
+            }
             if (amount > 0) _statuses.Add(new Status(config, config.Counter == StatusCounter.None ? 1 : amount, param));
+            return false;
+        }
+        if (config.Counter == StatusCounter.Signed)
+        {
+            if (config.Param != StatusParam.None) status.Param = param;
+            status.Adjust(amount);
+            if (!IsEmpty(status)) return false;
+            _statuses.Remove(status);
+            return true;
+        }
+        if (config.Counter == StatusCounter.Value)
+        {
+            if (amount < 0)
+            {
+                _statuses.Remove(status);
+                return true;
+            }
+            if (config.Param != StatusParam.None) status.Param = param;
+            status.Set(amount);
             return false;
         }
         if (amount > 0)
@@ -38,9 +67,40 @@ public class StatusComponent : IEntityComponent
             else if (config.Counter == StatusCounter.Decrement) status.Adjust(-1);
         }
         else status.Adjust(amount);
-        if (status.Count > 0) return false;
+        if (!IsEmpty(status)) return false;
         _statuses.Remove(status);
         return true;
+    }
+
+    internal void ClearAuras()
+    {
+        for (var i = 0; i < _statuses.Count; i++) _statuses[i].ClearAuras();
+    }
+
+    internal void AddAura(StatusConfig config, string source, int amount)
+    {
+        if (amount == 0) return;
+        var status = Find(config);
+        if (status == null)
+        {
+            status = new Status(config, 0, 0);
+            _statuses.Add(status);
+        }
+        status.AddAura(source, amount);
+    }
+
+    internal void PruneEmpty()
+    {
+        for (var i = _statuses.Count - 1; i >= 0; i--)
+            if (IsEmpty(_statuses[i])) _statuses.RemoveAt(i);
+    }
+
+    private static bool IsEmpty(Status status)
+    {
+        if (status.Auras.Count > 0) return false;
+        if (status.Config.Counter == StatusCounter.Value) return false;
+        if (status.Config.Counter == StatusCounter.Signed) return status.Base == 0;
+        return status.Base <= 0;
     }
 
     internal void Remove(Status status) => _statuses.Remove(status);

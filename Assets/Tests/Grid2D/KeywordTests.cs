@@ -42,28 +42,25 @@ public class KeywordTests
     }
 
     [Test]
-    public void Opener_IsPerUnit()
+    public void Opener_IsOncePerTurn()
     {
         var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.LeadKit), (0, TestContent.LeadKit) },
                                         new[] { (8, TestContent.Tough) });
         Assert.IsTrue(Cast(executor, TestContent.Lead, 4, 5));
-        Assert.IsTrue(Cast(executor, TestContent.Lead, 0, 1));
         Assert.IsFalse(executor.State.HasActed(executor.State.GetEntity(5)));
-        Assert.IsFalse(executor.State.HasActed(executor.State.GetEntity(1)));
-        Assert.IsTrue(Cast(executor, TestContent.Hit3, 5, 8));
-        Assert.IsTrue(executor.State.HasActed(executor.State.GetEntity(5)));
+        Assert.IsTrue(Cast(executor, TestContent.Lead, 0, 1));
+        Assert.IsTrue(executor.State.HasActed(executor.State.GetEntity(1)));
         Assert.AreEqual(1, executor.State.ActivePlayer);
     }
 
     [Test]
-    public void Opener_AfterAnotherUnitActed_StillGrantsAction()
+    public void Opener_AfterAnotherUnitActed_DoesNotGrantExtraAction()
     {
         var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.LeadKit), (0, TestContent.GroundedKit) },
                                         new[] { (8, TestContent.Tough) });
         Assert.IsTrue(Cast(executor, AbilityConfigs.MoveStraight3Step.Id, 0, 3));
         Assert.IsTrue(Cast(executor, TestContent.Lead, 4, 5));
-        Assert.AreEqual(1, executor.State.ActivePlayer);
-        Assert.IsFalse(executor.State.HasActed(executor.State.GetEntity(5)));
+        Assert.AreEqual(2, executor.State.ActivePlayer);
     }
 
     [Test]

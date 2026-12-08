@@ -1,0 +1,27 @@
+KEYWORDS
+
+OPENER - if this is the first ability used this turn, this unit can act again
+LEAD - move this unit to the front of the priority list
+
+##########################################
+
+STATUSES
+
+STRENGTH [signed counter] - damage dealt by this unit's abilities is modified by counter
+DEFENSE [signed counter] - damage taken from abilities is reduced by counter
+SPEED [signed counter] - move distance is modified by counter
+BARRIER - blocks the next instance of damage (does not stack)
+BLOCK [counter] - absorbs damage up to counter, reducing counter by the amount absorbed
+SHIELD [direction] - block the next instance of non-area ability damage from the shielded direction (cannot have multiple directions)
+STUN [counter] - cannot use abilities (passives still work); lose 1 stack at end of this unit's turn
+ROOT [counter] - cannot use move abilities; lose 1 stack at end of this unit's turn
+BURN [counter] - at the end of this unit's turn, take 1 damage and lose 1 stack
+REVIVE [counter] - on death, summon a new copy of this unit where it died with health equal to counter (or full health if no counter / 0; capped at full health)
+
+##########################################
+
+TERRAIN
+
+PLAIN - default square with no effect
+BURNING [counter] - grounded; empty squares only; when an entity enters this square, inflict BURN 1 then become PLAIN; ticks down at end of every turn, becomes PLAIN at 0
+THORNS [counter] - grounded; when an entity moves off this square, inflict 1 damage; ticks down at end of every turn, becomes PLAIN at 0

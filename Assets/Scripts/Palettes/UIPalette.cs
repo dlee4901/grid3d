@@ -1,13 +1,14 @@
 using System;
 using UnityEngine;
 
-public enum UIColorRole { PanelFace }
+public enum UIColorRole { PanelFace, TooltipFace }
 
 [CreateAssetMenu(fileName = "UIPalette", menuName = "Grid3D/UI Palette")]
 public class UIPalette : ScriptableObject
 {
     [Header("Panels")]
     [SerializeField] private Color32 _panelFace = new(128, 128, 128, 128);
+    [SerializeField] private Color32 _tooltipFace = new(128, 128, 128, 255);
 
     [Header("Buttons")]
     [SerializeField] private Color32 _buttonFill = new(64, 64, 64, 255);
@@ -35,6 +36,7 @@ public class UIPalette : ScriptableObject
     public Color32 ColorFor(UIColorRole role) => role switch
     {
         UIColorRole.PanelFace => _panelFace,
+        UIColorRole.TooltipFace => _tooltipFace,
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, null)
     };
 

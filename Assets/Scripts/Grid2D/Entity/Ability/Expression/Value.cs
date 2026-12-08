@@ -19,6 +19,7 @@ public abstract class Value
 
     public static implicit operator Value(int constant) => new ConstValue(constant);
 
+    public static Value operator -(Value a) => (Value)0 - a;
     public static Value operator +(Value a, Value b) => new BinaryValue(a, b, (x, y) => x + y);
     public static Value operator -(Value a, Value b) => new BinaryValue(a, b, (x, y) => x - y);
     public static Value operator *(Value a, Value b) => new BinaryValue(a, b, (x, y) => x * y);

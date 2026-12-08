@@ -1,0 +1,90 @@
+<entity name> <cost>/<health>
+- <ability name> <cooldown> [keywords] (<targeting>) <description>
+- <passive ability name> [cooldown]/[counter/state] [keywords] (<targeting>) <description>
+
+##########################################
+
+Skeleton 1/1
+- move 1 (orthogonal nonlinear 2) traverse squares
+- bone bash 1 (orthogonal linear 1 target:unit) deal 2 damage
+- undead 0/ on game start, gain REVIVE
+
+Slime 2/1
+- move 1 (orthogonal nonlinear 2) traverse squares
+- slam 1 (orthogonal linear 1 target:entity) deal 1 damage
+- clone 2 (orthogonal nonlinear 1) create a copy of this unit
+- absorb slime 1 (orthogonal nonlinear 1 target:Slime) absorb target, gain all of its statuses and STRENGTH 1 then kill target
+
+Rogue 2/3
+- move 1 (orthogonal nonlinear 4) traverse squares
+- knife stab 1 OPENER (orthogonal linear 1 target:entity) deal 4 damage
+- crossbow shot 1 OPENER (orthogonal linear 4 target:entity) deal 2 damage to first unit hit
+
+Assassin 3/3
+- move 1 (orthogonal nonlinear 3 passthru:unit) traverse squares
+- backstab 1 OPENER (orthogonal linear 1 target:entity) deal 4 damage. if hitting back of target, kill it instead
+- mark for death 2 (orthogonal nonlinear 4 passthru:unit target:unit) mark a target; when this unit deals ability damage to that target, kill it (only 1 target at a time, ends if this unit dies)
+
+Berserker 3/5
+- move 1 (orthogonal nonlinear 3) traverse squares
+- axe throw 2 (orthogonal linear 3 direction target:entity) deal 3 damage to first target hit. if target is adjacent, deal 5 damage instead and reduce cooldown by 1
+- snack 2 (self) gain STRENGTH 1
+- enrage 0/ when damage is taken, gain STRENGTH 1
+
+Cowboy 3/3
+- move 1 (orthogonal nonlinear 3) traverse squares
+- quickdraw 2 OPENER (N linear 4 target:entity) deal 2 damage to the first unit hit
+- triple shot 3 (cone linear 3 target:entity) deal 2 damage to the first unit hit for each shot in clockwise order
+- six-shooter 0/6 whenever unit deals instance of damage, reduce counter by 1. when counter is 1, the next instance of damage does +6 more. when counter is 0 and unit moves, reset counter to 6. unit cannot use abilities when counter is 0
+
+Fire Mage 4/4
+- move 1 (orthogonal nonlinear 3) traverse squares
+- fireball 2 (orthogonal nonlinear 2 passthru:entity) deal 4 damage in an area (all nonlinear 1) and apply terrain BURNING 2 on empty squares
+- incinerate 2 (north linear 1 passthru:unit chain:(northcone nonlinear 2 passthru:unit)) (east linear 1 passthru:unit chain:(eastcone nonlinear 2 passthru:unit)) (south linear 1 passthru:unit chain:(southcone nonlinear 2 passthru:unit)) (west linear 1 passthru:unit chain:(westcone nonlinear 2 passthru:unit)) deal 4-2 damage based on distance. for each target, deal additional damage equal to BURN stacks it has.
+- blaze 0/0 each BURN stack increases damage dealt by 1 and deals 0 to this unit
+
+Lightning Mage 4/4
+- move 1 (orthogonal nonlinear 3) traverse squares
+- arc flash 3 (orthogonal nonlinear 2) teleport to target square then deal 2 damage in an area around (all nonlinear 1)
+- chain lighting 2 (orthogonal nonlinear 1) deal 2 damage to target. damage dealt propogates to orthogonally adjacent entities
+- static charge 0/0 whenever moving, gain 1 stack. next instance of damage dealt will deal X additional damage and reset stacks
+
+Ice Mage 4/4
+- move 1 (orthogonal nonlinear 3) traverse squares
+- blizzard 3 (
+- freeze
+- 
+
+Knight 4/5
+- move 1 (orthogonal nonlinear 3) traverse squares
+- sword slash 1 (orthogonal linear 1 direction passthru:entity) deal 4 damage in an area (horizontal linear 1 target:entity). lose SHIELD.
+- shield bash 2 (orthogonal linear 1 direction) gain SHIELD and push adjacent target up to 2 squares then deal 1 damage to it
+- armored 0/ on game start, gain DEFENSE 1
+
+Priest 5/4
+- move 1 (orthogonal nonlinear 3) traverse squares
+- bless 2 (orthogonal nonlinear 3) grant STRENGTH 1 to target
+- purify 3 (orthogonal nonlinear 3) remove all debuffs from target
+- sanctuary 0/ (orthogonal nonlinear 2) all entities in range have DEFENSE 1
+
+Druid 6/6
+- move 1 (orthogonal nonlinear 3) traverse squares
+- summon thorns 2 (orthogonal nonlinear 2 passthru:entity) apply terrain THORNS 3 in an area (all linear 1)
+ 
+Necromancer 7/4
+- move 1 (orthogonal nonlinear 3) traverse squares
+- summon skeleton 2 (orthogonal nonlinear 1) spawn Skeleton and grant it REVIVE
+- soul siphon /0 when unit dies, gain 1 stack. on death, deal damage equal to stacks to source unit
+- undead 0/ on game start, gain REVIVE
+
+Angel 9/9
+- move:fly 1 (orthogonal nonlinear 3 passthru:unit) traverse squares while ignoring grounded terrain effects
+- smite 3 (orthogonal nonlinear 1) kill a unit
+- divine blessing 3 (horizontal linear 1 target:area) grant STRENGTH 2 and SPEED 1 to targets
+- guardian angel 0/2 (orthogonal nonlinear 4 passthru:all) when an ally in range dies, revive it with 1 health
+
+Devil 9/9
+- move:fly 1 (orthogonal nonlinear 3 passthru:unit) traverse squares while ignoring grounded terrain effects
+- triple skewer 2 (north linear 2) deal 2 damage to all units 3 times
+- mind control 3 (horizontal linear 1) take control of a unit
+- hellfire trail 0/ when this unit moves, apply BURNING 3 to empty squares it leaves

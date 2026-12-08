@@ -46,6 +46,11 @@ internal sealed class TriggerSystem
             GridSteps steps;
             if (triggered.Area != null)
                 steps = triggered.Area.GetGridSteps(origin);
+            else if (e.Position.HasValue)
+            {
+                steps = new GridSteps();
+                steps.Add(new GridStep(e.Position.Value, GridDirection.All, 0));
+            }
             else if (self)
                 steps = Participants(holder, e.Other, e.Distance);
             else

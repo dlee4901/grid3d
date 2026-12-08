@@ -5,6 +5,8 @@ public static class Var
 
     public static Value TargetStatus(string id) => new VarValue(ctx => StacksOf(ctx.Target, id));
 
+    public static Value SourceStatus(string id) => new VarValue(ctx => StacksOf(ctx.Source, id));
+
     public static Value SourceCounter(string ability) => new VarValue(ctx => CounterOf(ctx.Source, ability));
 
     public static Value TargetCounter(string ability) => new VarValue(ctx => CounterOf(ctx.Target, ability));

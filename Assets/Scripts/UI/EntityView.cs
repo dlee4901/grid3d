@@ -213,14 +213,25 @@ public class EntityView : StateView
         if (shown == null || !shown.TryGetComponent<StatusComponent>(out var statuses)) return;
         foreach (var status in statuses.Statuses)
         {
-            if (!IdRegistry<StatusAssets>.TryGet(status.Id, out var statusAssets)) continue;
+            var sprite = ResolveStatusIcon(status);
+            if (sprite == null) continue;
             var icon = new Icon { Portrait = Instantiate(_statusIconPrefab, _statusContainer), Status = status };
             icon.Portrait.Configure(_statusElements);
             icon.Portrait.PlaceCounter(_statusCounterCorner);
-            icon.Portrait.Init(statusAssets.Icon);
-            icon.Portrait.SetCount(status.Count);
+            icon.Portrait.Init(sprite);
+            var signed = status.Config.Counter == StatusCounter.Signed;
+            icon.Portrait.SetCount(signed || status.Count > 0 ? status.Count : null, signed);
             icon.Portrait.Button.OnClickCompleted += () => OnIconClicked(icon);
         }
+    }
+
+    private static Sprite ResolveStatusIcon(Status status)
+    {
+        if (IdRegistry<StatusAssets>.TryGet(status.Id, out var statusAssets)) return statusAssets.Icon;
+        var sourceAbility = status.Config.SourceAbility;
+        if (!string.IsNullOrEmpty(sourceAbility) && IdRegistry<AbilityVisuals>.TryGet(sourceAbility, out var abilityVisuals))
+            return abilityVisuals.Icon;
+        return null;
     }
 
     private void RenderHealth(Entity real, Entity shown)

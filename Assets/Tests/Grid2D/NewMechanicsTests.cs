@@ -38,21 +38,6 @@ public class NewMechanicsTests
     }
 
     [Test]
-    public void Rabies_KillsAtEndOfHoldersFourthTurn()
-    {
-        var executor = TestGame.StartOn(5, 1, new[] { (1, TestContent.RabiesKit) }, new[] { (2, TestContent.Tough) });
-        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.RabiesBite.Id, 1, 2));
-        for (var turn = 1; turn <= 3; turn++)
-        {
-            Pass(executor, 2);
-            Assert.IsNotNull(executor.State.GetEntity(2), $"alive after turn {turn}");
-            Pass(executor, 1);
-        }
-        Pass(executor, 2);
-        Assert.IsNull(executor.State.GetEntity(2));
-    }
-
-    [Test]
     public void Spawn_CreatesUnitOwnedByCaster()
     {
         var executor = TestGame.Start(TestContent.SpawnCheap, TestContent.Cheap);

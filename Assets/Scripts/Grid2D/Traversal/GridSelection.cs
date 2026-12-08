@@ -13,13 +13,13 @@ public class GridSelection
     public Occupant Selectable { get; init; } = Occupant.Any;
     public TerrainType[] Terrain { get; init; }
 
-    public GridSteps GetGridSteps(GridSource source)
+    public GridSteps GetGridSteps(GridSource source, int distanceBonus = 0)
     {
         var gridSteps = new GridSteps(Traversals.Count);
         for (var i = 0; i < Traversals.Count; i++)
         {
             var traversal = Traversals[i];
-            var steps = traversal.GetSteps(source);
+            var steps = traversal.GetSteps(source, distanceBonus);
             var excludedDistances = GetExcludedDistances(steps);
 
             foreach (var step in steps)

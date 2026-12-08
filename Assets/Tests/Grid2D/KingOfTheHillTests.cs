@@ -97,4 +97,69 @@ public class KingOfTheHillTests
         Assert.AreEqual(0, executor.State.GetCaptureHold(1));
         Assert.IsFalse(executor.State.IsGameOver);
     }
+
+    [Test]
+    public void Acting_DoesNotChangeResolutionOrder()
+    {
+        var executor = Start(4, 4, 0, 15);
+        var before = new List<Entity>(executor.State.ResolutionOrder.Entities);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, 0, new[] { 1 }, autoEndTurn: false)));
+        CollectionAssert.AreEqual(before, executor.State.ResolutionOrder.Entities);
+    }
+
+    [Test]
+    public void EndTurn_AppliesLeadOnlyToActivePlayersCaptureZoneUnits_InPriorityOrder()
+    {
+        var map = new GridDefinition
+        {
+            Id = "Test.Map.Koth.Priority",
+            X = 4,
+            Y = 4,
+            MaxTeamCost = 100,
+            PlayerStartPositions = new List<PositionConfig>
+            {
+                new()
+                {
+                    PositionValues = new List<int> { 0, 5, 6 }
+                },
+                new()
+                {
+                    PositionValues = new List<int> { 15, 10 }
+                }
+            }
+        };
+        map.Init();
+        var executor = TurnExecutor.ForDefinition(map);
+        executor.Apply(new LoadTeamCommand(1, new TeamData("P1", map.Id, new List<(int, string)>
+        {
+            (0, TestContent.Step),
+            (5, TestContent.Step),
+            (6, TestContent.Step)
+        })));
+        executor.Apply(new LoadTeamCommand(2, new TeamData("P2", map.Id, new List<(int, string)>
+        {
+            (15, TestContent.Step),
+            (10, TestContent.Step)
+        })));
+        executor.Apply(new SpawnTeamsCommand());
+
+        var p2Outside = executor.State.GetEntity(15);
+        var p1Outside = executor.State.GetEntity(0);
+        var p2Zone = executor.State.GetEntity(10);
+        var p1ZoneA = executor.State.GetEntity(5);
+        var p1ZoneB = executor.State.GetEntity(6);
+        CollectionAssert.AreEqual(
+            new[] { p2Outside, p1Outside, p2Zone, p1ZoneA, p1ZoneB },
+            executor.State.ResolutionOrder.Entities);
+
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
+        CollectionAssert.AreEqual(
+            new[] { p1ZoneB, p1ZoneA, p2Outside, p1Outside, p2Zone },
+            executor.State.ResolutionOrder.Entities);
+
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
+        CollectionAssert.AreEqual(
+            new[] { p2Zone, p1ZoneB, p1ZoneA, p2Outside, p1Outside },
+            executor.State.ResolutionOrder.Entities);
+    }
 }

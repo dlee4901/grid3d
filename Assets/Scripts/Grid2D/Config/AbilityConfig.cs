@@ -1,11 +1,20 @@
 using System.Collections.Generic;
 
+public sealed class StatusAura
+{
+    public string Status { get; init; }
+    public int Amount { get; init; } = 1;
+    public Occupant Relation { get; init; } = Occupant.Units;
+    public GridSelection Area { get; init; }
+}
+
 public class AbilityConfig : EffectConfig
 {
     public Keyword Keywords { get; init; }
     public AbilityTargeting Targeting { get; init; }
     public Trigger Trigger { get; init; }
     public List<Reaction> Reactions { get; init; } = new();
+    public List<StatusAura> Auras { get; init; } = new();
     public GridSelection Area { get; init; }
 
     public int? Counter { get; init; }

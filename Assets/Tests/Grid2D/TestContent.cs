@@ -22,7 +22,7 @@ public class TestContent
     public const string BurnTouch = "Test.BurnTouch";
     public const string Ignite = "Test.Ignite";
     public const string Hit3 = "Test.Hit3";
-    public const string PowerHit = "Test.PowerHit";
+    public const string StrengthHit = "Test.StrengthHit";
     public const string Shove = "Test.Shove";
     public const string Blazing = "Test.Blazing";
     public const string Armored = "Test.Armored";
@@ -40,7 +40,6 @@ public class TestContent
     public const string AxeThrowKit = "Test.AxeThrowKit";
     public const string GroundedKit = "Test.GroundedKit";
     public const string FlyKit = "Test.FlyKit";
-    public const string RabiesKit = "Test.RabiesKit";
     public const string IncinerateKit = "Test.IncinerateKit";
     public const string SpawnCheap = "Test.SpawnCheap";
     public const string PlantThorns = "Test.PlantThorns";
@@ -50,6 +49,8 @@ public class TestContent
     public const string UndeadKit = "Test.UndeadKit";
     public const string CloneKit = "Test.CloneKit";
     public const string MarkKit = "Test.MarkKit";
+    public const string SacrificeKit = "Test.SacrificeKit";
+    public const string SanctuaryKit = "Test.SanctuaryKit";
     public const string BackstabKit = "Test.BackstabKit";
     public const string AreaHit3 = "Test.AreaHit3";
     public const string EngineerKit = "Test.EngineerKit";
@@ -77,7 +78,12 @@ public class TestContent
     {
         Register(StatusConfigs.Burn);
         Register(TerrainConfigs.Burning);
-        Register(StatusConfigs.Power);
+        Register(StatusConfigs.Strength);
+        Register(StatusConfigs.Defense);
+        Register(StatusConfigs.Barrier);
+        Register(StatusConfigs.Block);
+        Register(StatusConfigs.Stun);
+        Register(StatusConfigs.Root);
         Register(AbilityConfigs.Armored);
         Register(AbilityConfigs.Blaze);
         Register(new AbilityConfig
@@ -97,7 +103,7 @@ public class TestContent
         {
             Id = Feast,
             Trigger = new Trigger { On = GameEvent.Died, Subject = Occupant.Units & ~Occupant.Self, Range = WithinSteps(3) },
-            Effects = new List<AbilityEffect> { new StatusEffect { Relation = Occupant.Self, Status = "Power", Amount = 1 } }
+            Effects = new List<AbilityEffect> { new StatusEffect { Relation = Occupant.Self, Status = "Strength", Amount = 1 } }
         });
         RegisterUnit(new AbilityConfig { Id = Cheap, Targeting = SelfOnly(), Effects = Idle() });
         RegisterUnit(new AbilityConfig { Id = Locked, Targeting = SelfOnly(), Effects = Idle(), Locked = true });
@@ -182,10 +188,10 @@ public class TestContent
         });
         RegisterUnit(new AbilityConfig
         {
-            Id = PowerHit, Targeting = AdjacentBlast(),
+            Id = StrengthHit, Targeting = AdjacentBlast(),
             Effects = new List<AbilityEffect>
             {
-                new StatusEffect { Relation = Occupant.Self, Status = "Power", Amount = 2 },
+                new StatusEffect { Relation = Occupant.Self, Status = "Strength", Amount = 2 },
                 new DamageEffect { Relation = Occupant.Enemy, Amount = 1 }
             }
         });
@@ -231,9 +237,7 @@ public class TestContent
         RegisterKit(GroundedKit, AbilityConfigs.MoveStraight3Step.Id, Hit3);
         Register(AbilityConfigs.MoveFly);
         RegisterKit(FlyKit, AbilityConfigs.MoveFly.Id);
-        Register(StatusConfigs.Rabies);
-        Register(AbilityConfigs.RabiesBite);
-        RegisterKit(RabiesKit, AbilityConfigs.RabiesBite.Id);
+
         Register(AbilityConfigs.Incinerate);
         RegisterKit(IncinerateKit, AbilityConfigs.Incinerate.Id);
         RegisterUnit(new AbilityConfig
@@ -253,13 +257,18 @@ public class TestContent
         RegisterKit(FireMageKit, AbilityConfigs.Fireball.Id, AbilityConfigs.Blaze.Id);
         Register(StatusConfigs.Revive);
         Register(StatusConfigs.Shield);
-        Register(StatusConfigs.Marked);
+        Register(StatusConfigs.MarkForDeath);
+        Register(StatusConfigs.Sacrifice);
         Register(AbilityConfigs.Undead);
         RegisterKit(UndeadKit, AbilityConfigs.Undead.Id, Cheap);
         Register(AbilityConfigs.Clone);
         RegisterKit(CloneKit, AbilityConfigs.Clone.Id);
         Register(AbilityConfigs.MarkForDeath);
         RegisterKit(MarkKit, AbilityConfigs.MarkForDeath.Id, Hit3);
+        Register(AbilityConfigs.Sacrifice);
+        RegisterKit(SacrificeKit, AbilityConfigs.Sacrifice.Id);
+        Register(AbilityConfigs.Sanctuary);
+        RegisterKit(SanctuaryKit, AbilityConfigs.Sanctuary.Id, AbilityConfigs.MoveStraight3Step.Id);
         Register(AbilityConfigs.Backstab);
         RegisterKit(BackstabKit, AbilityConfigs.Backstab.Id);
         Register(AbilityConfigs.MoveStraight2Step);

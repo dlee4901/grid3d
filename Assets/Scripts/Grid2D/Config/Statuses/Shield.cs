@@ -9,6 +9,7 @@ public static partial class StatusConfigs
         Description = "Blocks the next ability damage coming straight from the shielded direction. Diagonal and area damage are not blocked.",
         Counter = StatusCounter.None,
         Param = StatusParam.Direction,
+        Polarity = StatusPolarity.Buff,
         Trigger = new Trigger { On = GameEvent.DamageTaken, When = Is.AbilityDamage & !Is.AreaDamage & Is.FromStatusDirection },
         Effects = new List<AbilityEffect>
         {

@@ -38,10 +38,10 @@ public class GridTraversal
     public GridTraversal? Chain { get; init; }
     public bool ChainAll { get; init; } = false;
 
-    public List<GridStep> GetSteps(GridSource source)
+    public List<GridStep> GetSteps(GridSource source, int distanceBonus = 0)
     {
         var steps = new HashSet<GridStep>();
-        foreach (var iter in Traverse(source))
+        foreach (var iter in Traverse(source, distanceBonus))
             steps = iter;
         return steps.ToList();
     }
@@ -64,7 +64,7 @@ public class GridTraversal
         return Expand(source, initialGridStep.Position, initialGridStep.Distance, initialGridStep.Direction).ToList();
     }
 
-    private IEnumerable<HashSet<GridStep>> Traverse(GridSource source)
+    private IEnumerable<HashSet<GridStep>> Traverse(GridSource source, int distanceBonus = 0)
     {
         var steps = new HashSet<GridStep>();
         var queue = new Queue<GridStep>();
@@ -91,7 +91,7 @@ public class GridTraversal
         {
             var currentStep = queue.Dequeue();
             var expanded = false;
-            foreach (var nextStep in Expand(source, currentStep.Position, currentStep.Distance + 1, currentStep.Direction))
+            foreach (var nextStep in Expand(source, currentStep.Position, currentStep.Distance + 1, currentStep.Direction, distanceBonus))
             {
                 expanded = true;
                 if (!steps.Add(nextStep)) continue;
@@ -108,12 +108,16 @@ public class GridTraversal
         yield return steps;
     }
 
-    private IEnumerable<GridStep> Expand(GridSource source, GridPosition currentPosition, int curDistance, GridDirection gridDirection)
+    private IEnumerable<GridStep> Expand(GridSource source, GridPosition currentPosition, int curDistance, GridDirection gridDirection, int distanceBonus = 0)
     {
         if (!currentPosition.IsValid()) yield break;
         
         var grid = source.Grid;
-        if (MaxDistance != Unlimited && curDistance > MaxDistance) yield break;
+        if (MaxDistance != Unlimited)
+        {
+            var maxDistance = Math.Max(0, MaxDistance + distanceBonus);
+            if (curDistance > maxDistance) yield break;
+        }
 
         var directionVectors = GetDirectionVectors(gridDirection);
         var currentPosition2D = currentPosition.Dim2;

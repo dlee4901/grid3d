@@ -15,6 +15,9 @@ MonoBehaviour:
   _panelFace:
     serializedVersion: 2
     rgba: 2155905152
+  _tooltipFace:
+    serializedVersion: 2
+    rgba: 4286611584
   _buttonFill:
     serializedVersion: 2
     rgba: 4282400832

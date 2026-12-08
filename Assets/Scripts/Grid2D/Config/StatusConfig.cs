@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 
-public enum StatusCounter { Increment, Decrement, None }
+public enum StatusCounter { Increment, Decrement, None, Value, Signed }
 public enum StatusParam { None, SourceUid, Direction }
+public enum StatusPolarity { Neutral, Buff, Debuff }
 
 public sealed class StatusConfig : EffectConfig
 {
@@ -10,6 +11,11 @@ public sealed class StatusConfig : EffectConfig
     public List<Reaction> Reactions { get; init; } = new();
     public StatusCounter Counter { get; init; } = StatusCounter.Increment;
     public StatusParam Param { get; init; } = StatusParam.None;
+    public StatusPolarity Polarity { get; init; } = StatusPolarity.Neutral;
+    public string SourceAbility { get; init; }
     public bool OnePerSource { get; init; }
+    public bool RemoveOnSourceDeath { get; init; }
+    public bool PreventsAct { get; init; }
+    public bool PreventsMove { get; init; }
     public List<AbilityEffect> OnExpire { get; init; } = new();
 }

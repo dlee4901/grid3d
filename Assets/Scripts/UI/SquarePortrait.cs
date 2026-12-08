@@ -71,7 +71,15 @@ public class SquarePortrait : LoggableBehaviour
 
     public void SetCost(int? cost) => SetBadge(_counter, PortraitElements.Cost, CounterStyle.Cost, cost);
 
-    public void SetCount(int? count) => SetBadge(_counter, PortraitElements.Counter, CounterStyle.Default, count);
+    public void SetCount(int? count, bool signed = false)
+    {
+        var visible = Shows(PortraitElements.Counter) && count.HasValue;
+        _counter.gameObject.SetActive(visible);
+        if (!visible) return;
+        _counter.SetStyle(CounterStyle.Default);
+        if (signed && count.Value > 0) _counter.SetText($"+{count.Value}");
+        else _counter.SetValue(count.Value);
+    }
 
     public void SetCooldownCounter(int? turns) => SetBadge(_counter, PortraitElements.Counter, CounterStyle.Clock, turns);
 

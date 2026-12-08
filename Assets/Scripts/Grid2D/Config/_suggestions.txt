@@ -1,0 +1,278 @@
+Angel
+- Smite
+- Divine Blessing
+- Guardian Angel
+- Halo
+- Judgement
+- Ascend
+- Radiance
+
+Archer
+- Arrow Shot
+- Volley
+- Piercing Arrow
+- Multishot
+- Pinning Shot
+- Snare Trap
+- Eagle Eye
+
+Bomber
+- Throw Bomb
+- Detonate
+- Cluster Bomb
+- Landmine
+- Fuse
+- Blast Wave
+- Powder Keg
+
+Boxer
+- Jab
+- Uppercut
+- Haymaker
+- Counterpunch
+- Bob and Weave
+- Knockout
+- Footwork
+
+Caveman
+- Club Smash
+- Rock Throw
+- Ground Slam
+- Roar
+- Thick Skull
+- Charge
+- Stomp
+
+Chef
+- Cleaver Chop
+- Flambé
+- Boiling Pot
+- Feast
+- Spice Toss
+- Tenderize
+- Hot Pan
+
+Cowboy
+- Quickdraw
+- Six-Shooter
+- Lasso
+- Ricochet
+- Deadeye
+- High Noon
+- Fan the Hammer
+
+Devil
+- Triple Skewer
+- Mind Control
+- Hellfire Trail
+- Brimstone
+- Soul Pact
+- Torment
+- Pitchfork Thrust
+
+Druid
+- Summon Thorns
+- Entangle
+- Wild Growth
+- Barkskin
+- Razor Leaf
+- Living Vines
+- Nature's Wrath
+
+Farmer
+- Pitchfork Jab
+- Hay Bale
+- Scythe Sweep
+- Scarecrow
+- Sow Seeds
+- Harvest
+- Trample
+
+Fire Mage
+- Fireball
+- Incinerate
+- Blaze
+- Flame Wall
+- Ember Bolt
+- Combustion
+- Scorch
+
+Ice Mage
+- Frostbolt
+- Blizzard
+- Ice Wall
+- Shatter
+- Permafrost
+- Freeze
+- Glacial Spike
+
+King
+- Royal Decree
+- Rally
+- Sovereign's Strike
+- Crown Guard
+- Execute
+- Iron Will
+- Tax
+
+Knight
+- Sword Slash
+- Shield Bash
+- Armored
+- Parry
+- Joust
+- Bulwark
+- Challenge
+
+Lightning Mage
+- Chain Lightning
+- Thunderstrike
+- Static Charge
+- Arc Flash
+- Stormcloud
+- Overload
+- Shock
+
+Monk
+- Palm Strike
+- Flying Kick
+- Chi Wave
+- Meditate
+- Deflect
+- Flurry
+- Inner Peace
+
+Necromancer
+- Summon Skeleton
+- Soul Siphon
+- Undead
+- Corpse Explosion
+- Bone Cage
+- Cursed Touch
+- Raise Dead
+
+Paladin
+- Holy Strike
+- Aegis
+- Consecrate
+- Zeal
+- Oathbound
+- Hammer of Light
+- Shield Wall
+
+Pirate
+- Cutlass Slash
+- Flintlock Shot
+- Cannonball
+- Grappling Hook
+- Broadside
+- Plunder
+- Powder Trail
+
+Priest
+- Bless
+- Ward
+- Penance
+- Purify
+- Sanctuary
+- Benediction
+- Condemn
+
+Queen
+- Checkmate
+- Royal Command
+- Imperial Strike
+- Gambit
+- Sovereign Aura
+- Grand Sweep
+- Reign
+
+Rogue
+- Knife Stab
+- Crossbow Shot
+- Smoke Bomb
+- Backstab
+- Shadowstep
+- Ambush
+- Pickpocket
+
+Samurai
+- Iaijutsu
+- Katana Slash
+- Riposte
+- Focus
+- Dash Cut
+- Bushido
+- Sever
+
+Skeleton
+- Bone Bash
+- Undead
+- Rib Cage
+- Rattle
+- Bone Toss
+- Marrow Shards
+- Clatter
+
+Slime
+- Slam
+- Clone
+- Absorb Slime
+- Acid Splash
+- Split
+- Ooze Trail
+- Sticky Trap
+
+Sniper
+- Headshot
+- Longshot
+- Mark Target
+- Overwatch
+- Camouflage
+- Suppressing Fire
+- Steady Aim
+
+Turret
+- Shoot
+- Upgrade Level
+- Overclock
+- Lock On
+- Barrage
+- Piercing Round
+- Self-Destruct
+
+Vampire
+- Blood Bite
+- Summon Bat
+- Mist Form
+- Bloodlust
+- Crimson Slash
+- Nightstalker
+- Siphon Power
+
+Berserker
+- Axe Throw
+- Snack
+- Enrage
+- Berserk
+- Cleave
+- Warcry
+- Shield Breaker
+
+Water Mage
+- Tidal Wave
+- Water Jet
+- Whirlpool
+- Geyser
+- Undertow
+- Deluge
+- Mist Veil
+
+Wind Mage
+- Gust
+- Cyclone
+- Gale Force
+- Tailwind
+- Updraft
+- Wind Blade
+- Slipstream

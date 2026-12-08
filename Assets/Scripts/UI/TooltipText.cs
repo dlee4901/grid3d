@@ -33,9 +33,7 @@ public static class TooltipText
         foreach (var keyword in KeywordText.All)
         {
             if ((config.Keywords & keyword) == 0) continue;
-            var id = $"kw:{keyword}";
-            keywords.Add(Link(id, LinkColor, keyword.ToString()));
-            content.Links[id] = new TooltipContent { Title = keyword.ToString(), Body = $"{Kind("Keyword")}\n{KeywordText.Describe(keyword)}" };
+            keywords.Add(KeywordLink(keyword, content));
         }
         var body = Body(config, state, caster, content);
         content.Body = keywords.Count > 0 ? string.Join(Separator, keywords) + "\n" + body : body;
@@ -53,7 +51,27 @@ public static class TooltipText
     public static TooltipContent ForStatus(Status status, GridState state)
     {
         var content = ForStatusConfig(status.Config, state);
-        content.Title = $"{content.Title} {status.Count}";
+        var signed = status.Config.Counter == StatusCounter.Signed;
+        if (signed)
+        {
+            var countText = status.Count > 0 ? $"+{status.Count}" : status.Count.ToString();
+            content.Title = $"{content.Title} {countText}";
+        }
+        else if (status.Count > 0) content.Title = $"{content.Title} {status.Count}";
+        if (status.Config.Param == StatusParam.SourceUid)
+        {
+            var source = state.GetEntityByUid(status.Param);
+            if (source != null) content.Body = $"{Kind($"From {source.Id}")}\n{content.Body}";
+        }
+        if (status.Auras.Count > 0)
+        {
+            var lines = new List<string>();
+            if (status.Base != 0)
+                lines.Add($"{(status.Base > 0 ? $"+{status.Base}" : status.Base.ToString())}  Base");
+            foreach (var (source, delta) in status.Auras)
+                lines.Add($"{(delta >= 0 ? $"+{delta}" : delta.ToString())}  {SourceName(source)}");
+            content.Body = $"{string.Join("\n", lines)}\n\n{content.Body}";
+        }
         return content;
     }
 
@@ -77,16 +95,29 @@ public static class TooltipText
         var content = new TooltipContent { Title = Title(config) };
         var kind = turns > 0 ? $"{Kind("Terrain")}{Separator}{Kind("Fades in")} {turns} {Kind("turns")}" : Kind("Terrain");
         content.Body = $"{kind}\n{Body(config, state, null, content)}";
-        if (captureZone) content.Body += $"\n\n{Kind("Capture Zone")}\n{CaptureRules(state.Definition)}";
+        if (captureZone) content.Body += $"\n\n{Kind("Capture Zone")}\n{CaptureRules(state.Definition, content)}";
         return content;
     }
 
-    private static string CaptureRules(GridDefinition definition)
+    private static string CaptureRules(GridDefinition definition, TooltipContent content)
     {
         var owners = definition.Format.HasTeammates() ? "your team's units" : "your units";
+        var lead = KeywordLink(Keyword.Lead, content);
         return $"If only {owners} are in the zone at the start of your turn, you gain a hold. " +
                $"Reach {definition.CaptureTurns} holds in a row to win. " +
-               "Any other unit in the zone resets your count.";
+               "Any other unit in the zone resets your count.\n" +
+               $"At the end of your turn, your units in the zone {lead} in priority order.";
+    }
+
+    private static string KeywordLink(Keyword keyword, TooltipContent content)
+    {
+        var id = $"kw:{keyword}";
+        content.Links[id] = new TooltipContent
+        {
+            Title = keyword.ToString(),
+            Body = $"{Kind("Keyword")}\n{KeywordText.Describe(keyword)}"
+        };
+        return Link(id, LinkColor, keyword.ToString());
     }
 
     private static TooltipContent TurnBreakdown(int rounds, int players, int turns)
@@ -131,7 +162,9 @@ public static class TooltipText
             {
                 var id = $"st:{statusConfig.Id}";
                 content.Links[id] = ForStatusConfig(statusConfig, state);
-                return Link(id, LinkColor, $"{value} {statusConfig.DisplayName ?? statusConfig.Id}");
+                var label = statusConfig.DisplayName ?? statusConfig.Id;
+                var text = min == 0 && max == 0 ? label : $"{value} {label}";
+                return Link(id, LinkColor, text);
             }
             return value;
         });

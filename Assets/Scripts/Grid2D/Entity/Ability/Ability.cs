@@ -11,6 +11,7 @@ public class Ability : INameId, ITriggered
     public Trigger Trigger => Config.Trigger;
     public GridSelection Area => Config.Area;
     public bool IsCastable => !Config.IsPassive;
+    public bool HasMoveEffect => Effects != null && Effects.Exists(effect => effect is MoveEffect);
     public bool HasCounter => Config.Counter.HasValue || Config.CounterStatus != null;
     public int Count { get; private set; }
     public List<AbilityEffect> Effects => Config.Effects;

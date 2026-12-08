@@ -46,10 +46,15 @@ public class PositionTargeting : AbilityTargeting
     public GridSelection SelectableArea { get; init; }
     public DirectionTargeting Chain { get; init; } = null;
     public bool Distinct { get; init; } = true;
+    public Value DistanceBonus { get; init; }
 
-    //public GridSteps GetSelectablePositions(QueryContext ctx) => SelectableArea.GetPositions(ctx);
-    
-    public override GridSteps GetSelectableSteps(GridSource source) => SelectableArea.GetGridSteps(source);
+    public override GridSteps GetSelectableSteps(GridSource source)
+    {
+        var bonus = 0;
+        if (DistanceBonus != null && source.Entity != null)
+            bonus = DistanceBonus.Eval(new EffectContext(source, null));
+        return SelectableArea.GetGridSteps(source, bonus);
+    }
     
     public override bool GetEffectSteps(GridSource source, List<GridPosition> targets, out GridSteps steps)
     {
@@ -84,6 +89,8 @@ public class DirectionTargeting : AbilityTargeting
 {
     public int[] Grouping { get; init; }
     public int MaxHits { get; init; } = 0;
+    public bool ClockwiseRays { get; init; }
+    public Value MaxRays { get; init; }
 
     public override GridSteps GetSelectableSteps(GridSource source)
     {
@@ -121,7 +128,8 @@ public class DirectionTargeting : AbilityTargeting
         if (effectSteps.GroupCount == 1)
         {
             var groupMapSingle = effectSteps.GetGroupMapSingle(AbsoluteGrouping(source, effectSteps));
-            foreach (var targetStep in targetSteps) steps.Add(LimitHits(source.Grid, groupMapSingle[targetStep.Direction]));
+            foreach (var targetStep in targetSteps)
+                AddRays(steps, source, targetStep.Direction, groupMapSingle[targetStep.Direction]);
         }
         else if (effectSteps.GroupCount > 1)
         {
@@ -131,7 +139,7 @@ public class DirectionTargeting : AbilityTargeting
             foreach (var targetStep in targetSteps)
             {
                 var relativeDirection = GridTraversal.Rotate(targetStep.Direction, unrotate);
-                steps.Add(LimitHits(source.Grid, groupMap[relativeDirection]));
+                AddRays(steps, source, targetStep.Direction, groupMap[relativeDirection]);
             }
         }
 
@@ -163,18 +171,59 @@ public class DirectionTargeting : AbilityTargeting
         return grouping;
     }
 
+    private void AddRays(GridSteps steps, GridSource source, GridDirection aim, HashSet<GridStep> rawSteps)
+    {
+        if (!ClockwiseRays && MaxRays == null)
+        {
+            steps.Add(LimitHits(source.Grid, rawSteps));
+            return;
+        }
+
+        var rays = rawSteps
+            .GroupBy(step => step.Direction)
+            .OrderBy(ray => ClockwiseOffset(ray.Key, aim))
+            .ToList();
+
+        var limit = rays.Count;
+        if (MaxRays != null && source.Entity != null)
+        {
+            limit = MaxRays.Eval(new EffectContext(source, null));
+        }
+
+        for (var i = 0; i < rays.Count && i < limit; i++)
+        {
+            var raySteps = LimitRayHits(source.Grid, rays[i]);
+            var groupIndex = ClockwiseRays ? i : 0;
+            steps.Add(raySteps, groupIndex);
+        }
+    }
+
+    private static int ClockwiseOffset(GridDirection direction, GridDirection aim)
+    {
+        var offset = ((int)direction - (int)aim + GridTraversal.UnidirectionalCount) % GridTraversal.UnidirectionalCount;
+        if (offset > GridTraversal.UnidirectionalCount / 2)
+            return offset - GridTraversal.UnidirectionalCount;
+        return offset;
+    }
+
     private HashSet<GridStep> LimitHits(GridState grid, HashSet<GridStep> steps)
     {
         if (MaxHits <= 0) return steps;
         var limited = new HashSet<GridStep>();
         foreach (var ray in steps.GroupBy(step => step.Direction))
+            limited.UnionWith(LimitRayHits(grid, ray));
+        return limited;
+    }
+
+    private HashSet<GridStep> LimitRayHits(GridState grid, IEnumerable<GridStep> ray)
+    {
+        if (MaxHits <= 0) return new HashSet<GridStep>(ray);
+        var limited = new HashSet<GridStep>();
+        var hits = 0;
+        foreach (var step in ray.OrderBy(step => step.Distance))
         {
-            var hits = 0;
-            foreach (var step in ray.OrderBy(step => step.Distance))
-            {
-                limited.Add(step);
-                if (grid.GetEntity(step.Position) != null && ++hits >= MaxHits) break;
-            }
+            limited.Add(step);
+            if (grid.GetEntity(step.Position) != null && ++hits >= MaxHits) break;
         }
         return limited;
     }

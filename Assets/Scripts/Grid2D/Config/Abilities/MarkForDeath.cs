@@ -6,11 +6,11 @@ public static partial class AbilityConfigs
     {
         Id = "Mark for Death",
         DisplayName = "Mark for Death",
-        Description = "Give a unit within 4 squares {Marked}. Only one unit can be marked at a time.",
+        Description = "Give a unit within 4 squares {MarkForDeath}. Only one unit can be marked at a time.",
         Cooldown = 2,
         Effects = new List<AbilityEffect>
         {
-            new StatusEffect { Relation = Occupant.Units & ~Occupant.Self, Status = "Marked" }
+            new StatusEffect { Relation = Occupant.Units & ~Occupant.Self, Status = "Mark for Death" }
         },
         Targeting = new PositionTargeting
         {
@@ -20,6 +20,40 @@ public static partial class AbilityConfigs
                 Traversals = new List<GridTraversal>
                 {
                     new GridTraversal { Direction = GridDirection.Orthogonal, Linear = false, MaxDistance = 4, Passthrough = Occupant.Any }
+                }
+            }
+        }
+    };
+}
+
+public static partial class StatusConfigs
+{
+    public static readonly StatusConfig MarkForDeath = new()
+    {
+        Id = "Mark for Death",
+        DisplayName = "Mark for Death",
+        Description = "When the unit that marked this unit deals ability damage to it, this unit dies. Removed if the marker dies.",
+        Counter = StatusCounter.None,
+        Param = StatusParam.SourceUid,
+        Polarity = StatusPolarity.Debuff,
+        SourceAbility = "Mark for Death",
+        OnePerSource = true,
+        RemoveOnSourceDeath = true,
+        Reactions = new List<Reaction>
+        {
+            new()
+            {
+                Trigger = new Trigger
+                {
+                    On = GameEvent.Damaged,
+                    When = Is.AbilityDamage & Is.FromStatusSource
+                },
+                Effects = new List<AbilityEffect>
+                {
+                    new KillEffect
+                    {
+                        Relation = Occupant.Self
+                    }
                 }
             }
         }

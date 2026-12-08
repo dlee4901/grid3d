@@ -10,7 +10,7 @@ public static partial class AbilityConfigs
         Trigger = new Trigger { On = GameEvent.GameStart },
         Effects = new List<AbilityEffect>
         {
-            new StatusEffect { Relation = Occupant.Self, Status = "Revive" }
+            new StatusEffect { Relation = Occupant.Self, Status = "Revive", Amount = 0 }
         }
     };
 }

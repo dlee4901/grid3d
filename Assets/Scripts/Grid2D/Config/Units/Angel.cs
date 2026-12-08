@@ -5,8 +5,8 @@ public static partial class UnitConfigs
     public static readonly EntityConfig Angel = new()
     {
         Id = "Angel",
-        Cost = 1,
-        Health = 1,
-        Abilities = new List<string> {"MoveStraight3Step"}
+        Cost = 7,
+        Health = 7,
+        Abilities = new List<string> { "MoveFly", "Smite", "Divine Blessing", "Guardian Angel" }
     };
 }

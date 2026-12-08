@@ -86,26 +86,26 @@ public class PassiveAbilityTests
     }
 
     [Test]
-    public void DamageBreakdown_ListsPowerAsModifier_WithoutChangingState()
+    public void DamageBreakdown_ListsStrengthAsModifier_WithoutChangingState()
     {
-        var executor = TestGame.Start(TestContent.PowerHit, TestContent.Tough, player2Position: 1);
-        Cast(executor, 1, TestContent.PowerHit, 0, 1);
+        var executor = TestGame.Start(TestContent.StrengthHit, TestContent.Tough, player2Position: 1);
+        Cast(executor, 1, TestContent.StrengthHit, 0, 1);
         var caster = At(executor, 0);
         var hash = executor.State.ComputeHash();
         var roll = DamageBreakdown.ForCaster(executor.State, caster, 3);
         Assert.AreEqual(3, roll.BaseAmount);
         Assert.AreEqual(5, roll.Amount);
         Assert.AreEqual(1, roll.Modifiers.Count);
-        Assert.AreEqual(("Power", 2), roll.Modifiers[0]);
+        Assert.AreEqual(("Strength", 2), roll.Modifiers[0]);
         Assert.AreEqual(hash, executor.State.ComputeHash());
     }
 
     [Test]
-    public void Power_AddsCountToDamageDealt()
+    public void Strength_AddsCountToDamageDealt()
     {
-        var executor = TestGame.Start(TestContent.PowerHit, TestContent.Tough, player2Position: 1);
-        Cast(executor, 1, TestContent.PowerHit, 0, 1);
-        Assert.AreEqual(2, Count(executor, 0, "Power"));
+        var executor = TestGame.Start(TestContent.StrengthHit, TestContent.Tough, player2Position: 1);
+        Cast(executor, 1, TestContent.StrengthHit, 0, 1);
+        Assert.AreEqual(2, Count(executor, 0, "Strength"));
         Assert.AreEqual(7, Health(executor, 1));
     }
 
@@ -174,14 +174,14 @@ public class PassiveAbilityTests
     }
 
     [Test]
-    public void Feast_GainsPower_WhenUnitDiesWithinRange()
+    public void Feast_GainsStrength_WhenUnitDiesWithinRange()
     {
         var executor = TestGame.StartOn(6, 1,
             new[] { (0, TestContent.Hit3), (5, TestContent.Scavenger) },
             new[] { (1, TestContent.Cheap), (4, TestContent.Scavenger) });
         Cast(executor, 1, TestContent.Hit3, 0, 1);
-        Assert.AreEqual(1, Count(executor, 4, "Power"));
-        Assert.AreEqual(0, Count(executor, 5, "Power"));
+        Assert.AreEqual(1, Count(executor, 4, "Strength"));
+        Assert.AreEqual(0, Count(executor, 5, "Strength"));
     }
 
     [Test]

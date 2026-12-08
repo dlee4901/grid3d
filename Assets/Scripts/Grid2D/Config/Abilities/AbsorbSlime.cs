@@ -8,11 +8,11 @@ public static partial class AbilityConfigs
     {
         Id = "Absorb Slime",
         DisplayName = "Absorb Slime",
-        Description = "Absorb an adjacent Slime: gain all of its statuses and {Power}, then kill it.",
+        Description = "Absorb an adjacent Slime: gain all of its statuses and {Strength}, then kill it.",
         Effects = new List<AbilityEffect>
         {
             new AbsorbStatusesEffect { Relation = Occupant.Units & ~Occupant.Self, When = IsSlime },
-            new StatusEffect { Relation = Occupant.Units & ~Occupant.Self, When = IsSlime, OnCaster = true, Status = "Power" },
+            new StatusEffect { Relation = Occupant.Units & ~Occupant.Self, When = IsSlime, OnCaster = true, Status = "Strength" },
             new KillEffect { Relation = Occupant.Units & ~Occupant.Self, When = IsSlime }
         },
         Targeting = new PositionTargeting

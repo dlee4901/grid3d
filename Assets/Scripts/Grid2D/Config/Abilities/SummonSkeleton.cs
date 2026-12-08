@@ -13,7 +13,7 @@ public static partial class AbilityConfigs
             new SpawnEffect
             {
                 Unit = "Skeleton",
-                Statuses = { ("Revive", 1) }
+                Statuses = { ("Revive", 0) }
             }
         },
         Targeting = new PositionTargeting

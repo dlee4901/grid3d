@@ -4,7 +4,7 @@ public sealed class StatusEffect : AbilityEffect
     public Value Amount { get; init; } = 1;
     public bool OnCaster { get; init; }
 
-    protected override string DefaultDescriptionToken => Status;
+    protected override string DefaultDescriptionToken => Status?.Replace(" ", "");
 
     public override bool TryGetValueRange(GridState state, out int min, out int max) => Amount.TryGetRange(out min, out max);
 

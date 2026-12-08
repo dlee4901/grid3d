@@ -74,7 +74,6 @@ public sealed class AbilityCommand : Command
         if (!ability.Execute(state, sourcePosition, targetPositions, path)) return false;
         abilities.OnCast(ability);
         state.MarkActed(entity, (ability.Keywords & Keyword.Opener) != 0);
-        state.ResolutionOrder.MoveToFront(entity);
         state.Triggers.Resolve();
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.CheckEliminations();

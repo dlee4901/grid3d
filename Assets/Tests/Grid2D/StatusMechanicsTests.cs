@@ -73,29 +73,12 @@ public class StatusMechanicsTests
     }
 
     [Test]
-    public void Rabies_ReapplyRemovesOneStack()
-    {
-        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.Tough) }, new[] { (1, TestContent.Tough) });
-        Give(executor, 1, StatusConfigs.Rabies, 4);
-        Give(executor, 1, StatusConfigs.Rabies, 4);
-        Assert.AreEqual(3, Stacks(executor, 1, StatusConfigs.Rabies));
-    }
-
-    [Test]
-    public void Rabies_ReapplyAtOneStack_Kills()
-    {
-        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.Tough) }, new[] { (1, TestContent.Tough) });
-        Give(executor, 1, StatusConfigs.Rabies, 1);
-        Give(executor, 1, StatusConfigs.Rabies, 4);
-        Assert.IsNull(At(executor, 1));
-    }
-
-    [Test]
     public void Undead_GainsReviveAtGameStart_AndRevivesFresh()
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.UndeadKit) }, new[] { (4, TestContent.Tough) });
         var original = At(executor, 0);
-        Assert.AreEqual(1, Stacks(executor, 0, StatusConfigs.Revive));
+        Assert.IsNotNull(StatusAt(executor, 0, StatusConfigs.Revive));
+        Assert.AreEqual(0, Stacks(executor, 0, StatusConfigs.Revive));
         Give(executor, 0, StatusConfigs.Burn, 2);
         executor.State.Kill(original, null, 0);
         executor.State.Triggers.Resolve();
@@ -126,16 +109,16 @@ public class StatusMechanicsTests
     }
 
     [Test]
-    public void AbsorbSlime_TakesStatusesAndPower_KillsSlime()
+    public void AbsorbSlime_TakesStatusesAndStrength_KillsSlime()
     {
         var executor = StartUnits(5, 1, new[] { (0, "Slime") }, new[] { (1, "Slime"), (4, "Slime") });
-        Give(executor, 1, StatusConfigs.Power, 2);
-        Give(executor, 1, StatusConfigs.Rabies, 3);
-        Give(executor, 0, StatusConfigs.Rabies, 3);
+        Give(executor, 1, StatusConfigs.Strength, 2);
+        Give(executor, 1, StatusConfigs.Defense, -3);
+        Give(executor, 0, StatusConfigs.Defense, -1);
         Assert.IsTrue(Cast(executor, 1, AbilityConfigs.AbsorbSlime.Id, 0, 1));
         Assert.IsNull(At(executor, 1));
-        Assert.AreEqual(3, Stacks(executor, 0, StatusConfigs.Power));
-        Assert.AreEqual(1, Stacks(executor, 0, StatusConfigs.Rabies));
+        Assert.AreEqual(3, Stacks(executor, 0, StatusConfigs.Strength));
+        Assert.AreEqual(-4, Stacks(executor, 0, StatusConfigs.Defense));
     }
 
     [Test]
@@ -199,10 +182,10 @@ public class StatusMechanicsTests
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.MarkKit) }, new[] { (1, TestContent.Tough), (4, TestContent.Tough) });
         var marker = At(executor, 0).Uid;
-        Give(executor, 1, StatusConfigs.Marked, 1, marker);
-        Give(executor, 4, StatusConfigs.Marked, 1, marker);
-        Assert.IsNull(StatusAt(executor, 1, StatusConfigs.Marked));
-        Assert.IsNotNull(StatusAt(executor, 4, StatusConfigs.Marked));
+        Give(executor, 1, StatusConfigs.MarkForDeath, 1, marker);
+        Give(executor, 4, StatusConfigs.MarkForDeath, 1, marker);
+        Assert.IsNull(StatusAt(executor, 1, StatusConfigs.MarkForDeath));
+        Assert.IsNotNull(StatusAt(executor, 4, StatusConfigs.MarkForDeath));
     }
 
     [Test]
@@ -210,10 +193,10 @@ public class StatusMechanicsTests
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.MarkKit), (2, TestContent.Tough) }, new[] { (4, TestContent.Tough) });
         var marker = At(executor, 0);
-        Give(executor, 4, StatusConfigs.Marked, 1, marker.Uid);
+        Give(executor, 4, StatusConfigs.MarkForDeath, 1, marker.Uid);
         executor.State.Kill(marker, null, 0);
         executor.State.Triggers.Resolve();
-        Assert.IsNull(StatusAt(executor, 4, StatusConfigs.Marked));
+        Assert.IsNull(StatusAt(executor, 4, StatusConfigs.MarkForDeath));
     }
 
     [Test]
@@ -350,7 +333,8 @@ public class StatusMechanicsTests
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.NecromancerKit) }, new[] { (4, TestContent.Tough) });
         Assert.IsTrue(Cast(executor, 1, AbilityConfigs.SummonSkeleton.Id, 0, 1));
         Assert.AreEqual("Skeleton", At(executor, 1).Id);
-        Assert.AreEqual(1, Stacks(executor, 1, StatusConfigs.Revive));
+        Assert.IsNotNull(StatusAt(executor, 1, StatusConfigs.Revive));
+        Assert.AreEqual(0, Stacks(executor, 1, StatusConfigs.Revive));
     }
 
     [Test]
@@ -365,5 +349,204 @@ public class StatusMechanicsTests
         executor.State.Kill(At(executor, 0), At(executor, 3), 3);
         executor.State.Triggers.Resolve();
         Assert.AreEqual(8, Health(executor, 3));
+    }
+
+    [Test]
+    public void Defense_ReducesAbilityDamageByStacks_AndClampsAtZero()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Hit3) });
+        Give(executor, 4, StatusConfigs.Defense, 2);
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(9, Health(executor, 4));
+        Give(executor, 4, StatusConfigs.Defense, 2);
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(9, Health(executor, 4));
+    }
+
+    [Test]
+    public void Defense_DoesNotReduceBurnDamage()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Tough) });
+        Give(executor, 4, StatusConfigs.Defense, 2);
+        Give(executor, 4, StatusConfigs.Burn, 1);
+        Pass(executor, 1);
+        Assert.AreEqual(9, Health(executor, 4));
+    }
+
+    [Test]
+    public void Defense_CombinesWithStrength()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Hit3) });
+        Give(executor, 5, StatusConfigs.Strength, 2);
+        Give(executor, 4, StatusConfigs.Defense, 1);
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(6, Health(executor, 4));
+    }
+
+    [Test]
+    public void NegativeDefense_IncreasesAbilityDamageTaken_AndIgnoresBurn()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Hit3) });
+        Give(executor, 4, StatusConfigs.Defense, -2);
+        Assert.AreEqual(StatusPolarity.Debuff, StatusAt(executor, 4, StatusConfigs.Defense).Polarity);
+        Give(executor, 4, StatusConfigs.Burn, 1);
+        Pass(executor, 1);
+        Assert.AreEqual(9, Health(executor, 4));
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(4, Health(executor, 4));
+    }
+
+    [Test]
+    public void NegativeStrength_ReducesAbilityDamageDealt_AndClampsAtZero()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Hit3) });
+        Give(executor, 5, StatusConfigs.Strength, -2);
+        Assert.AreEqual(StatusPolarity.Debuff, StatusAt(executor, 5, StatusConfigs.Strength).Polarity);
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(9, Health(executor, 4));
+        Give(executor, 5, StatusConfigs.Strength, -2);
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(9, Health(executor, 4));
+    }
+
+    [Test]
+    public void OneTimeSignedGrants_CancelOutAndRemoveStatus()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Tough) });
+        Give(executor, 4, StatusConfigs.Strength, 1);
+        Assert.AreEqual(1, Stacks(executor, 4, StatusConfigs.Strength));
+        Give(executor, 4, StatusConfigs.Strength, -1);
+        Assert.IsNull(StatusAt(executor, 4, StatusConfigs.Strength));
+    }
+
+    [Test]
+    public void SanctuaryAura_KeepsZeroCounterWithBaseDebuff_AndUpdatesOnMoveOrDeath()
+    {
+        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.SanctuaryKit), (2, TestContent.Tough) }, new[] { (4, TestContent.Tough) });
+        Assert.AreEqual(1, Stacks(executor, 2, StatusConfigs.Defense));
+        Assert.IsNull(StatusAt(executor, 4, StatusConfigs.Defense));
+        Give(executor, 2, StatusConfigs.Defense, -1);
+        var status = StatusAt(executor, 2, StatusConfigs.Defense);
+        Assert.IsNotNull(status);
+        Assert.AreEqual(0, status.Count);
+        Assert.AreEqual(-1, status.Base);
+        Assert.AreEqual(1, status.Auras.Count);
+        executor.State.Kill(At(executor, 0), null, 0);
+        Assert.AreEqual(-1, Stacks(executor, 2, StatusConfigs.Defense));
+        Assert.AreEqual(0, StatusAt(executor, 2, StatusConfigs.Defense).Auras.Count);
+    }
+
+    [Test]
+    public void Barrier_BlocksOneDamageInstance_AndDoesNotStack()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Hit3) });
+        Give(executor, 4, StatusConfigs.Barrier, 1);
+        Give(executor, 4, StatusConfigs.Barrier, 1);
+        Assert.AreEqual(1, Stacks(executor, 4, StatusConfigs.Barrier));
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(10, Health(executor, 4));
+        Assert.IsNull(StatusAt(executor, 4, StatusConfigs.Barrier));
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(7, Health(executor, 4));
+    }
+
+    [Test]
+    public void Block_AbsorbsDamageAcrossHits_AndDepletes()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Hit3) });
+        Give(executor, 4, StatusConfigs.Block, 4);
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(10, Health(executor, 4));
+        Assert.AreEqual(1, Stacks(executor, 4, StatusConfigs.Block));
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(8, Health(executor, 4));
+        Assert.IsNull(StatusAt(executor, 4, StatusConfigs.Block));
+    }
+
+    [Test]
+    public void Stun_PreventsAllAbilities_AndTicksDownAtTurnEnd()
+    {
+        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.GroundedKit), (4, TestContent.Tough) }, new[] { (1, TestContent.Tough) });
+        Give(executor, 0, StatusConfigs.Stun, 1);
+        Assert.IsFalse(Cast(executor, 1, TestContent.Hit3, 0, 1));
+        Assert.IsFalse(Cast(executor, 1, AbilityConfigs.MoveStraight3Step.Id, 0, 2));
+        Pass(executor, 1);
+        Assert.IsNull(StatusAt(executor, 0, StatusConfigs.Stun));
+        Pass(executor, 2);
+        Assert.IsTrue(Cast(executor, 1, TestContent.Hit3, 0, 1));
+    }
+
+    [Test]
+    public void Root_PreventsMoveOnly_AndTicksDownAtTurnEnd()
+    {
+        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.GroundedKit) }, new[] { (1, TestContent.Tough) });
+        Give(executor, 0, StatusConfigs.Root, 1);
+        Assert.IsFalse(Cast(executor, 1, AbilityConfigs.MoveStraight3Step.Id, 0, 2));
+        Assert.IsTrue(Cast(executor, 1, TestContent.Hit3, 0, 1));
+        Assert.IsNull(StatusAt(executor, 0, StatusConfigs.Root));
+    }
+
+    [Test]
+    public void Revive_WithCounter_RevivesWithSpecifiedHealth()
+    {
+        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.Tough) }, new[] { (4, TestContent.Tough) });
+        Give(executor, 0, StatusConfigs.Revive, 3);
+        executor.State.Kill(At(executor, 0), null, 0);
+        executor.State.Triggers.Resolve();
+        Assert.IsNotNull(At(executor, 0));
+        Assert.AreEqual(3, Health(executor, 0));
+    }
+
+    [Test]
+    public void Revive_CounterAboveFullHealth_CapsAtFullHealth()
+    {
+        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.Tough) }, new[] { (4, TestContent.Tough) });
+        Give(executor, 0, StatusConfigs.Revive, 15);
+        executor.State.Kill(At(executor, 0), null, 0);
+        executor.State.Triggers.Resolve();
+        Assert.IsNotNull(At(executor, 0));
+        Assert.AreEqual(10, Health(executor, 0));
+    }
+
+    [Test]
+    public void Sacrifice_RedirectsDamageToCaster()
+    {
+        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.SacrificeKit), (2, TestContent.Tough) }, new[] { (3, TestContent.Hit3) });
+        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.Sacrifice.Id, 0, 2));
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 3, 2));
+        Assert.AreEqual(10, Health(executor, 2));
+        Assert.AreEqual(7, Health(executor, 0));
+    }
+
+    [Test]
+    public void Sacrifice_RemovedWhenCasterDies()
+    {
+        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.SacrificeKit), (2, TestContent.Tough) }, new[] { (3, TestContent.Hit3) });
+        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.Sacrifice.Id, 0, 2));
+        executor.State.Kill(At(executor, 0), null, 0);
+        executor.State.Triggers.Resolve();
+        Assert.IsNull(StatusAt(executor, 2, StatusConfigs.Sacrifice));
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 3, 2));
+        Assert.AreEqual(7, Health(executor, 2));
+    }
+
+    [Test]
+    public void Sacrifice_MutualLinks_DoNotLoop()
+    {
+        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.SacrificeKit), (2, TestContent.SacrificeKit) }, new[] { (3, TestContent.Hit3) });
+        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.Sacrifice.Id, 0, 2));
+        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.Sacrifice.Id, 2, 0));
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 3, 2));
+        Assert.AreEqual(10, Health(executor, 2));
+        Assert.AreEqual(7, Health(executor, 0));
     }
 }

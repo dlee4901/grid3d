@@ -65,11 +65,14 @@ public class TargetingDisplay
 
     private void ShowProjectiles(GridPosition source, GridSteps steps)
     {
-        foreach (var ray in steps.GetSteps().GroupBy(step => step.Direction))
+        for (var group = 0; group < steps.GroupCount; group++)
         {
-            var impact = ray.OrderBy(step => step.Distance).Last().Position;
-            _highlights.Highlight(new HashSet<GridPosition> { impact }, HighlightType.EffectArea);
-            _highlights.Projectile(source, impact);
+            foreach (var ray in steps.GetSteps(group).GroupBy(step => step.Direction))
+            {
+                var impact = ray.OrderBy(step => step.Distance).Last().Position;
+                _highlights.Highlight(new HashSet<GridPosition> { impact }, HighlightType.EffectArea);
+                _highlights.Projectile(source, impact);
+            }
         }
     }
 }

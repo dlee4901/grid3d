@@ -27,12 +27,14 @@ public class TerrainTests
     }
 
     [Test]
-    public void Fireball_DealsDamageBeforeCasterCatchesFire()
+    public void Fireball_OnlyIgnitesEmptySquares()
     {
         var executor = TestGame.StartOn(3, 3, new[] { (1, TestContent.FireMageKit) }, new[] { (4, TestContent.Tough) });
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, AbilityConfigs.Fireball.Id, 1, new[] { 4 })));
         Assert.AreEqual(7, Health(executor, 4));
-        Assert.AreEqual(1, Burn(executor, 4));
+        Assert.AreEqual(0, Burn(executor, 4));
+        Assert.AreEqual(0, Burn(executor, 1));
+        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 3));
     }
 
     [Test]
@@ -78,11 +80,21 @@ public class TerrainTests
     }
 
     [Test]
-    public void IgnitingOccupiedSquare_BurnsUnitImmediately()
+    public void IgnitingOccupiedSquare_DoesNotApplyBurningOrBurn()
     {
         var executor = TestGame.Start(TestContent.Ignite, TestContent.Tough, player2Position: 1);
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Ignite, TestGame.Player1Position, new[] { 1 })));
         Assert.AreEqual(10, Health(executor, 1));
+        Assert.AreEqual(0, Burn(executor, 1));
+        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 1));
+    }
+
+    [Test]
+    public void EnteringBurningSquare_AppliesBurn_AndExtinguishesFire()
+    {
+        var executor = TestGame.Start(TestContent.Step, TestContent.Tough, player2Position: 4);
+        executor.State.SetTerrain(new GridPosition(executor.State, 1), TerrainType.Burning, 4);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, TestGame.Player1Position, new[] { 1 })));
         Assert.AreEqual(1, Burn(executor, 1));
         Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 1));
     }

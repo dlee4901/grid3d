@@ -2,6 +2,7 @@ public static class Is
 {
     public static readonly Condition AbilityDamage = new FuncCondition(ctx => ctx.Damage != null && ctx.Damage.FromAbility);
     public static readonly Condition AreaDamage = new FuncCondition(ctx => ctx.Damage != null && ctx.Damage.Area);
+    public static readonly Condition PositiveDamage = new FuncCondition(ctx => ctx.Damage != null && !ctx.Damage.Prevented && ctx.Damage.Amount > 0);
     public static Condition DamageFrom(string id) => new FuncCondition(ctx => ctx.Damage?.Cause == id);
     public static Condition OnTerrain(TerrainType terrain)
         => new FuncCondition(ctx => ctx.State.TryGetTerrain(ctx.Position, out var current) && current == terrain);
@@ -35,6 +36,12 @@ public static class Is
 
     public static readonly Condition FromStatusSource = new FuncCondition(ctx => ctx.Event?.Other != null && ctx.Event.Other.Uid == StatusParam(ctx));
     public static readonly Condition SubjectIsStatusSource = new FuncCondition(ctx => ctx.Event?.Subject != null && ctx.Event.Subject.Uid == StatusParam(ctx));
+    public static readonly Condition SubjectTileEmpty = new FuncCondition(ctx =>
+    {
+        var subject = ctx.Event?.Subject;
+        if (subject == null || !subject.Position.IsValid()) return false;
+        return ctx.State.GetEntity(subject.Position) == null;
+    });
 
     public static readonly Condition FromStatusDirection = new FuncCondition(ctx =>
     {
