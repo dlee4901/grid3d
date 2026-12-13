@@ -19,14 +19,15 @@ public abstract class AbilityInputState : PlayerInputState
         _source = source;
         Targets = targets ?? new List<GridPosition>();
         Path = path;
-        _selectable = AreaOf(ability, source);
-        _valid = ability.IsCastable ? ValidPicks(ability, source, _selectable) : _selectable;
+        var prior = Targets.Count >= TargetCount ? WithoutLast() : Targets;
+        _selectable = AreaOf(ability, source, prior);
+        _valid = ability.IsCastable ? ValidPicks(ability, source, prior, _selectable) : _selectable;
         _traceable = MovePath.CanTrace(ability);
     }
 
     public string AbilityId => Ability.Id;
     public GridSource Source => _source;
-    protected int TargetCount => Ability.Targeting?.Targets ?? 0;
+    protected int TargetCount => Ability.Targeting?.PickCount ?? 0;
     public bool Castable => Ctx.Dispatcher.Enabled && Ctx.Grid.CanCastAt(_source.Position, Ability, Ctx.Dispatcher.LocalSeat);
 
     public override void OnEnter() => Show(Targets, Path);
@@ -118,20 +119,20 @@ public abstract class AbilityInputState : PlayerInputState
 
     protected bool IsValidTarget(GridPosition position) => Ability.IsCastable && _valid.Contains(position);
 
-    private static GridSteps ValidPicks(Ability ability, GridSource source, GridSteps selectable)
+    private static GridSteps ValidPicks(Ability ability, GridSource source, IReadOnlyList<GridPosition> prior, GridSteps selectable)
     {
         var valid = new GridSteps();
         foreach (var position in selectable.GetPositions())
         {
-            if (!ability.CanAffect(source, position)) continue;
+            if (!ability.CanAffect(source, prior, position)) continue;
             foreach (var step in selectable.GetStepsAtPosition(position)) valid.Add(step);
         }
         return valid;
     }
 
-    private static GridSteps AreaOf(Ability ability, GridSource source)
+    private static GridSteps AreaOf(Ability ability, GridSource source, IReadOnlyList<GridPosition> prior)
     {
-        if (ability.Targeting != null) return ability.Targeting.GetSelectableSteps(source);
+        if (ability.Targeting != null) return ability.Targeting.GetSelectableSteps(source, prior);
         return ability.Trigger?.Range?.GetGridSteps(source) ?? new GridSteps();
     }
 }

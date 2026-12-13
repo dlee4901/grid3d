@@ -4,9 +4,16 @@ public static partial class UnitConfigs
 {
     public static readonly EntityConfig WaterMage = new()
     {
-        Id = "Water Mage",
-        Cost = 1,
-        Health = 1,
-        Abilities = new List<string> {"MoveStraight3Step"}
+        Id = "WaterMage",
+        DisplayName = "Water Mage",
+        Cost = 4,
+        Health = 4,
+        Abilities = new List<string>
+        {
+            "MoveStraight3Step",
+            "TidalWave",
+            "BubbleBarrier",
+            "HighTide"
+        }
     };
 }

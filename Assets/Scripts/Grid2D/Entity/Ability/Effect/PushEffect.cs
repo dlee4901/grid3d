@@ -10,7 +10,7 @@ public sealed class PushEffect : AbilityEffect
 
     internal override void Apply(in EffectContext ctx)
     {
-        if (ctx.Target == null) return;
+        if (ctx.Target == null || ctx.State.IsUnmovable(ctx.Target)) return;
         var origin = ctx.Origin.Position;
         var dx = Math.Sign(ctx.Target.Position.Dim2.x - origin.Dim2.x);
         var dy = Math.Sign(ctx.Target.Position.Dim2.y - origin.Dim2.y);

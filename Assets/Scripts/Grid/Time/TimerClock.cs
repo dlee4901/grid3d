@@ -41,6 +41,8 @@ public class TimerClock
     public static string Format(int ms)
     {
         var totalSeconds = ms / 1000;
-        return $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";
+        var minutes = totalSeconds / 60;
+        var seconds = totalSeconds % 60;
+        return $"{minutes.ToString("00")}:{seconds.ToString("00")}";
     }
 }

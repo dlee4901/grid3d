@@ -16,8 +16,7 @@ public static partial class AbilityConfigs
             new TerrainEffect
             {
                 Relation = Occupant.Empty,
-                Terrain = TerrainType.Burning,
-                Rounds = 3
+                Terrain = TerrainType.Burning
             }
         }
     };

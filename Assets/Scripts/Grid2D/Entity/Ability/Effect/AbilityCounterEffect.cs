@@ -7,6 +7,8 @@ public sealed class AbilityCounterEffect : AbilityEffect
     internal override void Apply(in EffectContext ctx)
     {
         if (ctx.Target == null || !ctx.Target.TryGetComponent<AbilityComponent>(out var abilities)) return;
-        if (abilities.Dictionary.TryGetValue(Ability, out var ability)) ability.AdjustCount(Amount, Max);
+        if (!abilities.Dictionary.TryGetValue(Ability, out var ability)) return;
+        ability.AdjustCount(Amount, Max);
+        ctx.State.RefreshAuras();
     }
 }

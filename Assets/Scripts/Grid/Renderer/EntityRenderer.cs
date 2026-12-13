@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
@@ -55,6 +54,8 @@ public class EntityRenderer : LoggableBehaviour
 
     private readonly Dictionary<int, EntityView> _views = new();
     private readonly List<(GameObject Model, float DestroyAt)> _dying = new();
+    private readonly HashSet<int> _shownUids = new();
+    private readonly List<int> _removedUids = new();
     private Canvas _overlayCanvas;
     private Camera _camera;
     private int _hiddenUid = -1;
@@ -228,7 +229,12 @@ public class EntityRenderer : LoggableBehaviour
 
     private EntityModel.Pose PreviewPose(int casterUid)
     {
-        if (Displayed.Moves.Any(move => move.Uid == casterUid && !move.Forced)) return EntityModel.Pose.Moving;
+        var moves = Displayed.Moves;
+        for (var i = 0; i < moves.Count; i++)
+        {
+            var move = moves[i];
+            if (move.Uid == casterUid && !move.Forced) return EntityModel.Pose.Moving;
+        }
         return EntityModel.Pose.Casting;
     }
 
@@ -360,23 +366,46 @@ public class EntityRenderer : LoggableBehaviour
             view.ForcedStaggerPending = true;
             view.ForcedFacing = ForcedFacingOf(moves);
         }
-        var path = movePath ?? new List<GridPosition> { cell };
-        if (movePath != null && previewing)
+        if (movePath == null)
+        {
+            view.Waypoints.Enqueue(_gridRenderer.CellCenter(cell));
+            return;
+        }
+        if (previewing)
         {
             view.PreviewMoved = true;
             Place(view, _gridRenderer.CellCenter(movePath[0]));
             view.MoveStartTime = Time.time + _previewMoveDelay;
         }
-        foreach (var step in movePath == null ? path : path.Skip(1)) view.Waypoints.Enqueue(_gridRenderer.CellCenter(step));
+        for (var i = 1; i < movePath.Count; i++)
+            view.Waypoints.Enqueue(_gridRenderer.CellCenter(movePath[i]));
     }
 
     private bool TeleportedTo(EntityView view, GridPosition cell)
-        => Displayed.Moves.Any(move => move.Uid == view.Entity.Uid && move.Teleport && move.To.Equals(cell));
+    {
+        var uid = view.Entity.Uid;
+        var moves = Displayed.Moves;
+        for (var i = 0; i < moves.Count; i++)
+        {
+            var move = moves[i];
+            if (move.Uid == uid && move.Teleport && move.To.Equals(cell)) return true;
+        }
+        return false;
+    }
 
     private List<EntityMove> MovesTo(EntityView view, GridPosition cell)
     {
-        var moves = Displayed.Moves.Where(move => move.Uid == view.Entity.Uid).ToList();
-        if (moves.Count == 0 || !moves[^1].To.Equals(cell)) return null;
+        var uid = view.Entity.Uid;
+        var allMoves = Displayed.Moves;
+        List<EntityMove> moves = null;
+        for (var i = 0; i < allMoves.Count; i++)
+        {
+            var move = allMoves[i];
+            if (move.Uid != uid) continue;
+            moves ??= new List<EntityMove>();
+            moves.Add(move);
+        }
+        if (moves == null || !moves[^1].To.Equals(cell)) return null;
         if (!_gridManager.IsPreviewing && !moves[0].From.Equals(view.Cell)) return null;
         return moves;
     }
@@ -384,15 +413,24 @@ public class EntityRenderer : LoggableBehaviour
     private static List<GridPosition> PathFromMoves(List<EntityMove> moves)
     {
         if (moves == null) return null;
-        var path = new List<GridPosition> { moves[0].From };
-        path.AddRange(moves.Select(move => move.To));
+        var path = new List<GridPosition>(moves.Count + 1) { moves[0].From };
+        for (var i = 0; i < moves.Count; i++) path.Add(moves[i].To);
         return path;
     }
 
     private Quaternion? ForcedFacingOf(List<EntityMove> moves)
     {
-        var firstForced = moves.First(move => move.Forced);
-        var lastForced = moves.Last(move => move.Forced);
+        var firstIndex = -1;
+        var lastIndex = -1;
+        for (var i = 0; i < moves.Count; i++)
+        {
+            if (!moves[i].Forced) continue;
+            if (firstIndex < 0) firstIndex = i;
+            lastIndex = i;
+        }
+        if (firstIndex < 0) return null;
+        var firstForced = moves[firstIndex];
+        var lastForced = moves[lastIndex];
         var offset = firstForced.Source is { } source
             ? _gridRenderer.CellCenter(source) - _gridRenderer.CellCenter(firstForced.From)
             : Vector3.zero;
@@ -426,7 +464,7 @@ public class EntityRenderer : LoggableBehaviour
 
     public void RefreshEntities()
     {
-        var shown = new HashSet<int>();
+        _shownUids.Clear();
         UpdateAim();
         foreach (var entity in Displayed.ResolutionOrder.Entities)
         {
@@ -451,11 +489,16 @@ public class EntityRenderer : LoggableBehaviour
                 view.Counter.SetDead(false);
             }
             ApplyCounterVisibility(view);
-            shown.Add(entity.Uid);
+            _shownUids.Add(entity.Uid);
         }
-        foreach (var uid in _views.Keys.ToList())
+        _removedUids.Clear();
+        foreach (var uid in _views.Keys)
         {
-            if (shown.Contains(uid)) continue;
+            if (!_shownUids.Contains(uid)) _removedUids.Add(uid);
+        }
+        for (var i = 0; i < _removedUids.Count; i++)
+        {
+            var uid = _removedUids[i];
             var view = _views[uid];
             if (_gridManager.IsPreviewing)
             {
@@ -512,7 +555,11 @@ public class EntityRenderer : LoggableBehaviour
     private bool TryCreateView(Entity entity, out EntityView view)
     {
         view = null;
-        if (!IdRegistry<EntityAssets>.TryGet(entity.Id, out var assets) || assets.Model3D == null) return false;
+        if (!IdRegistry<EntityAssets>.TryGet(entity.Id, out var assets) || assets.Model3D == null)
+        {
+            LogError($"Entity '{entity.Id}' is missing EntityAssets or Model3D");
+            return false;
+        }
 
         var rotation = RotationOf(entity.Facing);
         view = new EntityView

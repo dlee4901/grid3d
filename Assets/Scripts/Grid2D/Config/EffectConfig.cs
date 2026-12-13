@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-public abstract class EffectConfig : INameId
+public abstract class EffectConfig : IDisplayNamed
 {
     public string Id { get; init; }
     public string DisplayName { get; init; }

@@ -73,6 +73,7 @@ public sealed class AbilityCommand : Command
         }
         if (!ability.Execute(state, sourcePosition, targetPositions, path)) return false;
         abilities.OnCast(ability);
+        state.Triggers.Emit(new TriggerEvent(GameEvent.AbilityUsed, entity));
         state.MarkActed(entity, (ability.Keywords & Keyword.Opener) != 0);
         state.Triggers.Resolve();
         state.SpendTime(IssuingPlayer, ElapsedMs);

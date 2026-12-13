@@ -6,11 +6,25 @@ public static partial class AbilityConfigs
     {
         Id = "Enrage",
         DisplayName = "Enrage",
-        Description = "When this unit takes damage, gain {Strength}.",
-        Trigger = new Trigger { On = GameEvent.Damaged },
+        Description = "On damage taken, gain +1 Strength and +1 Speed.",
+        Trigger = new Trigger
+        {
+            On = GameEvent.HealthReduced
+        },
         Effects = new List<AbilityEffect>
         {
-            new StatusEffect { Relation = Occupant.Self, Status = "Strength", Amount = 1 }
+            new StatusEffect
+            {
+                Relation = Occupant.Self,
+                Status = "Strength",
+                Amount = 1
+            },
+            new StatusEffect
+            {
+                Relation = Occupant.Self,
+                Status = "Speed",
+                Amount = 1
+            }
         }
     };
 }

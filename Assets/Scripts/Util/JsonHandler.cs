@@ -7,12 +7,14 @@ public static class JsonHandler
 {
     private static string PathFor(string id) => Path.Combine(Application.persistentDataPath, id + ".json");
 
-    public static void SaveData<T>(T data) where T : INameId
+    public static void SaveData<T>(string id, T data)
     {
-        var filePath = PathFor(data.Id);
+        var filePath = PathFor(id);
         var jsonData = JsonConvert.SerializeObject(data);
         File.WriteAllText(filePath, jsonData);
     }
+
+    public static void SaveData<T>(T data) where T : INameId => SaveData(data.Id, data);
 
     public static bool Exists(string id) => File.Exists(PathFor(id));
 

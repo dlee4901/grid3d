@@ -27,7 +27,7 @@ public class TerrainTests
     }
 
     [Test]
-    public void Fireball_OnlyIgnitesEmptySquares()
+    public void Fireball_IgnitesAllSquaresHit()
     {
         var executor = TestGame.StartOn(3, 3, new[] { (1, TestContent.FireMageKit) }, new[] { (4, TestContent.Tough) });
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, AbilityConfigs.Fireball.Id, 1, new[] { 4 })));
@@ -35,6 +35,7 @@ public class TerrainTests
         Assert.AreEqual(0, Burn(executor, 4));
         Assert.AreEqual(0, Burn(executor, 1));
         Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 3));
+        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 4));
     }
 
     [Test]
@@ -52,18 +53,25 @@ public class TerrainTests
         return health.Current;
     }
 
-    private static int Burn(TurnExecutor executor, int position)
+    private static int StatusCount(TurnExecutor executor, int position, string id)
     {
         executor.State.GetEntity(position).TryGetComponent<StatusComponent>(out var statuses);
-        foreach (var status in statuses.Statuses) if (status.Id == "Burn") return status.Count;
+        foreach (var status in statuses.Statuses) if (status.Id == id) return status.Count;
         return 0;
     }
+
+    private static int Burn(TurnExecutor executor, int position) => StatusCount(executor, position, "Burn");
+
+    private static int Frost(TurnExecutor executor, int position) => StatusCount(executor, position, "Frost");
 
     private static TerrainType TerrainAt(TurnExecutor executor, int position)
     {
         executor.State.TryGetTerrain(new GridPosition(executor.State, position), out var terrain);
         return terrain;
     }
+
+    private static int TerrainTurnsAt(TurnExecutor executor, int position)
+        => executor.State.GetTerrainTurns(new GridPosition(executor.State, position));
 
     private static void EndTurn(TurnExecutor executor, int player)
         => Assert.IsTrue(executor.Apply(new EndTurnCommand(player)));
@@ -80,13 +88,13 @@ public class TerrainTests
     }
 
     [Test]
-    public void IgnitingOccupiedSquare_DoesNotApplyBurningOrBurn()
+    public void IgnitingOccupiedSquare_AppliesBurningWithoutBurn()
     {
         var executor = TestGame.Start(TestContent.Ignite, TestContent.Tough, player2Position: 1);
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Ignite, TestGame.Player1Position, new[] { 1 })));
         Assert.AreEqual(10, Health(executor, 1));
         Assert.AreEqual(0, Burn(executor, 1));
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 1));
+        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 1));
     }
 
     [Test]
@@ -105,18 +113,20 @@ public class TerrainTests
         var executor = StartOnBurning(2, 2);
         Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 2));
         EndTurn(executor, 1);
-        Assert.AreEqual(1, executor.State.GetTerrainTurns(new GridPosition(executor.State, 2)));
+        Assert.AreEqual(1, TerrainTurnsAt(executor, 2));
         EndTurn(executor, 2);
         Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
     }
 
     [Test]
-    public void TerrainEffect_IgnitesForTwoRoundsOfTurns()
+    public void TerrainEffect_LastsThreeRoundsOfTurns()
     {
         var executor = TestGame.Start(TestContent.Ignite, TestContent.Tough);
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Ignite, TestGame.Player1Position, new[] { 1 })));
         Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 1));
-        Assert.AreEqual(3, executor.State.GetTerrainTurns(new GridPosition(executor.State, 1)));
+        Assert.AreEqual(5, TerrainTurnsAt(executor, 1));
+        EndTurn(executor, 2);
+        EndTurn(executor, 1);
         EndTurn(executor, 2);
         EndTurn(executor, 1);
         Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 1));
@@ -176,6 +186,140 @@ public class TerrainTests
         new TerrainEffect { Terrain = TerrainType.Plain }.TryGetValueRange(state, out var plain, out _);
         new TerrainEffect { Terrain = TerrainType.Burning }.TryGetValueRange(state, out var burning, out _);
         Assert.AreEqual(0, plain);
-        Assert.AreEqual(4, burning);
+        Assert.AreEqual(6, burning);
+    }
+
+    [Test]
+    public void TerrainInteractions_BurningWithWetAndThornsBecomePlain()
+    {
+        var executor = TestGame.Start(TestContent.Tough, TestContent.Tough);
+        var tile = new GridPosition(executor.State, 2);
+
+        executor.State.SetTerrain(tile, TerrainType.Wet, 6);
+        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
+        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
+        Assert.AreEqual(0, TerrainTurnsAt(executor, 2));
+
+        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
+        executor.State.SetTerrain(tile, TerrainType.Wet, 6);
+        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
+        Assert.AreEqual(0, TerrainTurnsAt(executor, 2));
+
+        executor.State.SetTerrain(tile, TerrainType.Thorns, 6);
+        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
+        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
+        Assert.AreEqual(0, TerrainTurnsAt(executor, 2));
+
+        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
+        executor.State.SetTerrain(tile, TerrainType.Thorns, 6);
+        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
+        Assert.AreEqual(0, TerrainTurnsAt(executor, 2));
+    }
+
+    [Test]
+    public void TerrainInteractions_FreezingAndBurningBecomeWet()
+    {
+        var executor = TestGame.Start(TestContent.Tough, TestContent.Tough);
+        var tile = new GridPosition(executor.State, 2);
+
+        executor.State.SetTerrain(tile, TerrainType.Freezing, 6);
+        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
+        Assert.AreEqual(TerrainType.Wet, TerrainAt(executor, 2));
+        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
+
+        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
+        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
+        executor.State.SetTerrain(tile, TerrainType.Freezing, 6);
+        Assert.AreEqual(TerrainType.Wet, TerrainAt(executor, 2));
+        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
+    }
+
+    [Test]
+    public void TerrainInteractions_WetExtendsFreezingAndThornsByOneRound()
+    {
+        var executor = TestGame.Start(TestContent.Tough, TestContent.Tough);
+        var tile = new GridPosition(executor.State, 2);
+
+        executor.State.SetTerrain(tile, TerrainType.Freezing, 4);
+        executor.State.SetTerrain(tile, TerrainType.Wet, 6);
+        Assert.AreEqual(TerrainType.Freezing, TerrainAt(executor, 2));
+        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
+
+        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
+        executor.State.SetTerrain(tile, TerrainType.Wet, 4);
+        executor.State.SetTerrain(tile, TerrainType.Freezing, 6);
+        Assert.AreEqual(TerrainType.Freezing, TerrainAt(executor, 2));
+        Assert.AreEqual(8, TerrainTurnsAt(executor, 2));
+
+        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
+        executor.State.SetTerrain(tile, TerrainType.Thorns, 4);
+        executor.State.SetTerrain(tile, TerrainType.Wet, 6);
+        Assert.AreEqual(TerrainType.Thorns, TerrainAt(executor, 2));
+        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
+
+        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
+        executor.State.SetTerrain(tile, TerrainType.Wet, 4);
+        executor.State.SetTerrain(tile, TerrainType.Thorns, 6);
+        Assert.AreEqual(TerrainType.Thorns, TerrainAt(executor, 2));
+        Assert.AreEqual(8, TerrainTurnsAt(executor, 2));
+    }
+
+    [Test]
+    public void TerrainInteractions_ThornsAndFreezingBecomeFreezing()
+    {
+        var executor = TestGame.Start(TestContent.Tough, TestContent.Tough);
+        var tile = new GridPosition(executor.State, 2);
+
+        executor.State.SetTerrain(tile, TerrainType.Thorns, 4);
+        executor.State.SetTerrain(tile, TerrainType.Freezing, 6);
+        Assert.AreEqual(TerrainType.Freezing, TerrainAt(executor, 2));
+        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
+
+        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
+        executor.State.SetTerrain(tile, TerrainType.Freezing, 4);
+        executor.State.SetTerrain(tile, TerrainType.Thorns, 6);
+        Assert.AreEqual(TerrainType.Freezing, TerrainAt(executor, 2));
+        Assert.AreEqual(4, TerrainTurnsAt(executor, 2));
+    }
+
+    [Test]
+    public void FreezingTerrain_AppliesFrostAtTurnEnd_AndDecaysWhenLeaving()
+    {
+        var executor = TestGame.Start(TestContent.Step, TestContent.Tough, player2Position: 4);
+        var start = new GridPosition(executor.State, 0);
+        var next = new GridPosition(executor.State, 1);
+        executor.State.SetTerrain(start, TerrainType.Freezing, 6);
+
+        Assert.AreEqual(0, Frost(executor, 0));
+        EndTurn(executor, 1);
+        Assert.AreEqual(1, Frost(executor, 0));
+
+        EndTurn(executor, 2);
+        Assert.AreEqual(1, Frost(executor, 0));
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, 0, new[] { 1 })));
+        Assert.AreEqual(0, Frost(executor, 1));
+    }
+
+    [Test]
+    public void Frost_ReducesMoveDistancePerStack_AndDecaysByOneAtTurnEnd()
+    {
+        var executor = TestGame.Start(TestContent.GroundedKit, TestContent.Tough, player2Position: 4);
+        var entity = executor.State.GetEntity(0);
+        executor.State.ApplyStatus(entity, StatusConfigs.Frost, 2);
+
+        var move = entity.TryGetComponent<AbilityComponent>(out var abilities) ? abilities.List[0] : null;
+        var source = new GridSource(executor.State, new GridPosition(executor.State, 0), entity);
+        var stepsWithTwoFrost = move.Targeting.GetSelectableSteps(source).GetPositions();
+        CollectionAssert.AreEquivalent(new[] { new GridPosition(executor.State, 1) }, stepsWithTwoFrost);
+
+        EndTurn(executor, 1);
+        Assert.AreEqual(1, Frost(executor, 0));
+        EndTurn(executor, 2);
+
+        var stepsWithOneFrost = move.Targeting.GetSelectableSteps(source).GetPositions();
+        CollectionAssert.AreEquivalent(
+            new[] { new GridPosition(executor.State, 1), new GridPosition(executor.State, 2) },
+            stepsWithOneFrost
+        );
     }
 }

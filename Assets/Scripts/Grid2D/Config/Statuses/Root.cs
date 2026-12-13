@@ -6,7 +6,8 @@ public static partial class StatusConfigs
     {
         Id = "Root",
         DisplayName = "Root",
-        Description = "This unit cannot use move abilities. At the end of this unit's turn, lose one stack.",
+        Description = "This unit cannot use move abilities. Removed at the end of this unit's turn.",
+        Counter = StatusCounter.None,
         Polarity = StatusPolarity.Debuff,
         PreventsMove = true,
         Trigger = new Trigger

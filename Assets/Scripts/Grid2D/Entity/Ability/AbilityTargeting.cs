@@ -6,6 +6,11 @@ public abstract class AbilityTargeting
 {
     public GridSelection EffectArea { get; init; } = null;
     public int Targets { get; init; } = 1;
+    public virtual int PickCount => Targets;
+    public virtual bool IsDirectionStage(IReadOnlyList<GridPosition> picked) => false;
+
+    public virtual GridSteps GetSelectableSteps(GridSource source, IReadOnlyList<GridPosition> picked)
+        => GetSelectableSteps(source);
     
     public bool GetEffectSteps(GridSource source, GridPosition target, out GridSteps gridSteps)
     {
@@ -48,6 +53,9 @@ public class PositionTargeting : AbilityTargeting
     public bool Distinct { get; init; } = true;
     public Value DistanceBonus { get; init; }
 
+    public override int PickCount => Chain != null ? 2 : Targets;
+    public override bool IsDirectionStage(IReadOnlyList<GridPosition> picked) => Chain != null && picked is { Count: >= 1 };
+
     public override GridSteps GetSelectableSteps(GridSource source)
     {
         var bonus = 0;
@@ -55,10 +63,22 @@ public class PositionTargeting : AbilityTargeting
             bonus = DistanceBonus.Eval(new EffectContext(source, null));
         return SelectableArea.GetGridSteps(source, bonus);
     }
+
+    public override GridSteps GetSelectableSteps(GridSource source, IReadOnlyList<GridPosition> picked)
+    {
+        if (Chain == null || picked is not { Count: >= 1 }) return GetSelectableSteps(source);
+        return Chain.GetSelectableSteps(new GridSource(source.Grid, picked[0], source.Entity));
+    }
     
     public override bool GetEffectSteps(GridSource source, List<GridPosition> targets, out GridSteps steps)
     {
         steps = new GridSteps();
+        if (Chain != null)
+        {
+            if (targets.Count != 2 || !GetSelectableSteps(source).Contains(targets[0])) return false;
+            var anchor = new GridSource(source.Grid, targets[0], source.Entity);
+            return Chain.GetEffectSteps(anchor, new List<GridPosition> { targets[1] }, out steps);
+        }
         if (targets.Count != Targets) return false;
         if (Distinct && targets.Distinct().Count() != targets.Count) return false;
         var selectableSteps = GetSelectableSteps(source);
@@ -91,6 +111,7 @@ public class DirectionTargeting : AbilityTargeting
     public int MaxHits { get; init; } = 0;
     public bool ClockwiseRays { get; init; }
     public Value MaxRays { get; init; }
+    public override bool IsDirectionStage(IReadOnlyList<GridPosition> picked) => true;
 
     public override GridSteps GetSelectableSteps(GridSource source)
     {

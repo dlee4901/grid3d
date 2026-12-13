@@ -30,7 +30,6 @@ public class TooltipStack : MonoBehaviour
     private void Open(TooltipContent content, Rect anchor, TooltipSide side)
     {
         var tooltip = Instantiate(_tooltipPrefab, transform);
-        tooltip.LinkPressed += OnLinkPressed;
         _open.Add(tooltip);
         tooltip.Show(content, anchor, side);
     }

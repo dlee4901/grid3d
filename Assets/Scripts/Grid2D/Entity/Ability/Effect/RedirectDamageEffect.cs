@@ -19,7 +19,7 @@ public sealed class RedirectDamageEffect : AbilityEffect
         state.Triggers.Fire(new TriggerEvent(GameEvent.DamageTaken, protector, attacker, distance, redirected));
         if (redirected.Prevented || redirected.Amount <= 0) return;
         var killed = health.ApplyDamage(redirected.Amount);
-        state.Triggers.Emit(new TriggerEvent(GameEvent.Damaged, protector, attacker, distance, redirected));
+        state.Triggers.Emit(new TriggerEvent(GameEvent.HealthReduced, protector, attacker, distance, redirected));
         if (!killed) return;
         state.Kill(protector, attacker, distance, redirected);
     }

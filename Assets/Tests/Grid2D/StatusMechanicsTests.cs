@@ -253,80 +253,6 @@ public class StatusMechanicsTests
         Assert.AreEqual(6, Health(executor, 1));
     }
 
-    private static void SetLevel(TurnExecutor executor, int position, int level)
-    {
-        At(executor, position).TryGetComponent<AbilityComponent>(out var abilities);
-        var counter = abilities.Dictionary[AbilityConfigs.UpgradeLevel.Id];
-        counter.AdjustCount(level - counter.Count, 3);
-    }
-
-    private static string Kit(string kit) => TestContent.UnitWith(kit);
-
-    [Test]
-    public void Turret_ShootsFirstUnitAhead_EveryOtherOwnTurn()
-    {
-        var executor = StartUnits(2, 6, new[] { (0, "Turret"), (1, Kit(TestContent.Tough)) }, new[] { (4, Kit(TestContent.Tough)), (6, Kit(TestContent.Tough)) });
-        Pass(executor, 1);
-        Assert.AreEqual(7, Health(executor, 4));
-        Assert.AreEqual(10, Health(executor, 6));
-        Pass(executor, 2);
-        Pass(executor, 1);
-        Assert.AreEqual(7, Health(executor, 4));
-        Pass(executor, 2);
-        Pass(executor, 1);
-        Assert.AreEqual(4, Health(executor, 4));
-    }
-
-    [Test]
-    public void Turret_PlayerTwo_ShootsSouth()
-    {
-        var executor = StartUnits(2, 6, new[] { (6, Kit(TestContent.Tough)) }, new[] { (10, "Turret"), (11, Kit(TestContent.Tough)) });
-        Pass(executor, 1);
-        Pass(executor, 2);
-        Assert.AreEqual(7, Health(executor, 6));
-    }
-
-    [Test]
-    public void Turret_Upgrades_AddRangeThenDamageThenPierce()
-    {
-        var executor = StartUnits(2, 6, new[] { (0, "Turret"), (1, Kit(TestContent.Tough)) }, new[] { (8, Kit(TestContent.Tough)), (9, Kit(TestContent.Tough)) });
-        Pass(executor, 1);
-        Assert.AreEqual(10, Health(executor, 8));
-        SetLevel(executor, 0, 1);
-        Pass(executor, 2);
-        Pass(executor, 1);
-        Assert.AreEqual(7, Health(executor, 8));
-        SetLevel(executor, 0, 2);
-        Pass(executor, 2);
-        Pass(executor, 1);
-        Pass(executor, 2);
-        Pass(executor, 1);
-        Assert.AreEqual(3, Health(executor, 8));
-    }
-
-    [Test]
-    public void Turret_Pierce_HitsEveryUnitInRange()
-    {
-        var executor = StartUnits(2, 6, new[] { (0, "Turret"), (1, Kit(TestContent.Tough)) }, new[] { (4, Kit(TestContent.Tough)), (6, Kit(TestContent.Tough)), (9, Kit(TestContent.Tough)) });
-        SetLevel(executor, 0, 3);
-        Pass(executor, 1);
-        Assert.AreEqual(6, Health(executor, 4));
-        Assert.AreEqual(6, Health(executor, 6));
-    }
-
-    [Test]
-    public void UpgradeTurret_RaisesLevel_UpToThree_AnyTurretOnly()
-    {
-        var executor = StartUnits(5, 1, new[] { (1, Kit(TestContent.EngineerKit)), (0, "Turret") }, new[] { (2, Kit(TestContent.Tough)), (4, "Turret") });
-        Assert.IsFalse(Cast(executor, 1, AbilityConfigs.UpgradeTurret.Id, 1, 2));
-        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.UpgradeTurret.Id, 1, 0));
-        At(executor, 0).TryGetComponent<AbilityComponent>(out var abilities);
-        Assert.AreEqual(1, abilities.Dictionary[AbilityConfigs.UpgradeLevel.Id].Count);
-        SetLevel(executor, 0, 3);
-        Pass(executor, 2);
-        Assert.IsFalse(Cast(executor, 1, AbilityConfigs.UpgradeTurret.Id, 1, 0));
-    }
-
     [Test]
     public void SummonSkeleton_SpawnsSkeletonWithRevive()
     {
@@ -458,24 +384,40 @@ public class StatusMechanicsTests
     }
 
     [Test]
-    public void Block_AbsorbsDamageAcrossHits_AndDepletes()
+    public void Block_CarriesOverUntouched_AndExpiresAtEndOfTurnItBlocksDamage()
     {
         var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Hit3) });
+        Give(executor, 4, StatusConfigs.Block, 4);
+        Pass(executor, 1);
+        Pass(executor, 2);
+        Assert.AreEqual(4, Stacks(executor, 4, StatusConfigs.Block));
+        Pass(executor, 1);
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.AreEqual(10, Health(executor, 4));
+        Assert.AreEqual(1, Stacks(executor, 4, StatusConfigs.Block));
+        Pass(executor, 2);
+        Assert.IsNull(StatusAt(executor, 4, StatusConfigs.Block));
+    }
+
+    [Test]
+    public void Block_AbsorbsAcrossMultipleHitsInSameTurn()
+    {
+        var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.Tough) }, new[] { (5, TestContent.Hit3), (7, TestContent.Hit3) });
         Give(executor, 4, StatusConfigs.Block, 4);
         Pass(executor, 1);
         Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
         Assert.AreEqual(10, Health(executor, 4));
         Assert.AreEqual(1, Stacks(executor, 4, StatusConfigs.Block));
-        Pass(executor, 1);
-        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 5, 4));
+        Assert.IsTrue(Cast(executor, 2, TestContent.Hit3, 7, 4));
         Assert.AreEqual(8, Health(executor, 4));
         Assert.IsNull(StatusAt(executor, 4, StatusConfigs.Block));
     }
 
     [Test]
-    public void Stun_PreventsAllAbilities_AndTicksDownAtTurnEnd()
+    public void Stun_PreventsAllAbilities_DoesNotStack_AndClearsAtTurnEnd()
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.GroundedKit), (4, TestContent.Tough) }, new[] { (1, TestContent.Tough) });
+        Give(executor, 0, StatusConfigs.Stun, 1);
         Give(executor, 0, StatusConfigs.Stun, 1);
         Assert.IsFalse(Cast(executor, 1, TestContent.Hit3, 0, 1));
         Assert.IsFalse(Cast(executor, 1, AbilityConfigs.MoveStraight3Step.Id, 0, 2));
@@ -486,9 +428,10 @@ public class StatusMechanicsTests
     }
 
     [Test]
-    public void Root_PreventsMoveOnly_AndTicksDownAtTurnEnd()
+    public void Root_PreventsMoveOnly_DoesNotStack_AndClearsAtTurnEnd()
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.GroundedKit) }, new[] { (1, TestContent.Tough) });
+        Give(executor, 0, StatusConfigs.Root, 1);
         Give(executor, 0, StatusConfigs.Root, 1);
         Assert.IsFalse(Cast(executor, 1, AbilityConfigs.MoveStraight3Step.Id, 0, 2));
         Assert.IsTrue(Cast(executor, 1, TestContent.Hit3, 0, 1));

@@ -7,6 +7,7 @@ public readonly struct EffectContext
     public readonly ITriggered Triggered;
     public readonly TriggerEvent Event;
     public readonly IReadOnlyList<GridPosition> Path;
+    public readonly IReadOnlyList<GridPosition> Targets;
     public readonly GridPosition Position;
     public readonly Entity Target;
     public readonly int Distance;
@@ -16,24 +17,26 @@ public readonly struct EffectContext
     public DamageRoll Damage => Event?.Damage;
 
     internal EffectContext(GridSource origin, Ability ability, ITriggered triggered = null, TriggerEvent evt = null,
-                           IReadOnlyList<GridPosition> path = null)
-        : this(origin, ability, triggered, evt, path, origin.Position, origin.Entity, 0) { }
+                           IReadOnlyList<GridPosition> path = null, IReadOnlyList<GridPosition> targets = null)
+        : this(origin, ability, triggered, evt, path, targets, origin.Position, origin.Entity, 0) { }
 
     private EffectContext(GridSource origin, Ability ability, ITriggered triggered, TriggerEvent evt,
-                          IReadOnlyList<GridPosition> path, GridPosition position, Entity target, int distance)
+                          IReadOnlyList<GridPosition> path, IReadOnlyList<GridPosition> targets,
+                          GridPosition position, Entity target, int distance)
     {
         Origin = origin;
         Ability = ability;
         Triggered = triggered;
         Event = evt;
         Path = path;
+        Targets = targets;
         Position = position;
         Target = target;
         Distance = distance;
     }
 
     internal EffectContext At(GridPosition position, Entity target, int distance)
-        => new(Origin, Ability, Triggered, Event, Path, position, target, distance);
+        => new(Origin, Ability, Triggered, Event, Path, Targets, position, target, distance);
 }
 
 public abstract class AbilityEffect
@@ -51,6 +54,6 @@ public abstract class AbilityEffect
         return false;
     }
 
-    internal bool Affects(in EffectContext ctx)
+    internal virtual bool Affects(in EffectContext ctx)
         => (Relation & Occupants.Of(ctx.Source, ctx.Target)) != 0 && When.Eval(ctx);
 }

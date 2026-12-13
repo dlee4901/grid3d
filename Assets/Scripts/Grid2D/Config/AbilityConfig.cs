@@ -3,9 +3,10 @@ using System.Collections.Generic;
 public sealed class StatusAura
 {
     public string Status { get; init; }
-    public int Amount { get; init; } = 1;
+    public Value Amount { get; init; } = 1;
     public Occupant Relation { get; init; } = Occupant.Units;
     public GridSelection Area { get; init; }
+    public Condition When { get; init; } = Condition.Always;
 }
 
 public class AbilityConfig : EffectConfig
@@ -27,4 +28,10 @@ public class AbilityConfig : EffectConfig
     public int Cooldown { get => _cooldown ?? (IsPassive ? 0 : 1); init => _cooldown = value; }
     public int Delay { get; init; } = 0;
     public bool Locked { get; init; } = false;
+    public bool IgnoresTerrain { get; init; } = false;
+    public TerrainType? ImmuneTerrain { get; init; }
+    public bool Unmovable { get; init; } = false;
+    public bool PreventRoot { get; init; } = false;
+    public bool PreventNegativeSpeed { get; init; } = false;
+    public bool IgnoresFrost { get; init; } = false;
 }

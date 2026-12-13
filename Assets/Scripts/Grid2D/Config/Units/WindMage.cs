@@ -4,9 +4,16 @@ public static partial class UnitConfigs
 {
     public static readonly EntityConfig WindMage = new()
     {
-        Id = "Wind Mage",
-        Cost = 1,
-        Health = 1,
-        Abilities = new List<string> {"MoveStraight3Step"}
+        Id = "WindMage",
+        DisplayName = "Wind Mage",
+        Cost = 4,
+        Health = 4,
+        Abilities = new List<string>
+        {
+            "MoveFly",
+            "WindBlast",
+            "Displace",
+            "Tailwind"
+        }
     };
 }

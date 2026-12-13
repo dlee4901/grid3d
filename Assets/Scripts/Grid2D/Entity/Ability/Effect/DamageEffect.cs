@@ -27,7 +27,7 @@ public sealed class DamageEffect : AbilityEffect
             state.Triggers.Fire(new TriggerEvent(GameEvent.DamageTaken, ctx.Target, ctx.Source, distance, hit));
             if (hit.Prevented || hit.Amount <= 0) continue;
             var killed = health.ApplyDamage(hit.Amount);
-            state.Triggers.Emit(new TriggerEvent(GameEvent.Damaged, ctx.Target, ctx.Source, distance, hit));
+            state.Triggers.Emit(new TriggerEvent(GameEvent.HealthReduced, ctx.Target, ctx.Source, distance, hit));
             if (!killed) continue;
             state.Kill(ctx.Target, ctx.Source, distance, hit);
             return;

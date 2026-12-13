@@ -16,7 +16,7 @@ public static partial class AbilityConfigs
 
     private static PositionTargeting OrthogonalSteps(int distance, Occupant passthrough = Occupant.Empty) => new()
     {
-        DistanceBonus = Var.SourceStatus("Speed"),
+        DistanceBonus = Var.SourceStatus("Speed") - Value.If(Is.SourceIgnoresFrost, 0, Var.SourceStatus("Frost")),
         SelectableArea = new GridSelection()
         {
             MinDistance = 1,

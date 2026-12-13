@@ -1,0 +1,6 @@
+Bomb 0/1
+- explode 0/ on death, deal 4 damage to surrounding entities
+- ticking 0/3 at end of turn, reduce counter by 1. when counter reaches 0, set health to 0
+
+Stone 0/5
+- unmovable 0/ cannot be forcibly moved

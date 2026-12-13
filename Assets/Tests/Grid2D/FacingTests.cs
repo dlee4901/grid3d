@@ -69,18 +69,18 @@ public class FacingTests
     }
 
     [Test]
-    public void Turret_FacingEast_ShootsEast()
+    public void Sentry_FacingEast_ShootsEast()
     {
-        var executor = StartUnits(6, 2, new[] { (0, "Turret"), (6, Kit(TestContent.Tough)) }, new[] { (3, Kit(TestContent.Tough)), (11, Kit(TestContent.Tough)) });
+        var executor = StartUnits(6, 2, new[] { (0, Kit(TestContent.Sentry)), (6, Kit(TestContent.Tough)) }, new[] { (3, Kit(TestContent.Tough)), (11, Kit(TestContent.Tough)) });
         Face(executor, 0, GridDirectionFacing.East);
         Pass(executor, 1);
         Assert.AreEqual(7, Health(executor, 3));
     }
 
     [Test]
-    public void Turret_FacingWest_ShootsWest()
+    public void Sentry_FacingWest_ShootsWest()
     {
-        var executor = StartUnits(6, 2, new[] { (5, "Turret"), (11, Kit(TestContent.Tough)) }, new[] { (2, Kit(TestContent.Tough)), (6, Kit(TestContent.Tough)) });
+        var executor = StartUnits(6, 2, new[] { (5, Kit(TestContent.Sentry)), (11, Kit(TestContent.Tough)) }, new[] { (2, Kit(TestContent.Tough)), (6, Kit(TestContent.Tough)) });
         Face(executor, 5, GridDirectionFacing.West);
         Pass(executor, 1);
         Assert.AreEqual(7, Health(executor, 2));
@@ -144,7 +144,7 @@ public class FacingTests
     [Test]
     public void TriggeredAbilityDamage_CountsAsAbilityDamage()
     {
-        var executor = StartUnits(2, 6, new[] { (0, "Turret"), (1, Kit(TestContent.Tough)) }, new[] { (4, Kit(TestContent.Armored)) });
+        var executor = StartUnits(2, 6, new[] { (0, Kit(TestContent.Sentry)), (1, Kit(TestContent.Tough)) }, new[] { (4, Kit(TestContent.Armored)) });
         Pass(executor, 1);
         Assert.AreEqual(8, Health(executor, 4));
     }

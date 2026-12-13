@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-public enum TerrainType { Plain, Burning, Thorns }
+public enum TerrainType { Plain, Burning, Thorns, Freezing, Wet }
 
 public enum SeatTransform { Identity, Rotate180, MirrorX, MirrorY }
 
@@ -22,9 +22,10 @@ public class EntityStartConfig : PositionConfig
     public string EntityId { get; init; }
 }
 
-public sealed class GridDefinition : INameId
+public sealed class GridDefinition : IDisplayNamed
 {
     public string Id { get; init; }
+    public string DisplayName { get; init; }
     public int X { get; init; }
     public int Y { get; init; }
     public string[] Layout { get; init; }
@@ -48,6 +49,8 @@ public sealed class GridDefinition : INameId
     public IReadOnlyDictionary<int, int> SpawnPlayers => _spawnPlayers;
     public IReadOnlyDictionary<int, HashSet<int>> PlayerSpawns => _playerSpawns;
     public IReadOnlyList<int> CaptureZone => _captureZone;
+
+    private static readonly SeatTransform[] DefaultTwoPlayerTransforms = { SeatTransform.Identity, SeatTransform.Rotate180 };
 
     private readonly Dictionary<int, int> _spawnPlayers = new();
     private readonly List<int> _captureZone = new();
@@ -157,7 +160,7 @@ public sealed class GridDefinition : INameId
     {
         if (SeatTransforms != null) return SeatTransforms;
         if (PlayerCount != 2) return null;
-        return new[] { SeatTransform.Identity, SeatTransform.Rotate180 };
+        return DefaultTwoPlayerTransforms;
     }
 
     public int SeatPosition(int position, int fromSeat, int toSeat)

@@ -19,9 +19,16 @@ public class AbilitySelectedState : AbilityInputState
             Ctx.Controller.TransitionTo(new AbilityPreviewState(Ctx, Ability, Source, targets));
             return;
         }
-        Targets.Add(position);
-        Show(Targets);
+        Ctx.Controller.TransitionTo(new AbilitySelectedState(Ctx, Ability, Source, targets));
     }
 
-    public override void OnCancel() => Ctx.Controller.TransitionTo(new PositionSelectedState(Ctx, Source));
+    public override void OnCancel()
+    {
+        if (Targets.Count > 0)
+        {
+            Ctx.Controller.TransitionTo(new AbilitySelectedState(Ctx, Ability, Source, WithoutLast()));
+            return;
+        }
+        Ctx.Controller.TransitionTo(new PositionSelectedState(Ctx, Source));
+    }
 }

@@ -10,9 +10,26 @@ public static partial class AbilityConfigs
         Cooldown = 2,
         Effects = new List<AbilityEffect>
         {
-            new CooldownEffect { Relation = Occupant.Units & ~Occupant.Self, Turns = 1, When = Var.Distance < 2 },
-            new DamageEffect { DescriptionToken = "NearDamage", Relation = Occupant.Units & ~Occupant.Self, Amount = 5, When = Var.Distance <= 1 },
-            new DamageEffect { DescriptionToken = "FarDamage", Relation = Occupant.Units & ~Occupant.Self, Amount = 3, When = Var.Distance >= 2 }
+            new CooldownEffect
+            {
+                Relation = Occupant.Units & ~Occupant.Self,
+                Turns = 1,
+                When = Var.Distance < 2
+            },
+            new DamageEffect
+            {
+                DescriptionToken = "NearDamage",
+                Relation = Occupant.Units & ~Occupant.Self,
+                Amount = 4,
+                When = Var.Distance <= 1
+            },
+            new DamageEffect
+            {
+                DescriptionToken = "FarDamage",
+                Relation = Occupant.Units & ~Occupant.Self,
+                Amount = 2,
+                When = Var.Distance >= 2
+            }
         },
         Targeting = new DirectionTargeting
         {
@@ -23,7 +40,10 @@ public static partial class AbilityConfigs
                 {
                     new GridTraversal
                     {
-                        Direction = GridDirection.Orthogonal, Linear = true, MaxDistance = 3, Passthrough = Occupant.Any
+                        Direction = GridDirection.Orthogonal,
+                        Linear = true,
+                        MaxDistance = 3,
+                        Passthrough = Occupant.Any
                     }
                 }
             }

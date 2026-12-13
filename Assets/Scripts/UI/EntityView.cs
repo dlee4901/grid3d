@@ -161,7 +161,7 @@ public class EntityView : StateView
             return;
         _unit.SetActive(true);
         _unitName.gameObject.SetActive(_detached != null);
-        _unitName.text = entity.Id;
+        _unitName.text = DisplayNames.Of(entity);
         _portrait.Init(entityAssets.Model2D);
         _portrait.SetCost(IdRegistry<EntityConfig>.TryGet(entity.Id, out var config) ? config.Cost : 0);
         _portrait.SetHealthVisible(entity.TryGetComponent<HealthComponent>(out _));
@@ -221,6 +221,7 @@ public class EntityView : StateView
             icon.Portrait.Init(sprite);
             var signed = status.Config.Counter == StatusCounter.Signed;
             icon.Portrait.SetCount(signed || status.Count > 0 ? status.Count : null, signed);
+            icon.Portrait.SetArmed(status.Config.ExpireAfterTriggered && status.Param != 0);
             icon.Portrait.Button.OnClickCompleted += () => OnIconClicked(icon);
         }
     }

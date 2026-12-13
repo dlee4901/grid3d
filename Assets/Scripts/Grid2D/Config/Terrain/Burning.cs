@@ -8,7 +8,6 @@ public static partial class TerrainConfigs
         DisplayName = "Burning",
         Description = "When a unit enters this square, apply {Burn} then become {Plain}.",
         AppliesOnPlace = false,
-        EmptyOnly = true,
         Effects = new List<AbilityEffect>
         {
             new StatusEffect { Relation = Occupant.Self, Status = "Burn", Amount = 1 },

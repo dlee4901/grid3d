@@ -6,7 +6,14 @@ public static class Is
     public static Condition DamageFrom(string id) => new FuncCondition(ctx => ctx.Damage?.Cause == id);
     public static Condition OnTerrain(TerrainType terrain)
         => new FuncCondition(ctx => ctx.State.TryGetTerrain(ctx.Position, out var current) && current == terrain);
+    public static Condition SourceOnTerrain(TerrainType terrain)
+        => new FuncCondition(ctx => ctx.Source != null && ctx.State.TryGetTerrain(ctx.Source.Position, out var current) && current == terrain);
     public static Condition Unit(string id) => new FuncCondition(ctx => ctx.Target?.Id == id);
+    public static readonly Condition SelfTarget = new FuncCondition(ctx => ctx.Target != null && ctx.Target == ctx.Source);
+    public static Condition SourceHasAbility(string id)
+        => new FuncCondition(ctx => ctx.Source != null && ctx.Source.TryGetComponent<AbilityComponent>(out var abilities) && abilities.Dictionary.ContainsKey(id));
+    public static readonly Condition SourceIgnoresFrost = new FuncCondition(ctx => ctx.Source != null && ctx.State.IgnoresFrost(ctx.Source));
+    public static readonly Condition SourceIsKiller = new FuncCondition(ctx => ctx.Source != null && ctx.Event?.Other == ctx.Source);
 
     public static readonly Condition FirstInLine = new FuncCondition(ctx =>
     {

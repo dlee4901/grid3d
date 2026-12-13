@@ -59,6 +59,7 @@ public class TeamBuilder : LoggableBehaviour
     private string _armedBeforeCard;
     private bool _wasTargeting;
     private string _loadedId;
+    private string _draftName;
 
     private readonly List<SavedTeam> _teams = new();
     private readonly List<(EntityConfig Config, SquarePortrait Card)> _cards = new();
@@ -88,16 +89,16 @@ public class TeamBuilder : LoggableBehaviour
         _gridManager.Player.TargetingChanged += RefreshHighlights;
         _resolutionOrder.Reordered += Reorder;
         BindPanel();
-        var teams = TeamsForMap();
-        var team = teams.Find(t => t.Id == _teamId) ?? (teams.Count > 0 ? teams[0] : null);
+        DeleteEmptyTeams();
         var startNew = _startNewTeam;
         _startNewTeam = false;
-        if (team != null && !startNew) Open(team);
-        else NewTeam();
+        if (startNew) NewTeam();
+        else OpenValidTeamOrNew(_teamId);
     }
 
     private void OnDestroy()
     {
+        if (_loadedId != null && _units.Count == 0) JsonHandler.Delete(FileId(_loadedId));
         if (_gridManager == null || _gridManager.Input == null) return;
         _gridManager.Input.OnPositionPressed -= PressBoard;
         _gridManager.Input.OnPositionSelected -= ReleaseOnBoard;
@@ -343,14 +344,50 @@ public class TeamBuilder : LoggableBehaviour
         Rebuild();
     }
 
-    private void Save() => JsonHandler.SaveData(Draft(_loadedId));
+    private string FileId(string teamName) => SavedTeam.FileIdOf(_map.Id, teamName);
+
+    private string NextNewTeamName()
+    {
+        for (var i = 1; ; i++)
+        {
+            var name = $"{NewTeamName} {i}";
+            if (!JsonHandler.Exists(FileId(name))) return name;
+        }
+    }
+
+    private void Save()
+    {
+        if (_units.Count == 0)
+        {
+            if (_loadedId != null)
+            {
+                JsonHandler.Delete(FileId(_loadedId));
+                _loadedId = null;
+                _teamId = null;
+                LoadTeams();
+            }
+            return;
+        }
+        if (_loadedId == null)
+        {
+            _loadedId = _draftName ?? NextNewTeamName();
+            _draftName = null;
+            _teamId = _loadedId;
+            var saved = Draft(_loadedId);
+            JsonHandler.SaveData(saved.FileId, saved);
+            LoadTeams();
+            return;
+        }
+        var current = Draft(_loadedId);
+        JsonHandler.SaveData(current.FileId, current);
+    }
 
     private void BeginRename()
     {
         _teamDropdown.interactable = false;
         _teamDropdown.captionText.gameObject.SetActive(false);
         _nameField.gameObject.SetActive(true);
-        _nameField.SetTextWithoutNotify(_loadedId);
+        _nameField.SetTextWithoutNotify(_loadedId ?? _draftName ?? NextNewTeamName());
         _nameField.Select();
         _nameField.ActivateInputField();
     }
@@ -361,15 +398,23 @@ public class TeamBuilder : LoggableBehaviour
         _nameField.gameObject.SetActive(false);
         _teamDropdown.captionText.gameObject.SetActive(true);
         _teamDropdown.interactable = true;
+        var currentName = _loadedId ?? _draftName ?? NextNewTeamName();
         var name = text.Trim();
-        if (name == _loadedId) return;
+        if (name == currentName) return;
         if (NameIssue(name) is { } issue)
         {
             LogWarning(issue);
             return;
         }
-        JsonHandler.SaveData(Draft(name));
-        if (!string.Equals(name, _loadedId, StringComparison.OrdinalIgnoreCase)) JsonHandler.Delete(_loadedId);
+        if (_loadedId == null)
+        {
+            _draftName = name;
+            RefreshTeamOptions();
+            return;
+        }
+        var renamed = Draft(name);
+        JsonHandler.SaveData(renamed.FileId, renamed);
+        if (!string.Equals(name, _loadedId, StringComparison.OrdinalIgnoreCase)) JsonHandler.Delete(FileId(_loadedId));
         _loadedId = name;
         _teamId = name;
         LoadTeams();
@@ -380,7 +425,7 @@ public class TeamBuilder : LoggableBehaviour
     {
         if (name.Length == 0) return "Team name is empty";
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "Team name has an invalid character";
-        if (!string.Equals(name, _loadedId, StringComparison.OrdinalIgnoreCase) && JsonHandler.Exists(name)) return $"A team named {name} already exists";
+        if (!string.Equals(name, _loadedId, StringComparison.OrdinalIgnoreCase) && JsonHandler.Exists(FileId(name))) return $"A team named {name} already exists";
         return null;
     }
 
@@ -395,34 +440,93 @@ public class TeamBuilder : LoggableBehaviour
         }
         _loadedId = team.Id;
         _teamId = team.Id;
+        _draftName = null;
         _selected = null;
         _armedUnitId = null;
         LoadTeams();
         Rebuild();
     }
 
-    private void NewTeam()
+    private void OpenValidTeamOrNew(string preferredTeamId)
     {
-        var name = NewTeamName;
-        for (var i = 2; JsonHandler.Exists(name); i++) name = $"{NewTeamName} {i}";
-        var team = new SavedTeam(name, _map.Id, new List<SavedUnit>());
-        JsonHandler.SaveData(team);
-        Open(team);
+        var teams = TeamsForMap();
+        if (preferredTeamId != null)
+        {
+            var preferredIndex = teams.FindIndex(t => t.Id == preferredTeamId);
+            if (preferredIndex > 0)
+            {
+                var preferred = teams[preferredIndex];
+                teams.RemoveAt(preferredIndex);
+                teams.Insert(0, preferred);
+            }
+        }
+        foreach (var team in teams)
+        {
+            var issue = ValidateTeam(team);
+            if (issue == null)
+            {
+                Open(team);
+                return;
+            }
+            LogError($"Deleting invalid team '{team.Id}': {issue}");
+            JsonHandler.Delete(team.FileId);
+        }
+        NewTeam();
     }
 
-    private bool CanAddTeam => _units.Count > 0;
-    private int TeamOffset => CanAddTeam ? 1 : 0;
+    private string ValidateTeam(SavedTeam team)
+    {
+        var issue = team.Validate(_map);
+        if (issue != null) return issue;
+        foreach (var unit in team.Units)
+        {
+            if (!IdRegistry<EntityAssets>.TryGet(unit.UnitId, out var assets) || assets.Model3D == null)
+                return $"unit '{unit.UnitId}' is missing visuals";
+        }
+        return null;
+    }
+
+    private void NewTeam()
+    {
+        if (_loadedId != null && _units.Count == 0)
+        {
+            JsonHandler.Delete(FileId(_loadedId));
+            _loadedId = null;
+        }
+        _units.Clear();
+        _loadedId = null;
+        _teamId = null;
+        _draftName = null;
+        _selected = null;
+        _armedUnitId = null;
+        LoadTeams();
+        Rebuild();
+    }
+
+    private const int TeamOffset = 1;
 
     private void SelectTeam(int index)
     {
-        if (index < TeamOffset) NewTeam();
-        else Open(_teams[index - TeamOffset]);
+        if (index < TeamOffset)
+        {
+            NewTeam();
+            return;
+        }
+        var targetId = _teams[index - TeamOffset].Id;
+        if (string.Equals(targetId, _loadedId, StringComparison.OrdinalIgnoreCase)) return;
+        if (_loadedId != null && _units.Count == 0)
+        {
+            JsonHandler.Delete(FileId(_loadedId));
+            _loadedId = null;
+        }
+        DeleteEmptyTeams();
+        OpenValidTeamOrNew(targetId);
     }
 
     private void DeleteTeam(int index)
     {
         var team = _teams[index - TeamOffset];
-        JsonHandler.Delete(team.Id);
+        JsonHandler.Delete(team.FileId);
         if (team.Id != _loadedId)
         {
             LoadTeams();
@@ -430,9 +534,8 @@ public class TeamBuilder : LoggableBehaviour
             return;
         }
         _loadedId = null;
-        LoadTeams();
-        if (_teams.Count > 0) Open(_teams[0]);
-        else NewTeam();
+        DeleteEmptyTeams();
+        OpenValidTeamOrNew(null);
     }
 
     private void LoadTeams()
@@ -444,19 +547,63 @@ public class TeamBuilder : LoggableBehaviour
 
     private void DeleteEmptyTeams()
     {
+        var currentFileId = _loadedId != null ? FileId(_loadedId) : null;
         foreach (var id in JsonHandler.Ids())
-            if (!string.Equals(id, _loadedId, StringComparison.OrdinalIgnoreCase) && JsonHandler.LoadData<SavedTeam>(id).Units.Count == 0)
-                JsonHandler.Delete(id);
+        {
+            if (string.Equals(id, currentFileId, StringComparison.OrdinalIgnoreCase)) continue;
+            var team = LoadSyncedTeam(id);
+            if (team == null) continue;
+            if (team.Units.Count == 0) JsonHandler.Delete(team.FileId);
+        }
+    }
+
+    private SavedTeam LoadSyncedTeam(string fileId)
+    {
+        SavedTeam team;
+        try
+        {
+            team = JsonHandler.LoadData<SavedTeam>(fileId);
+        }
+        catch (Exception exception)
+        {
+            LogError($"Deleting unreadable team '{fileId}': {exception.Message}");
+            JsonHandler.Delete(fileId);
+            return null;
+        }
+        if (team == null || string.IsNullOrWhiteSpace(team.MapId))
+        {
+            LogError($"Deleting unreadable team '{fileId}'");
+            JsonHandler.Delete(fileId);
+            return null;
+        }
+        var prefix = $"{team.MapId}_";
+        if (fileId.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            var syncedId = fileId.Substring(prefix.Length);
+            if (!string.Equals(team.Id, syncedId, StringComparison.Ordinal))
+            {
+                team = new SavedTeam(syncedId, team.MapId, team.Units);
+                JsonHandler.SaveData(team.FileId, team);
+            }
+            return team;
+        }
+        var migratedId = string.IsNullOrWhiteSpace(team.Id) ? fileId : team.Id;
+        team = new SavedTeam(migratedId, team.MapId, team.Units);
+        JsonHandler.SaveData(team.FileId, team);
+        if (!string.Equals(fileId, team.FileId, StringComparison.OrdinalIgnoreCase)) JsonHandler.Delete(fileId);
+        return team;
     }
 
     private void RefreshTeamOptions()
     {
-        var options = new List<string>();
-        if (CanAddTeam) options.Add(NewTeamOption);
+        var options = new List<string> { NewTeamOption };
         foreach (var team in _teams) options.Add(team.Id);
         _teamDropdown.ClearOptions();
         _teamDropdown.AddOptions(options);
-        _teamDropdown.SetValueWithoutNotify(_teams.FindIndex(t => t.Id == _loadedId) + TeamOffset);
+        var index = _teams.FindIndex(t => t.Id == _loadedId);
+        _teamDropdown.SetValueWithoutNotify(index >= 0 ? index + TeamOffset : 0);
+        _teamDropdown.RefreshShownValue();
+        if (_loadedId == null) _teamDropdown.captionText.text = _draftName ?? NextNewTeamName();
     }
 
     private void SelectMap(string mapId)
@@ -474,9 +621,8 @@ public class TeamBuilder : LoggableBehaviour
         _map = map;
         _side = 1;
         _loadedId = null;
-        var teams = TeamsForMap();
-        if (teams.Count > 0) Open(teams[0]);
-        else NewTeam();
+        DeleteEmptyTeams();
+        OpenValidTeamOrNew(null);
     }
 
     private List<SavedTeam> TeamsForMap()
@@ -484,8 +630,8 @@ public class TeamBuilder : LoggableBehaviour
         var teams = new List<SavedTeam>();
         foreach (var id in JsonHandler.Ids())
         {
-            var team = JsonHandler.LoadData<SavedTeam>(id);
-            if (team.MapId == _map.Id) teams.Add(team);
+            var team = LoadSyncedTeam(id);
+            if (team != null && team.MapId == _map.Id) teams.Add(team);
         }
         teams.Sort((a, b) => string.Compare(a.Id, b.Id, StringComparison.OrdinalIgnoreCase));
         return teams;
@@ -555,7 +701,12 @@ public class TeamBuilder : LoggableBehaviour
     private int Cost()
     {
         var cost = 0;
-        foreach (var unit in _units) cost += CostOf(unit.UnitId);
+        foreach (var entity in _gridManager.GridState.ResolutionOrder.Entities)
+        {
+            if (!entity.TryGetComponent<ControlComponent>(out var control) || control.PlayerController != _side) continue;
+            if (!IdRegistry<EntityAssets>.TryGet(entity.Id, out var assets) || assets.Model3D == null) continue;
+            cost += CostOf(entity.Id);
+        }
         return cost;
     }
 
@@ -566,7 +717,7 @@ public class TeamBuilder : LoggableBehaviour
         var maps = new List<GridDefinition>(MapConfigs.All());
         maps.Sort((a, b) => a.Size.CompareTo(b.Size));
         _mapDropdown.ClearOptions();
-        _mapDropdown.AddOptions(maps.ConvertAll(map => map.Id));
+        _mapDropdown.AddOptions(maps.ConvertAll(DisplayNames.Of));
         _mapDropdown.SetValueWithoutNotify(maps.FindIndex(map => map.Id == _map.Id));
         _mapDropdown.onValueChanged.AddListener(index => SelectMap(maps[index].Id));
         _teamDropdown.onValueChanged.AddListener(SelectTeam);
@@ -582,8 +733,12 @@ public class TeamBuilder : LoggableBehaviour
     {
         var configs = new List<EntityConfig>();
         foreach (var field in typeof(UnitConfigs).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
-            if (field.GetValue(null) is EntityConfig { Cost: > 0 } config && IdRegistry<EntityAssets>.TryGet(config.Id, out _)) configs.Add(config);
-        configs.Sort((a, b) => a.Cost != b.Cost ? a.Cost.CompareTo(b.Cost) : string.Compare(a.Id, b.Id, StringComparison.Ordinal));
+        {
+            if (field.GetValue(null) is not EntityConfig { Cost: > 0 } config) continue;
+            if (!IdRegistry<EntityAssets>.TryGet(config.Id, out var assets) || assets.Model3D == null) continue;
+            configs.Add(config);
+        }
+        configs.Sort((a, b) => a.Cost != b.Cost ? a.Cost.CompareTo(b.Cost) : string.Compare(DisplayNames.Of(a), DisplayNames.Of(b), StringComparison.Ordinal));
         foreach (var config in configs)
         {
             IdRegistry<EntityAssets>.TryGet(config.Id, out var assets);
@@ -601,7 +756,7 @@ public class TeamBuilder : LoggableBehaviour
 
     private void ApplyFilter()
     {
-        foreach (var (config, card) in _cards) card.gameObject.SetActive(_filter.Matches(config.Id, config.Cost));
+        foreach (var (config, card) in _cards) card.gameObject.SetActive(_filter.Matches(DisplayNames.Of(config), config.Cost));
     }
 
     private void RefreshPanel()

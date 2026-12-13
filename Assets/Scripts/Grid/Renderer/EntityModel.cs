@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class EntityModel : LoggableBehaviour
@@ -18,6 +19,7 @@ public class EntityModel : LoggableBehaviour
 
     [SerializeField] private Animator _animator;
 
+    private readonly List<AnimatorClipInfo> _clipBuffer = new();
     private float _runCycleSeconds;
     private bool _dead;
 
@@ -38,14 +40,22 @@ public class EntityModel : LoggableBehaviour
 
     private float RunCycleSeconds()
     {
-        if (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == RunHash) return ClipSeconds(_animator.GetCurrentAnimatorClipInfo(0));
-        if (_animator.GetNextAnimatorStateInfo(0).shortNameHash == RunHash) return ClipSeconds(_animator.GetNextAnimatorClipInfo(0));
+        if (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == RunHash)
+        {
+            _animator.GetCurrentAnimatorClipInfo(0, _clipBuffer);
+            return ClipSeconds(_clipBuffer);
+        }
+        if (_animator.GetNextAnimatorStateInfo(0).shortNameHash == RunHash)
+        {
+            _animator.GetNextAnimatorClipInfo(0, _clipBuffer);
+            return ClipSeconds(_clipBuffer);
+        }
         return 0f;
     }
 
-    private static float ClipSeconds(AnimatorClipInfo[] clips)
+    private static float ClipSeconds(List<AnimatorClipInfo> clips)
     {
-        if (clips.Length == 0) return 0f;
+        if (clips.Count == 0) return 0f;
         return clips[0].clip.length;
     }
 

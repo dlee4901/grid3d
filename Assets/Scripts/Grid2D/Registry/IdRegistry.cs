@@ -6,6 +6,11 @@ public interface INameId
     string Id { get; }
 }
 
+public interface IDisplayNamed : INameId
+{
+    string DisplayName { get; }
+}
+
 public static class IdRegistry<T> where T : INameId
 {
     private static readonly Dictionary<string, T> _items = new();

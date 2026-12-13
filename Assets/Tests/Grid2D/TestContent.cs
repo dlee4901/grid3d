@@ -53,7 +53,8 @@ public class TestContent
     public const string SanctuaryKit = "Test.SanctuaryKit";
     public const string BackstabKit = "Test.BackstabKit";
     public const string AreaHit3 = "Test.AreaHit3";
-    public const string EngineerKit = "Test.EngineerKit";
+    public const string AutoShoot = "Test.AutoShoot";
+    public const string Sentry = "Test.Sentry";
     public const string NecromancerKit = "Test.NecromancerKit";
     public const string SwordSlash = "Sword Slash";
     public const string ShieldBash = "Shield Bash";
@@ -77,7 +78,11 @@ public class TestContent
     public void Register()
     {
         Register(StatusConfigs.Burn);
+        Register(StatusConfigs.Frost);
+        Register(StatusConfigs.Speed);
         Register(TerrainConfigs.Burning);
+        Register(TerrainConfigs.Freezing);
+        Register(TerrainConfigs.Wet);
         Register(StatusConfigs.Strength);
         Register(StatusConfigs.Defense);
         Register(StatusConfigs.Barrier);
@@ -249,7 +254,7 @@ public class TestContent
         Register(new AbilityConfig
         {
             Id = PlantThorns, Targeting = AdjacentTile(Occupant.Any),
-            Effects = new List<AbilityEffect> { new TerrainEffect { Relation = Occupant.Any, Terrain = TerrainType.Thorns, Rounds = 3 } }
+            Effects = new List<AbilityEffect> { new TerrainEffect { Relation = Occupant.Any, Terrain = TerrainType.Thorns } }
         });
         RegisterKit(ThornsKit, PlantThorns, AbilityConfigs.MoveStraight3Step.Id);
         RegisterKit(BlazeHitKit, Hit3, AbilityConfigs.Blaze.Id);
@@ -275,11 +280,39 @@ public class TestContent
         Register(AbilityConfigs.Slam);
         Register(AbilityConfigs.AbsorbSlime);
         Register(UnitConfigs.Slime);
-        Register(AbilityConfigs.Shoot);
-        Register(AbilityConfigs.UpgradeLevel);
-        Register(UnitConfigs.Turret);
-        Register(AbilityConfigs.UpgradeTurret);
-        RegisterKit(EngineerKit, AbilityConfigs.UpgradeTurret.Id, Cheap);
+        Register(new AbilityConfig
+        {
+            Id = AutoShoot,
+            Cooldown = 2,
+            Trigger = new Trigger
+            {
+                On = GameEvent.TurnEnd
+            },
+            Area = new GridSelection
+            {
+                MinDistance = 1,
+                Traversals = new List<GridTraversal>
+                {
+                    new GridTraversal
+                    {
+                        Direction = GridDirection.North,
+                        Linear = true,
+                        MaxDistance = 3,
+                        Passthrough = Occupant.Any
+                    }
+                }
+            },
+            Effects = new List<AbilityEffect>
+            {
+                new DamageEffect
+                {
+                    Relation = Occupant.Units & ~Occupant.Self,
+                    Amount = 3,
+                    When = Is.FirstInLine
+                }
+            }
+        });
+        RegisterKit(Sentry, AutoShoot);
         Register(AbilityConfigs.BoneBash);
         Register(UnitConfigs.Skeleton);
         Register(AbilityConfigs.SummonSkeleton);
@@ -298,7 +331,7 @@ public class TestContent
         if (IdRegistry<EntityConfig>.TryGet(unitId, out _)) return;
         IdRegistry<EntityConfig>.Register(new EntityConfig
         {
-            Id = unitId, Health = 10, Abilities = new List<string>(abilityIds)
+            Id = unitId, Cost = 1, Health = 10, Abilities = new List<string>(abilityIds)
         });
     }
 
@@ -436,6 +469,6 @@ public class TestContent
         if (IdRegistry<EntityConfig>.TryGet(unitId, out _)) return;
         var abilities = new List<string> { ability.Id };
         if (passives != null) abilities.AddRange(passives);
-        IdRegistry<EntityConfig>.Register(new EntityConfig { Id = unitId, Health = health, Abilities = abilities });
+        IdRegistry<EntityConfig>.Register(new EntityConfig { Id = unitId, Cost = 1, Health = health, Abilities = abilities });
     }
 }

@@ -1,4 +1,3 @@
-using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,8 +20,6 @@ public class Tooltip : MonoBehaviour
     public RectTransform Panel => (RectTransform)transform;
     public TooltipSide Side { get; private set; }
     public TooltipContent Content { get; private set; }
-
-    public event Action<Tooltip, string, Rect> LinkPressed;
 
     public void Show(TooltipContent content, Rect anchor, TooltipSide side)
     {

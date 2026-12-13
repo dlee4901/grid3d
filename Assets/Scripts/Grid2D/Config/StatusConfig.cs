@@ -9,6 +9,7 @@ public sealed class StatusConfig : EffectConfig
     public Trigger Trigger { get; init; }
     public GridSelection Area { get; init; }
     public List<Reaction> Reactions { get; init; } = new();
+    public List<StatusAura> Auras { get; init; } = new();
     public StatusCounter Counter { get; init; } = StatusCounter.Increment;
     public StatusParam Param { get; init; } = StatusParam.None;
     public StatusPolarity Polarity { get; init; } = StatusPolarity.Neutral;
@@ -17,5 +18,6 @@ public sealed class StatusConfig : EffectConfig
     public bool RemoveOnSourceDeath { get; init; }
     public bool PreventsAct { get; init; }
     public bool PreventsMove { get; init; }
+    public bool ExpireAfterTriggered { get; init; }
     public List<AbilityEffect> OnExpire { get; init; } = new();
 }

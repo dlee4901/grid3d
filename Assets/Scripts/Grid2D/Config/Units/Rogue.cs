@@ -5,8 +5,15 @@ public static partial class UnitConfigs
     public static readonly EntityConfig Rogue = new()
     {
         Id = "Rogue",
+        DisplayName = "Rogue",
         Cost = 2,
         Health = 3,
-        Abilities = new List<string> {"MoveNimble", "Knife Stab", "Crossbow Shot"}
+        Abilities = new List<string>
+        {
+            "MoveNimble",
+            "ExposingShot",
+            "BolaSnare",
+            "Adaptable"
+        }
     };
 }

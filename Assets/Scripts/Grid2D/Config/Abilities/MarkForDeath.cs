@@ -10,7 +10,12 @@ public static partial class AbilityConfigs
         Cooldown = 2,
         Effects = new List<AbilityEffect>
         {
-            new StatusEffect { Relation = Occupant.Units & ~Occupant.Self, Status = "Mark for Death" }
+            new StatusEffect
+            {
+                Relation = Occupant.Units & ~Occupant.Self,
+                Status = "MarkForDeathStatus",
+                DescriptionToken = "MarkForDeath"
+            }
         },
         Targeting = new PositionTargeting
         {
@@ -30,7 +35,7 @@ public static partial class StatusConfigs
 {
     public static readonly StatusConfig MarkForDeath = new()
     {
-        Id = "Mark for Death",
+        Id = "MarkForDeathStatus",
         DisplayName = "Mark for Death",
         Description = "When the unit that marked this unit deals ability damage to it, this unit dies. Removed if the marker dies.",
         Counter = StatusCounter.None,
@@ -45,7 +50,7 @@ public static partial class StatusConfigs
             {
                 Trigger = new Trigger
                 {
-                    On = GameEvent.Damaged,
+                    On = GameEvent.HealthReduced,
                     When = Is.AbilityDamage & Is.FromStatusSource
                 },
                 Effects = new List<AbilityEffect>

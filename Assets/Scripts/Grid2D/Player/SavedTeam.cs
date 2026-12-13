@@ -20,9 +20,14 @@ public sealed class SavedUnit
 
 public sealed class SavedTeam : INameId
 {
+    public static string FileIdOf(string mapId, string teamId) => $"{mapId}_{teamId}";
+
     public string Id { get; }
     public string MapId { get; }
     public IReadOnlyList<SavedUnit> Units { get; }
+
+    [JsonIgnore]
+    public string FileId => FileIdOf(MapId, Id);
 
     [JsonConstructor]
     public SavedTeam(string id, string mapId, IReadOnlyList<SavedUnit> units)

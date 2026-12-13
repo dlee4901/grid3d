@@ -6,8 +6,9 @@ public static partial class StatusConfigs
     {
         Id = "Block",
         DisplayName = "Block",
-        Description = "Absorbs damage up to the counter, reducing the counter by the amount absorbed.",
+        Description = "When this unit takes damage, absorb up to the counter for the rest of the turn, then remove at the end of the turn.",
         Polarity = StatusPolarity.Buff,
+        ExpireAfterTriggered = true,
         Trigger = new Trigger
         {
             On = GameEvent.DamageTaken,

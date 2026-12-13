@@ -137,7 +137,7 @@ public class MultiplayerMenu : LoggableBehaviour
         _maps.Sort(CompareMaps);
         if (_maps.FindIndex(map => map.Id == _mapId) < 0) _mapId = _maps.Count > 0 ? _maps[0].Id : null;
         _mapDropdown.ClearOptions();
-        _mapDropdown.AddOptions(_maps.ConvertAll(map => $"{map.Id} · {map.Format.Label()}"));
+        _mapDropdown.AddOptions(_maps.ConvertAll(map => $"{DisplayNames.Of(map)} · {map.Format.Label()}"));
         _mapDropdown.SetValueWithoutNotify(_maps.FindIndex(map => map.Id == _mapId));
         RefreshTeams();
     }
@@ -146,7 +146,7 @@ public class MultiplayerMenu : LoggableBehaviour
     {
         if (a.Format != b.Format) return a.Format.CompareTo(b.Format);
         if (a.Size != b.Size) return a.Size.CompareTo(b.Size);
-        return string.Compare(a.Id, b.Id, StringComparison.Ordinal);
+        return string.Compare(DisplayNames.Of(a), DisplayNames.Of(b), StringComparison.Ordinal);
     }
 
     private void RefreshTeams()

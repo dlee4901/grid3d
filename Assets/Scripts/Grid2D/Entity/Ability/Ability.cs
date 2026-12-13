@@ -50,24 +50,59 @@ public class Ability : INameId, ITriggered
         if (source == null) return false;
         var origin = new GridSource(state, sourcePosition, source);
         if (!Targeting.GetEffectSteps(origin, targetPositions, out var steps)) return false;
-        foreach (var target in targetPositions)
+        if (Targeting is PositionTargeting { Chain: not null })
         {
-            if (CanAffect(origin, target)) continue;
-            GridLog.Warning($"[Ability] {Id} rejected target that affects nothing");
-            return false;
+            if (!EffectResolver.AffectsAny(new EffectContext(origin, this, targets: targetPositions), steps, Effects))
+            {
+                GridLog.Warning($"[Ability] {Id} rejected target that affects nothing");
+                return false;
+            }
+        }
+        else
+        {
+            foreach (var target in targetPositions)
+            {
+                if (CanAffect(origin, target)) continue;
+                GridLog.Warning($"[Ability] {Id} rejected target that affects nothing");
+                return false;
+            }
         }
         if (path != null && !MovePath.IsValid(origin, this, targetPositions[0], path))
         {
             GridLog.Warning($"[Ability] {Id} rejected traced path");
             return false;
         }
-        EffectResolver.Run(new EffectContext(origin, this, path: path), steps, Effects);
+        EffectResolver.Run(new EffectContext(origin, this, path: path, targets: targetPositions), steps, Effects);
         return true;
     }
 
     public bool CanAffect(GridSource origin, GridPosition target)
-        => Targeting != null && Targeting.GetPickSteps(origin, target, out var steps)
-           && EffectResolver.AffectsAny(new EffectContext(origin, this), steps, Effects);
+    {
+        if (Targeting is PositionTargeting { Chain: not null }) return CanAffect(origin, null, target);
+        return Targeting != null && Targeting.GetPickSteps(origin, target, out var steps)
+               && EffectResolver.AffectsAny(new EffectContext(origin, this), steps, Effects);
+    }
+
+    public bool CanAffect(GridSource origin, IReadOnlyList<GridPosition> picked, GridPosition target)
+    {
+        if (Targeting is not PositionTargeting { Chain: not null } chained) return CanAffect(origin, target);
+        if (picked == null || picked.Count == 0)
+        {
+            if (!chained.GetSelectableSteps(origin).Contains(target)) return false;
+            var anchor = new GridSource(origin.Grid, target, origin.Entity);
+            foreach (var dirPos in chained.Chain.GetSelectableSteps(anchor).GetPositions())
+            {
+                var pair = new List<GridPosition> { target, dirPos };
+                if (chained.GetEffectSteps(origin, pair, out var steps)
+                    && EffectResolver.AffectsAny(new EffectContext(origin, this, targets: pair), steps, Effects))
+                    return true;
+            }
+            return false;
+        }
+        var targets = new List<GridPosition> { picked[0], target };
+        return chained.GetEffectSteps(origin, targets, out var stageSteps)
+               && EffectResolver.AffectsAny(new EffectContext(origin, this, targets: targets), stageSteps, Effects);
+    }
 
     public bool HasTarget(GridSource origin)
     {

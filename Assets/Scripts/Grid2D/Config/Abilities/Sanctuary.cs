@@ -6,7 +6,7 @@ public static partial class AbilityConfigs
     {
         Id = "Sanctuary",
         DisplayName = "Sanctuary",
-        Description = "All units within 2 squares have +1 Defense.",
+        Description = "All entities in surrounding squares and self have +1 Defense.",
         Auras = new List<StatusAura>
         {
             new()
@@ -18,11 +18,11 @@ public static partial class AbilityConfigs
                 {
                     Traversals = new List<GridTraversal>
                     {
-                        new()
+                        new GridTraversal
                         {
-                            Direction = GridDirection.Orthogonal,
+                            Direction = GridDirection.All,
                             Linear = false,
-                            MaxDistance = 2,
+                            MaxDistance = 1,
                             Passthrough = Occupant.Any
                         }
                     }

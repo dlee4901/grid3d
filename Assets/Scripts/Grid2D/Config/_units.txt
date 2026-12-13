@@ -15,21 +15,41 @@ Slime 2/1
 - clone 2 (orthogonal nonlinear 1) create a copy of this unit
 - absorb slime 1 (orthogonal nonlinear 1 target:Slime) absorb target, gain all of its statuses and STRENGTH 1 then kill target
 
+Pirate 2/3
+- move 1 (orthogonal nonlinear 3) traverse squares
+- cutlass slash 2 (orthogonal nonlinear 1) deal 2 damage
+- pistol shot 2 (orthogonal linear 3) deal 2 damage to first unit hit
+- x marks the spot 0/0 on game start, mark the furthest empty square in the line the pirate faces. if an ally reaches this square, they gain OCEAN'S BLESSING (5 STRENGTH, 5 DEFENSE)
+
 Rogue 2/3
-- move 1 (orthogonal nonlinear 4) traverse squares
-- knife stab 1 OPENER (orthogonal linear 1 target:entity) deal 4 damage
-- crossbow shot 1 OPENER (orthogonal linear 4 target:entity) deal 2 damage to first unit hit
+- move 1 (orthogonal nonlinear 4 passthru:entity) traverse squares
+- exposing shot 2 OPENER (orthogonal linear 3 target:entity) deal 1 damage to first unit hit and apply DEFENSE -1
+- bola snare 2 OPENER (orthogonal linear 3 target:entity) deal 1 damage to first unit hit and apply ROOT 2
+- adaptable 0/ ignore terrain effects
 
 Assassin 3/3
-- move 1 (orthogonal nonlinear 3 passthru:unit) traverse squares
+- move 1 (orthogonal nonlinear 4 passthru:unit) traverse squares
 - backstab 1 OPENER (orthogonal linear 1 target:entity) deal 4 damage. if hitting back of target, kill it instead
 - mark for death 2 (orthogonal nonlinear 4 passthru:unit target:unit) mark a target; when this unit deals ability damage to that target, kill it (only 1 target at a time, ends if this unit dies)
+- bloodlust 0/ when killing unit, gain SPEED 1
 
-Berserker 3/5
+Berserker 3/4
 - move 1 (orthogonal nonlinear 3) traverse squares
-- axe throw 2 (orthogonal linear 3 direction target:entity) deal 3 damage to first target hit. if target is adjacent, deal 5 damage instead and reduce cooldown by 1
-- snack 2 (self) gain STRENGTH 1
-- enrage 0/ when damage is taken, gain STRENGTH 1
+- double chop 2 (orthogonal linear 1 target:entity) deal 2 damage twice
+- axe throw 2 (orthogonal linear 3 direction target:entity) deal 2 damage to first target hit. if target is adjacent, deal +2 damage and reduce cooldown by 1
+- enrage 0/ on damage taken, gain STRENGTH 1, SPEED 1
+
+Barbarian 3/5
+- move 1 (orthogonal nonlinear 3) traverse squares
+- spinning charge 2 (orthogonal linear 1 direction passthru:entity) charge in direction (north linear 2) while dealing 2 damage to surrounding enemies and reducing their DEFENSE to 0.
+- axe sweep 2 (orthogonal linear 1 direction passthru:entity) deal 3 damage in an area (horizontal linear 1 target:entity) and push entities hit up to 2 squares back and reduce their DEFENSE to 0.
+- unstoppable 0/ cannot have negative SPEED or be ROOTED
+
+Bomber 3/3
+- move 1 (orthogonal nonlinear 3) traverse squares
+- throw bomb 3 (orthogonal nonlinear 2) throw a Bomb onto target square
+- detonate bomb 2 (orthogonal nonlinear 2 target:Bomb,self) set Bomb ticking counter to 0. if used on self, deal 4 damage to surrounding entities and self.
+- hidden bomb 0/ on death, drop a Bomb
 
 Cowboy 3/3
 - move 1 (orthogonal nonlinear 3) traverse squares
@@ -39,9 +59,9 @@ Cowboy 3/3
 
 Fire Mage 4/4
 - move 1 (orthogonal nonlinear 3) traverse squares
-- fireball 2 (orthogonal nonlinear 2 passthru:entity) deal 4 damage in an area (all nonlinear 1) and apply terrain BURNING 2 on empty squares
+- fireball 2 (orthogonal nonlinear 2 passthru:entity) deal 4 damage in an area (all nonlinear 1) and apply terrain BURNING 2
 - incinerate 2 (north linear 1 passthru:unit chain:(northcone nonlinear 2 passthru:unit)) (east linear 1 passthru:unit chain:(eastcone nonlinear 2 passthru:unit)) (south linear 1 passthru:unit chain:(southcone nonlinear 2 passthru:unit)) (west linear 1 passthru:unit chain:(westcone nonlinear 2 passthru:unit)) deal 4-2 damage based on distance. for each target, deal additional damage equal to BURN stacks it has.
-- blaze 0/0 each BURN stack increases damage dealt by 1 and deals 0 to this unit
+- blaze 0/0 each BURN stack increases STRENGTH by 1 and does not affect this unit.
 
 Lightning Mage 4/4
 - move 1 (orthogonal nonlinear 3) traverse squares
@@ -51,25 +71,63 @@ Lightning Mage 4/4
 
 Ice Mage 4/4
 - move 1 (orthogonal nonlinear 3) traverse squares
-- blizzard 3 (
-- freeze
-- 
+- blizzard 3 (orthogonal nonlinear 2) deal 1 damage in an area (all nonlinear 1) and apply terrain ICE
+- flash freeze 2 (orthogonal nonlinear 2) deal 1 damage in area. STUN 1 entities hit that have FROST
+- permafrost 0/0 each FROST stack increases STRENGTH by 1 and does not affect this unit. FROST stacks do not tick down for this unit.
+
+Water Mage 4/4
+- move 1 (orthogonal nonlinear 3) traverse squares
+- tidal wave 3 (orthogonal linear 1 direction passthru:entity) deal 1 damage in an area (north linear 3 width:1). apply terrain WET
+- bubble barrier 3 (orthogonal nonlinear 2 target:entity) grant target barrier. when barrier is broken or target dies, deal 1 damage to surrounding enemies and apply wet to current and surrounding squares. high tide applies to targeted unit while bubble barrier is active.
+- high tide 0/ when standing on WET terrain, +1 ATTACK, DEFENSE, SPEED
+
+Wind Mage 4/4
+- move:fly 1 (orthogonal nonlinear 3 passthru:unit) traverse squares while ignoring grounded terrain effects
+- wind blast 2 (orthogonal linear 1 direction passthru:entity) deal 2 damage in an area (horizontal linear 1 target:entity) and push entities up to 2 squares back
+- displace 2 (orthogonal nonlinear 2) select a unit, then select a direction to push the unit 1 square
+- tailwind 0/ surrounding allies and self have +1 SPEED
+
+Earth Mage 4/4
+- move 1 (orthogonal nonlinear 3) traverse squares
+- stone wall 3 (orthogonal nonlinear 2 passthru:entity) select a square, then select a direction to push entities in the 3x1 row perpendicular to the direction centered at the selected square, then summon Stones on empty squares
+- rolling boulder 2 (orthogonal linear 3 direction passthru:entity) deal 3 damage to the first entity hit, then summon a Stone where the projectile stopped
+- grounded 0/ cannot be pushed
+
+Monk 4/4
+- move 1 (orthogonal nonlinear 3 passthru:unit)
+- extended blow 1 (orthogonal linear 2) deal 3 damage in an area
+- meditate 2 (self) gain 3 BLOCK 
+- deflect 0/ (all nonlinear 1) if damage mitigated by block, deal mitigated damage amount to attacker in range
+
+Sniper 4/4 
+- move 1 (orthogonal nonlinear 2) traverse squares
+- sniper shot 2 (N linear 6 target:entity) if unit has READIED, deal 1 damage to first entity hit. lose READIED.
+- ready aim 1 (orthogonal linear 1 direction passthru:entity) face direction, gain READIED.
+- ready focus 0/0 on end turn, if unit has READIED, gain 1 stack. unit has +1 STRENGTH for each stack. after ability used, reset stacks to 0.
 
 Knight 4/5
 - move 1 (orthogonal nonlinear 3) traverse squares
-- sword slash 1 (orthogonal linear 1 direction passthru:entity) deal 4 damage in an area (horizontal linear 1 target:entity). lose SHIELD.
+- sword slash 1 (orthogonal linear 1 direction passthru:entity) deal 4 damage in an area (horizontal linear 1 target:entity).
 - shield bash 2 (orthogonal linear 1 direction) gain SHIELD and push adjacent target up to 2 squares then deal 1 damage to it
-- armored 0/ on game start, gain DEFENSE 1
+- armored 0/ unit has +1 DEFENSE
 
 Priest 5/4
 - move 1 (orthogonal nonlinear 3) traverse squares
-- bless 2 (orthogonal nonlinear 3) grant STRENGTH 1 to target
+- bless 2 (orthogonal nonlinear 3) grant STRENGTH +1 to target
 - purify 3 (orthogonal nonlinear 3) remove all debuffs from target
-- sanctuary 0/ (orthogonal nonlinear 2) all entities in range have DEFENSE 1
+- sanctuary 0/ (all nonlinear 1) all entities in range have +1 DEFENSE
 
-Druid 6/6
+Paladin 5/5
 - move 1 (orthogonal nonlinear 3) traverse squares
-- summon thorns 2 (orthogonal nonlinear 2 passthru:entity) apply terrain THORNS 3 in an area (all linear 1)
+- holy maul 2 (orthogonal linear 1) deal 5 damage and -1 STRENGTH to target
+- aegis 4 (orthogonal nonlinear 3) grant self and target BARRIER
+- retribution 0/ (orthogonal linear 1) when attacked, deal 3 damage to attacker if in range
+
+Druid 5/6
+- move 1 (orthogonal nonlinear 3) traverse squares
+- wild growth 2 (orthogonal nonlinear 2 passthru:entity) apply terrain THORNS in an area (all linear 1)
+- entangle 2 (orthogonal linear 3 passthru:entity) deal 2 damage AND ROOT all enemies
+- barkskin 0/ immune to thorns damage. at the end of turn, if on thorns, gain 3 BLOCK
  
 Necromancer 7/4
 - move 1 (orthogonal nonlinear 3) traverse squares
@@ -79,12 +137,12 @@ Necromancer 7/4
 
 Angel 9/9
 - move:fly 1 (orthogonal nonlinear 3 passthru:unit) traverse squares while ignoring grounded terrain effects
-- smite 3 (orthogonal nonlinear 1) kill a unit
-- divine blessing 3 (horizontal linear 1 target:area) grant STRENGTH 2 and SPEED 1 to targets
+- divine smite 3 (orthogonal nonlinear 1) kill target unit
+- heavenly blessing 3 (horizontal linear 1 target:area) grant STRENGTH 2 and SPEED 1 to targets
 - guardian angel 0/2 (orthogonal nonlinear 4 passthru:all) when an ally in range dies, revive it with 1 health
 
 Devil 9/9
 - move:fly 1 (orthogonal nonlinear 3 passthru:unit) traverse squares while ignoring grounded terrain effects
 - triple skewer 2 (north linear 2) deal 2 damage to all units 3 times
 - mind control 3 (horizontal linear 1) take control of a unit
-- hellfire trail 0/ when this unit moves, apply BURNING 3 to empty squares it leaves
+- hellfire trail 0/ when this unit moves, apply BURNING to empty squares it leaves

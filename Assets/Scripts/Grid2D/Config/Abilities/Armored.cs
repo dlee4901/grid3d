@@ -6,11 +6,14 @@ public static partial class AbilityConfigs
     {
         Id = "Armored",
         DisplayName = "Armored",
-        Description = "Take 1 less damage from abilities.",
-        Trigger = new Trigger { On = GameEvent.DamageTaken, When = Is.AbilityDamage },
-        Effects = new List<AbilityEffect>
+        Description = "This unit has +1 Defense.",
+        Auras = new List<StatusAura>
         {
-            new ModifyDamageEffect { Amount = -1 }
+            new()
+            {
+                Status = "Defense",
+                Amount = 1
+            }
         }
     };
 }

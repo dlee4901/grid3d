@@ -5,6 +5,7 @@ public static partial class UnitConfigs
     public static readonly EntityConfig Samurai = new()
     {
         Id = "Samurai",
+        DisplayName = "Samurai",
         Cost = 1,
         Health = 1,
         Abilities = new List<string> {"MoveStraight3Step"}

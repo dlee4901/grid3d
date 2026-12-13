@@ -52,4 +52,9 @@ public class Entity : INameId
     {
         Position = position;
     }
+
+    internal void SetFacing(GridDirectionFacing facing)
+    {
+        Facing = facing;
+    }
 }

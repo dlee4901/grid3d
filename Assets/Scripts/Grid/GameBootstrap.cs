@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 public class GameBootstrap : LoggableBehaviour
@@ -48,7 +50,14 @@ public class GameBootstrap : LoggableBehaviour
 
     private SavedTeam LoadTeam(string id, GridDefinition definition)
     {
-        var saved = JsonHandler.LoadData<SavedTeam>(id);
+        var fileId = SavedTeam.FileIdOf(definition.Id, id);
+        if (!JsonHandler.Exists(fileId) && JsonHandler.Exists(id)) fileId = id;
+        var saved = JsonHandler.LoadData<SavedTeam>(fileId);
+        if (!string.Equals(saved.Id, id, StringComparison.Ordinal))
+        {
+            saved = new SavedTeam(id, saved.MapId, saved.Units);
+            JsonHandler.SaveData(saved.FileId, saved);
+        }
         if (saved.Validate(definition) is { } issue) LogError($"Team '{saved.Id}': {issue}");
         return saved;
     }
@@ -95,8 +104,10 @@ public class GameBootstrap : LoggableBehaviour
         foreach (var id in spawnable)
         {
             if (!IdRegistry<EntityConfig>.TryGet(id, out var entityConfig)) continue;
-            if (!IdRegistry<EntityAssets>.TryGet(id, out _))
-                LogWarning($"Entity '{id}' has no EntityAssets (no model/sprite)");
+            if (!IdRegistry<EntityAssets>.TryGet(id, out var assets))
+                LogError($"Entity '{id}' has no EntityAssets (no model/sprite)");
+            else if (assets.Model3D == null)
+                LogError($"Entity '{id}' is missing Model3D");
             foreach (var abilityId in entityConfig.Abilities)
                 if (!IdRegistry<AbilityVisuals>.TryGet(abilityId, out _)) LogError($"Ability '{abilityId}' on '{id}' has no AbilityVisuals (no icon)");
         }
@@ -111,6 +122,19 @@ public class GameBootstrap : LoggableBehaviour
         RegistryManager.Register(_statusAssets);
         RegistryManager.Register(_abilityVisuals);
         RegistryManager.Register(_terrainAssets);
+        ValidateEntityModels();
+    }
+
+    private void ValidateEntityModels()
+    {
+        foreach (var field in typeof(UnitConfigs).GetFields(BindingFlags.Public | BindingFlags.Static))
+        {
+            if (field.GetValue(null) is not EntityConfig config) continue;
+            if (!IdRegistry<EntityAssets>.TryGet(config.Id, out var assets))
+                LogError($"Entity '{config.Id}' has no EntityAssets");
+            else if (assets.Model3D == null)
+                LogError($"Entity '{config.Id}' is missing Model3D");
+        }
     }
 
     public static void RegisterGameContent()

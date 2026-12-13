@@ -10,7 +10,7 @@ public static partial class AbilityConfigs
         Cooldown = 2,
         Effects = new List<AbilityEffect>
         {
-            new TerrainEffect { Relation = Occupant.Any, Terrain = TerrainType.Thorns, Rounds = 3 }
+            new TerrainEffect { Relation = Occupant.Any, Terrain = TerrainType.Thorns }
         },
         Targeting = new PositionTargeting
         {

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,6 +21,7 @@ public class Counter : MonoBehaviour
     [SerializeField] private Color32 _cooldownColor = new(255, 255, 255, 255);
 
     [SerializeField] private Color32 _dimmedTint = new(128, 128, 128, 255);
+    private readonly List<Graphic> _graphics = new();
 
 #if UNITY_EDITOR
     private void OnValidate() => ApplyStyle();
@@ -46,7 +48,8 @@ public class Counter : MonoBehaviour
     public void SetDimmed(bool dimmed)
     {
         var tint = dimmed ? (Color)_dimmedTint : Color.white;
-        foreach (var graphic in GetComponentsInChildren<Graphic>()) graphic.canvasRenderer.SetColor(tint);
+        GetComponentsInChildren(_graphics);
+        for (var i = 0; i < _graphics.Count; i++) _graphics[i].canvasRenderer.SetColor(tint);
     }
 
     private void ApplyStyle()

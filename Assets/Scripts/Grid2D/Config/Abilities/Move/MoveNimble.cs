@@ -6,11 +6,11 @@ public static partial class AbilityConfigs
     {
         Id = "MoveNimble",
         DisplayName = "Nimble Move",
-        Description = "Move 4 squares.",
+        Description = "Move 4 squares, passing through units.",
         Effects = new List<AbilityEffect>
         {
             new MoveEffect()
         },
-        Targeting = OrthogonalSteps(4)
+        Targeting = OrthogonalSteps(4, Occupant.Any)
     };
 }

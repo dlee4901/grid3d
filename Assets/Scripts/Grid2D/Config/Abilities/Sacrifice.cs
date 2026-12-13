@@ -13,7 +13,8 @@ public static partial class AbilityConfigs
             new StatusEffect
             {
                 Relation = Occupant.Units & ~Occupant.Self,
-                Status = "Sacrifice"
+                Status = "SacrificeStatus",
+                DescriptionToken = "Sacrifice"
             }
         },
         Targeting = new PositionTargeting
@@ -40,7 +41,7 @@ public static partial class StatusConfigs
 {
     public static readonly StatusConfig Sacrifice = new()
     {
-        Id = "Sacrifice",
+        Id = "SacrificeStatus",
         DisplayName = "Sacrifice",
         Description = "When this unit would take damage, the unit that cast Sacrifice takes it instead. Ends if that unit dies.",
         Counter = StatusCounter.None,

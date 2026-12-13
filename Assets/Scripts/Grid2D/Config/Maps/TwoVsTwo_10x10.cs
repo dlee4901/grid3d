@@ -5,6 +5,7 @@ public static partial class MapConfigs
     public static readonly GridDefinition TwoVsTwo_10x10 = new()
     {
         Id = "2v2_10x10",
+        DisplayName = "2v2 10x10",
         X = 10,
         Y = 10,
         Format = MatchFormat.TwoVsTwo,

@@ -34,24 +34,6 @@ Boxer
 - Knockout
 - Footwork
 
-Caveman
-- Club Smash
-- Rock Throw
-- Ground Slam
-- Roar
-- Thick Skull
-- Charge
-- Stomp
-
-Chef
-- Cleaver Chop
-- Flambé
-- Boiling Pot
-- Feast
-- Spice Toss
-- Tenderize
-- Hot Pan
-
 Cowboy
 - Quickdraw
 - Six-Shooter
@@ -79,15 +61,6 @@ Druid
 - Living Vines
 - Nature's Wrath
 
-Farmer
-- Pitchfork Jab
-- Hay Bale
-- Scythe Sweep
-- Scarecrow
-- Sow Seeds
-- Harvest
-- Trample
-
 Fire Mage
 - Fireball
 - Incinerate
@@ -105,15 +78,6 @@ Ice Mage
 - Permafrost
 - Freeze
 - Glacial Spike
-
-King
-- Royal Decree
-- Rally
-- Sovereign's Strike
-- Crown Guard
-- Execute
-- Iron Will
-- Tax
 
 Knight
 - Sword Slash
@@ -178,15 +142,6 @@ Priest
 - Benediction
 - Condemn
 
-Queen
-- Checkmate
-- Royal Command
-- Imperial Strike
-- Gambit
-- Sovereign Aura
-- Grand Sweep
-- Reign
-
 Rogue
 - Knife Stab
 - Crossbow Shot
@@ -231,15 +186,6 @@ Sniper
 - Camouflage
 - Suppressing Fire
 - Steady Aim
-
-Turret
-- Shoot
-- Upgrade Level
-- Overclock
-- Lock On
-- Barrage
-- Piercing Round
-- Self-Destruct
 
 Vampire
 - Blood Bite

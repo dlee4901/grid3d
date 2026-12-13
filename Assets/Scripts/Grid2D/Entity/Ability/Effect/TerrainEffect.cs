@@ -1,7 +1,8 @@
 public sealed class TerrainEffect : AbilityEffect
 {
+    public const int DurationRounds = 3;
+
     public TerrainType Terrain { get; init; }
-    public int Rounds { get; init; } = 2;
 
     protected override string DefaultDescriptionToken => Terrain.ToString();
 
@@ -13,5 +14,5 @@ public sealed class TerrainEffect : AbilityEffect
 
     internal override void Apply(in EffectContext ctx) => ctx.State.SetTerrain(ctx.Position, Terrain, Turns(ctx.State));
 
-    private int Turns(GridState state) => Terrain == TerrainType.Plain ? 0 : Rounds * state.Definition.PlayerCount;
+    private int Turns(GridState state) => Terrain == TerrainType.Plain ? 0 : DurationRounds * state.Definition.PlayerCount;
 }

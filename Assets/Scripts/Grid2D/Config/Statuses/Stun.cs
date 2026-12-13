@@ -6,7 +6,8 @@ public static partial class StatusConfigs
     {
         Id = "Stun",
         DisplayName = "Stun",
-        Description = "This unit cannot use abilities. At the end of this unit's turn, lose one stack.",
+        Description = "This unit cannot use abilities. Removed at the end of this unit's turn.",
+        Counter = StatusCounter.None,
         Polarity = StatusPolarity.Debuff,
         PreventsAct = true,
         Trigger = new Trigger

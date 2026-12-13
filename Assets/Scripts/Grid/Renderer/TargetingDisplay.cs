@@ -41,19 +41,22 @@ public class TargetingDisplay
         }
         _highlights.Highlight(snapshot.Selectable, HighlightType.PossibleTargets);
         _highlights.Highlight(snapshot.Valid, HighlightType.AvailableTargets);
-        if (targeting is DirectionTargeting) _highlights.DirectionChevrons(snapshot.Valid);
+        var prior = snapshot.TargetCount >= targeting.PickCount
+            ? snapshot.Targets.Take(snapshot.TargetCount - 1).ToList()
+            : snapshot.Targets;
+        if (targeting.IsDirectionStage(prior)) _highlights.DirectionChevrons(snapshot.Valid);
         if (snapshot.NextSteps != null) _highlights.DirectionChevrons(snapshot.NextSteps);
         if (snapshot.TargetCount == 0)
         {
             _manager.ClearPreview();
             return;
         }
-        if (targeting.GetEffectSteps(snapshot.Source, snapshot.LastTarget, out var area))
+        if (targeting.GetEffectSteps(snapshot.Source, snapshot.Targets.ToList(), out var area))
         {
             if (targeting is DirectionTargeting { MaxHits: > 0 }) ShowProjectiles(snapshot.Source.Position, area);
             else _highlights.Highlight(area, HighlightType.EffectArea);
         }
-        if (snapshot.TargetCount != targeting.Targets
+        if (snapshot.TargetCount != targeting.PickCount
             || !_manager.Preview(seat => AbilityCommand.From(seat, snapshot.Ability.Id, snapshot.Source.Position, snapshot.Targets,
                                                              snapshot.Path, autoEndTurn: _manager.AutoEndTurn)))
         {

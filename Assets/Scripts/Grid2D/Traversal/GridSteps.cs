@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 public struct GridStep : IEquatable<GridStep>
 {
@@ -127,7 +126,7 @@ public class GridSteps
     
     public HashSet<GridPosition> GetPositions(int index=0)
     {
-        return _positions[index].Keys.ToHashSet();
+        return new HashSet<GridPosition>(_positions[index].Keys);
     }
     
     public Dictionary<GridDirection, HashSet<GridStep>> GetDirectionMap(int index=0)

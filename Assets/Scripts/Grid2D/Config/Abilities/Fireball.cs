@@ -6,28 +6,29 @@ public static partial class AbilityConfigs
     {
         Id = "Fireball",
         DisplayName = "Fireball",
-        Description = "Deal {Damage} damage and apply {Burning} to empty squares in an area.",
-        Effects = new List<AbilityEffect>()
+        Cooldown = 2,
+        Description = "Deal {Damage} damage and apply {Burning} in an area.",
+        Effects = new List<AbilityEffect>
         {
-            new DamageEffect()
+            new DamageEffect
             {
                 Relation = Occupant.Units & ~Occupant.Self,
-                Amount = 3,
+                Amount = 4,
                 Area = true
             },
-            new TerrainEffect()
+            new TerrainEffect
             {
-                Relation = Occupant.Empty,
+                Relation = Occupant.Any,
                 Terrain = TerrainType.Burning
             }
         },
-        Targeting = new PositionTargeting()
+        Targeting = new PositionTargeting
         {
-            EffectArea = new GridSelection()
+            EffectArea = new GridSelection
             {
-                Traversals = new List<GridTraversal>()
+                Traversals = new List<GridTraversal>
                 {
-                    new GridTraversal()
+                    new GridTraversal
                     {
                         Direction = GridDirection.All,
                         Linear = false,
@@ -36,11 +37,11 @@ public static partial class AbilityConfigs
                     }
                 }
             },
-            SelectableArea = new GridSelection()
+            SelectableArea = new GridSelection
             {
-                Traversals = new List<GridTraversal>()
+                Traversals = new List<GridTraversal>
                 {
-                    new GridTraversal()
+                    new GridTraversal
                     {
                         Direction = GridDirection.Orthogonal,
                         Linear = false,

@@ -26,6 +26,7 @@ public sealed class GridState
     private readonly Entity[] _entities;
     private readonly TerrainType[] _terrain;
     private readonly int[] _terrainTurns;
+    private readonly bool[] _treasureMarks;
     private readonly int[] _timeMs;
     private readonly int[] _captureHolds;
     private readonly bool[] _eliminated;
@@ -49,6 +50,7 @@ public sealed class GridState
         _entities = new Entity[definition.Size];
         _terrain = (TerrainType[])definition.TerrainMap.Clone();
         _terrainTurns = (int[])definition.TerrainTurns.Clone();
+        _treasureMarks = new bool[definition.Size];
         _loadedTeams = new TeamData[PlayerSlots];
         _captureHolds = new int[PlayerSlots];
         _eliminated = new bool[PlayerSlots];
@@ -169,11 +171,27 @@ public sealed class GridState
             if (entity.TryGetComponent<ControlComponent>(out var control) && control.PlayerController == ActivePlayer)
                 Triggers.Emit(new TriggerEvent(GameEvent.TurnEnd, entity));
         Triggers.Resolve();
+        ApplyTurnEndTerrain(ActivePlayer);
+        ClearTriggeredStatuses();
         TickTerrain();
         CheckEliminations();
         if (IsGameOver) return;
         PromoteCaptureZoneUnits(ActivePlayer);
         BeginTurn(NextPlayer(ActivePlayer));
+    }
+
+    private void ClearTriggeredStatuses()
+    {
+        foreach (var entity in new List<Entity>(ResolutionOrder.Entities))
+        {
+            if (!entity.TryGetComponent<StatusComponent>(out var statuses)) continue;
+            for (var i = statuses.Statuses.Count - 1; i >= 0; i--)
+            {
+                var status = statuses.Statuses[i];
+                if (!status.Config.ExpireAfterTriggered || status.Param == 0) continue;
+                ApplyStatus(entity, status.Config, -status.Count);
+            }
+        }
     }
 
     private void PromoteCaptureZoneUnits(int player)
@@ -230,24 +248,94 @@ public sealed class GridState
 
     public int GetSpawnPlayer(GridPosition position) => Definition.GetSpawnPlayer(position);
 
+    public bool HasTreasureMark(GridPosition position) => position.IsValid() && _treasureMarks[position.Dim1];
+
+    internal void SetTreasureMark(GridPosition position, bool marked)
+    {
+        if (!position.IsValid()) return;
+        _treasureMarks[position.Dim1] = marked;
+    }
+
+    private void TryClaimTreasure(Entity entity, GridPosition position)
+    {
+        if (!position.IsValid() || !_treasureMarks[position.Dim1]) return;
+        _treasureMarks[position.Dim1] = false;
+        if (IdRegistry<StatusConfig>.TryGet("Strength", out var strength)) ApplyStatus(entity, strength, 5);
+        if (IdRegistry<StatusConfig>.TryGet("Defense", out var defense)) ApplyStatus(entity, defense, 5);
+    }
+
+    internal bool IsUnmovable(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
+        foreach (var ability in abilities.List)
+            if (ability.Config.Unmovable) return true;
+        return false;
+    }
+
+    internal bool IgnoresFrost(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
+        foreach (var ability in abilities.List)
+            if (ability.Config.IgnoresFrost) return true;
+        return false;
+    }
+
+    private static bool IgnoresTerrain(Entity entity, TerrainType terrain)
+    {
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
+        foreach (var ability in abilities.List)
+            if (ability.Config.IgnoresTerrain || ability.Config.ImmuneTerrain == terrain) return true;
+        return false;
+    }
+
+    private static bool PreventsRoot(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
+        foreach (var ability in abilities.List)
+            if (ability.Config.PreventRoot) return true;
+        return false;
+    }
+
+    private static bool PreventsNegativeSpeed(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
+        foreach (var ability in abilities.List)
+            if (ability.Config.PreventNegativeSpeed) return true;
+        return false;
+    }
+
     private void ApplyTerrainAt(GridPosition position, bool flying = false)
     {
-        if (!IdRegistry<TerrainConfig>.TryGet(_terrain[position.Dim1].ToString(), out var config) || config.AppliesOnLeave) return;
+        var terrain = _terrain[position.Dim1];
+        if (!IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config) || config.AppliesOnLeave || config.AppliesOnTurnEnd) return;
         if (flying && config.Grounded) return;
-        ApplyTerrainEffects(config, position);
+        ApplyTerrainEffects(config, position, terrain);
     }
 
     private void ApplyLeftTerrain(TerrainType left, GridPosition position, bool flying = false)
     {
         if (!IdRegistry<TerrainConfig>.TryGet(left.ToString(), out var config) || !config.AppliesOnLeave) return;
         if (flying && config.Grounded) return;
-        ApplyTerrainEffects(config, position);
+        ApplyTerrainEffects(config, position, left);
     }
 
-    private void ApplyTerrainEffects(TerrainConfig config, GridPosition position)
+    private void ApplyTurnEndTerrain(int player)
+    {
+        var entities = new List<Entity>(ResolutionOrder.Entities);
+        foreach (var entity in entities)
+        {
+            if (GetEntity(entity.Position) != entity) continue;
+            if (!entity.TryGetComponent<ControlComponent>(out var control) || control.PlayerController != player) continue;
+            var terrain = _terrain[entity.Position.Dim1];
+            if (!IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config) || !config.AppliesOnTurnEnd) continue;
+            ApplyTerrainEffects(config, entity.Position, terrain);
+        }
+    }
+
+    private void ApplyTerrainEffects(TerrainConfig config, GridPosition position, TerrainType terrain)
     {
         var entity = GetEntity(position);
-        if (entity == null) return;
+        if (entity == null || IgnoresTerrain(entity, terrain)) return;
         var steps = new GridSteps();
         steps.Add(new GridStep(position, GridDirection.All, 0));
         EffectResolver.Run(new EffectContext(new GridSource(this, position, entity), null), steps, config.Effects);
@@ -255,11 +343,17 @@ public sealed class GridState
 
     private void TickTerrain()
     {
+        var changed = false;
         for (var i = 0; i < _terrain.Length; i++)
         {
             if (_terrainTurns[i] <= 0) continue;
-            if (--_terrainTurns[i] == 0) _terrain[i] = TerrainType.Plain;
+            if (--_terrainTurns[i] == 0)
+            {
+                _terrain[i] = TerrainType.Plain;
+                changed = true;
+            }
         }
+        if (changed) RefreshAuras();
     }
 
     private void TickCooldowns(int player)
@@ -377,13 +471,69 @@ public sealed class GridState
     internal void SetTerrain(GridPosition position, TerrainType terrain, int turns)
     {
         if (!position.IsValid()) return;
-        var hasConfig = IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config);
+        var existing = _terrain[position.Dim1];
+        var existingTurns = _terrainTurns[position.Dim1];
+        var nextTurns = ResolveTerrain(existing, existingTurns, terrain, turns, Definition.PlayerCount, out var next);
+        var hasConfig = IdRegistry<TerrainConfig>.TryGet(next.ToString(), out var config);
         if (hasConfig && config.EmptyOnly && _entities[position.Dim1] != null) return;
-        var refresh = _terrain[position.Dim1] == terrain;
-        _terrain[position.Dim1] = terrain;
-        _terrainTurns[position.Dim1] = terrain == TerrainType.Plain ? 0
-            : refresh ? System.Math.Max(_terrainTurns[position.Dim1], turns) : turns;
+        _terrain[position.Dim1] = next;
+        _terrainTurns[position.Dim1] = nextTurns;
+        RefreshAuras();
         if (hasConfig && config.AppliesOnPlace) ApplyTerrainAt(position);
+    }
+
+    private static int ResolveTerrain(TerrainType existing, int existingTurns, TerrainType incoming, int incomingTurns, int roundTurns, out TerrainType result)
+    {
+        if (incoming == TerrainType.Plain)
+        {
+            result = TerrainType.Plain;
+            return 0;
+        }
+        if (existing == TerrainType.Plain)
+        {
+            result = incoming;
+            return incomingTurns;
+        }
+        if (existing == incoming)
+        {
+            result = incoming;
+            return System.Math.Max(existingTurns, incomingTurns);
+        }
+        if (MatchesPair(existing, incoming, TerrainType.Wet, TerrainType.Burning)
+            || MatchesPair(existing, incoming, TerrainType.Thorns, TerrainType.Burning))
+        {
+            result = TerrainType.Plain;
+            return 0;
+        }
+        if (MatchesPair(existing, incoming, TerrainType.Freezing, TerrainType.Burning))
+        {
+            result = TerrainType.Wet;
+            return incomingTurns;
+        }
+        if (MatchesPair(existing, incoming, TerrainType.Freezing, TerrainType.Wet))
+        {
+            result = TerrainType.Freezing;
+            var baseTurns = existing == TerrainType.Freezing ? existingTurns : incomingTurns;
+            return baseTurns > 0 ? baseTurns + roundTurns : 0;
+        }
+        if (MatchesPair(existing, incoming, TerrainType.Thorns, TerrainType.Wet))
+        {
+            result = TerrainType.Thorns;
+            var baseTurns = existing == TerrainType.Thorns ? existingTurns : incomingTurns;
+            return baseTurns > 0 ? baseTurns + roundTurns : 0;
+        }
+        if (MatchesPair(existing, incoming, TerrainType.Thorns, TerrainType.Freezing))
+        {
+            result = TerrainType.Freezing;
+            return existing == TerrainType.Freezing ? existingTurns : incomingTurns;
+        }
+        result = incoming;
+        return incomingTurns;
+    }
+
+    private static bool MatchesPair(TerrainType a, TerrainType b, TerrainType first, TerrainType second)
+    {
+        return (a == first && b == second) || (a == second && b == first);
     }
 
     public int GetTerrainTurns(GridPosition position) => position.IsValid() ? _terrainTurns[position.Dim1] : 0;
@@ -473,7 +623,8 @@ public sealed class GridState
         entity.SetPosition(position);
         ResolutionOrder.Add(entity);
         RefreshAuras();
-        ApplyTerrainAt(position);
+        TryClaimTreasure(entity, position);
+        if (GetEntity(position) == entity) ApplyTerrainAt(position);
         return true;
     }
     
@@ -498,7 +649,8 @@ public sealed class GridState
         }
         _moves.Add(new EntityMove(entity.Uid, from, targetPosition, teleport, forced, forceSource));
         RefreshAuras();
-        ApplyLeftTerrain(left, targetPosition, flying);
+        TryClaimTreasure(entity, targetPosition);
+        if (GetEntity(targetPosition) == entity) ApplyLeftTerrain(left, targetPosition, flying);
         if (GetEntity(targetPosition) == entity) ApplyTerrainAt(targetPosition, flying);
         if (!forced) Triggers.Emit(new TriggerEvent(GameEvent.TileLeft, entity, position: startPosition));
         return true;
@@ -516,6 +668,13 @@ public sealed class GridState
     internal void ApplyStatus(Entity holder, StatusConfig config, int amount, int param = 0)
     {
         if (!holder.TryGetComponent<StatusComponent>(out var statuses)) return;
+        if (config.Id == "Root" && amount > 0 && PreventsRoot(holder)) return;
+        if (config.Id == "Speed" && amount < 0 && PreventsNegativeSpeed(holder))
+        {
+            var currentBase = statuses.Find(config)?.Base ?? 0;
+            if (currentBase <= 0) return;
+            if (currentBase + amount < 0) amount = -currentBase;
+        }
         if (config.OnePerSource && amount > 0)
             foreach (var other in _entities)
             {
@@ -523,7 +682,9 @@ public sealed class GridState
                 var existing = otherStatuses.Find(config);
                 if (existing != null && existing.Param == param) otherStatuses.Remove(existing);
             }
-        if (!statuses.Apply(config, amount, param) || config.OnExpire.Count == 0 || GetEntity(holder.Position) != holder) return;
+        var expired = statuses.Apply(config, amount, param);
+        RefreshAuras();
+        if (!expired || config.OnExpire.Count == 0 || GetEntity(holder.Position) != holder) return;
         var steps = new GridSteps();
         steps.Add(new GridStep(holder.Position, GridDirection.All, 0));
         EffectResolver.Run(new EffectContext(new GridSource(this, holder.Position, holder), null), steps, config.OnExpire);
@@ -547,34 +708,58 @@ public sealed class GridState
         return true;
     }
 
-    private void RefreshAuras()
+    internal void RefreshAuras()
     {
         foreach (var entity in ResolutionOrder.Entities)
             if (entity.TryGetComponent<StatusComponent>(out var statuses)) statuses.ClearAuras();
 
         foreach (var source in ResolutionOrder.Entities)
         {
-            if (!source.TryGetComponent<AbilityComponent>(out var abilities)) continue;
-            foreach (var ability in abilities.List)
+            if (source.TryGetComponent<AbilityComponent>(out var abilities))
             {
-                if (ability.Config.Auras.Count == 0) continue;
-                foreach (var aura in ability.Config.Auras)
+                foreach (var ability in abilities.List)
                 {
-                    if (aura.Area == null || !IdRegistry<StatusConfig>.TryGet(aura.Status, out var statusConfig)) continue;
-                    var steps = aura.Area.GetGridSteps(new GridSource(this, source.Position, source));
-                    foreach (var pos in steps.GetPositions())
-                    {
-                        var target = GetEntity(pos);
-                        if (target == null || (aura.Relation & Occupants.Of(source, target)) == 0) continue;
-                        if (target.TryGetComponent<StatusComponent>(out var targetStatuses))
-                            targetStatuses.AddAura(statusConfig, ability.Id, aura.Amount);
-                    }
+                    if (ability.Config.Auras.Count == 0) continue;
+                    foreach (var aura in ability.Config.Auras) ApplyAura(source, ability.Id, aura);
+                }
+            }
+            if (source.TryGetComponent<StatusComponent>(out var statuses))
+            {
+                foreach (var status in statuses.Statuses)
+                {
+                    if (status.Config.Auras.Count == 0) continue;
+                    foreach (var aura in status.Config.Auras) ApplyAura(source, status.Id, aura);
                 }
             }
         }
 
         foreach (var entity in ResolutionOrder.Entities)
             if (entity.TryGetComponent<StatusComponent>(out var statuses)) statuses.PruneEmpty();
+    }
+
+    private void ApplyAura(Entity source, string sourceId, StatusAura aura)
+    {
+        if (!IdRegistry<StatusConfig>.TryGet(aura.Status, out var statusConfig)) return;
+        var ctx = new EffectContext(new GridSource(this, source.Position, source), null);
+        if (!aura.When.Eval(ctx)) return;
+        var amount = aura.Amount.Eval(ctx);
+        if (amount == 0) return;
+        if (aura.Area == null)
+        {
+            if (statusConfig.Id == "Speed" && amount < 0 && PreventsNegativeSpeed(source)) return;
+            if (source.TryGetComponent<StatusComponent>(out var sourceStatuses))
+                sourceStatuses.AddAura(statusConfig, sourceId, amount);
+            return;
+        }
+        var steps = aura.Area.GetGridSteps(new GridSource(this, source.Position, source));
+        foreach (var pos in steps.GetPositions())
+        {
+            var target = GetEntity(pos);
+            if (target == null || (aura.Relation & Occupants.Of(source, target)) == 0) continue;
+            if (statusConfig.Id == "Speed" && amount < 0 && PreventsNegativeSpeed(target)) continue;
+            if (target.TryGetComponent<StatusComponent>(out var targetStatuses))
+                targetStatuses.AddAura(statusConfig, sourceId, amount);
+        }
     }
 
     private void ClearSourceStatuses(int sourceUid)
@@ -620,6 +805,7 @@ public sealed class GridState
         {
             hash.Add((int)_terrain[i]);
             hash.Add(_terrainTurns[i]);
+            hash.Add(_treasureMarks[i]);
         }
         hash.Add(ResolutionOrder.Entities.Count);
         foreach (var entity in ResolutionOrder.Entities) hash.Add(entity.Position.Dim1);

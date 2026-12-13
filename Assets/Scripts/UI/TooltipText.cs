@@ -61,8 +61,10 @@ public static class TooltipText
         if (status.Config.Param == StatusParam.SourceUid)
         {
             var source = state.GetEntityByUid(status.Param);
-            if (source != null) content.Body = $"{Kind($"From {source.Id}")}\n{content.Body}";
+            if (source != null) content.Body = $"{Kind($"From {DisplayNames.Of(source)}")}\n{content.Body}";
         }
+        if (status.Config.ExpireAfterTriggered && status.Param != 0)
+            content.Body = $"{Kind("Active — clears at end of turn")}\n{content.Body}";
         if (status.Auras.Count > 0)
         {
             var lines = new List<string>();
@@ -84,7 +86,7 @@ public static class TooltipText
 
     public static TooltipContent ForEntity(Entity entity)
     {
-        var content = new TooltipContent { Title = entity.Id, Body = Kind("Unit") };
+        var content = new TooltipContent { Title = DisplayNames.Of(entity), Body = Kind("Unit") };
         if (IdRegistry<EntityConfig>.TryGet(entity.Id, out var config) && config.Cost > 0) content.Cost = config.Cost;
         return content;
     }
@@ -120,18 +122,7 @@ public static class TooltipText
         return Link(id, LinkColor, keyword.ToString());
     }
 
-    private static TooltipContent TurnBreakdown(int rounds, int players, int turns)
-        => new()
-        {
-            Title = Count(turns, "turn"),
-            Body = $"{rounds}  {Plural(rounds, "round")}\n×{players}  {Plural(players, "player")}"
-        };
-
-    private static string Count(int count, string noun) => $"{count} {Plural(count, noun)}";
-
-    private static string Plural(int count, string noun) => count == 1 ? noun : noun + "s";
-
-    private static string Title(EffectConfig config) => config.DisplayName ?? config.Id;
+    private static string Title(EffectConfig config) => DisplayNames.Of(config);
 
     private static string Body(EffectConfig config, GridState state, Entity caster, TooltipContent content)
         => Descriptions.Replace(config.Description, token =>
@@ -142,11 +133,7 @@ public static class TooltipText
                 var id = $"tr:{terrainConfig.Id}";
                 terrainEffect.TryGetValueRange(state, out var turns, out _);
                 content.Links[id] = ForTerrain(terrainEffect.Terrain, state, turns);
-                var name = Link(id, LinkColor, terrainConfig.DisplayName ?? terrainConfig.Id);
-                if (turns <= 0) return name;
-                var turnsId = $"val:{token}";
-                content.Links[turnsId] = TurnBreakdown(terrainEffect.Rounds, state.Definition.PlayerCount, turns);
-                return $"{name} {Link(turnsId, LinkColor, turns.ToString())}";
+                return Link(id, LinkColor, DisplayNames.Of(terrainConfig));
             }
             if (caster != null && effect is DamageEffect damage && damage.Amount.TryGetConstant(out var baseAmount))
             {
@@ -162,7 +149,7 @@ public static class TooltipText
             {
                 var id = $"st:{statusConfig.Id}";
                 content.Links[id] = ForStatusConfig(statusConfig, state);
-                var label = statusConfig.DisplayName ?? statusConfig.Id;
+                var label = DisplayNames.Of(statusConfig);
                 var text = min == 0 && max == 0 ? label : $"{value} {label}";
                 return Link(id, LinkColor, text);
             }
@@ -180,8 +167,8 @@ public static class TooltipText
     private static string SourceName(string id)
     {
         if (id == null) return "Other";
-        if (IdRegistry<StatusConfig>.TryGet(id, out var status)) return status.DisplayName ?? status.Id;
-        if (IdRegistry<AbilityConfig>.TryGet(id, out var ability)) return ability.DisplayName ?? ability.Id;
+        if (IdRegistry<StatusConfig>.TryGet(id, out var status)) return DisplayNames.Of(status);
+        if (IdRegistry<AbilityConfig>.TryGet(id, out var ability)) return DisplayNames.Of(ability);
         return id;
     }
 
