@@ -19,6 +19,9 @@ public class PositionCube : LoggableBehaviour
     private Material _overlay;
     private bool _danger;
     private bool _captureZone;
+    private bool _spawnSquare;
+    private int _captureSide;
+    private int _viewerSide = 1;
     private Color? _unitEdge;
     private HighlightType? _highlight;
 
@@ -96,9 +99,34 @@ public class PositionCube : LoggableBehaviour
         ApplyFaceColors();
     }
 
+
+    public void SetSpawnSquare(bool spawnSquare)
+    {
+        if (_spawnSquare == spawnSquare) return;
+        _spawnSquare = spawnSquare;
+        ApplyFaceColors();
+    }
+
+    public void SetCaptureSide(int side, int viewerSide)
+    {
+        if (_captureSide == side && _viewerSide == viewerSide) return;
+        _captureSide = side;
+        _viewerSide = viewerSide;
+        ApplyFaceColors();
+    }
+
     private void ApplyFaceColors()
     {
-        _face.SetColor(TopColorId, _captureZone ? _palette.CaptureFace : _palette.TileFace);
+        Color topColor = _palette.TileFace;
+        if (_captureSide != 0)
+        {
+            topColor = _palette.TeamColorForSide(_captureSide, _viewerSide);
+        }
+        else if (_captureZone || _spawnSquare)
+        {
+            topColor = _palette.CaptureFace;
+        }
+        _face.SetColor(TopColorId, topColor);
         _face.SetColor(SideColorId, _palette.TileFace);
     }
 

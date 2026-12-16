@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Bomb
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Bomb
-  Model3D: {fileID: 0}
-  Model2D: {fileID: 0}
+  Model3D: {fileID: 7437511696708279243, guid: d0a7f408c5ebf4540a178bcf44e8aca5, type: 3}
+  Model2D: {fileID: 21300000, guid: 8b7a09d2e147f487f91dbc77c715ec9c, type: 3}

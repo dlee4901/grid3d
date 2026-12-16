@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: DoubleChop
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: DoubleChop
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 16dd24542473416e8914304353646625, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 5782538381737502286, guid: d9792b7e538234c8d8ebc286ad5961e9, type: 3}
+  VfxAnchor: 0

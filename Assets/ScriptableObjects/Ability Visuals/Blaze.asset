@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Blaze
   Icon: {fileID: 21300000, guid: 92dffeb918794b3988c3180185c6bd28, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 6206072929727905143, guid: 9ec7837a2460a47cf96fdfec51510bfd, type: 3}
+  VfxAnchor: 1

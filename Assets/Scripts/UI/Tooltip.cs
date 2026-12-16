@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public enum TooltipSide { Right, Left, Below }
+public enum TooltipSide { Right, Left, Below, Above, RightBottom }
 
 public class Tooltip : MonoBehaviour
 {
@@ -79,10 +79,12 @@ public class Tooltip : MonoBehaviour
         var topLeft = side switch
         {
             TooltipSide.Right => new Vector2(anchor.xMax + gap - inset, anchor.yMax + inset),
+            TooltipSide.RightBottom => new Vector2(anchor.xMax + gap - inset, anchor.yMin - inset + size.y),
             TooltipSide.Left => new Vector2(anchor.xMin - gap - size.x + inset, anchor.yMax + inset),
+            TooltipSide.Above => new Vector2(anchor.xMin - inset, anchor.yMax + gap + size.y - inset),
             _ => new Vector2(anchor.xMin - inset, anchor.yMin - gap + inset)
         };
-        if (side != TooltipSide.Below && topLeft.y - size.y < 0f) topLeft.y = anchor.yMin - inset + size.y;
+        if (side is TooltipSide.Right or TooltipSide.Left && topLeft.y - size.y < 0f) topLeft.y = anchor.yMin - inset + size.y;
         topLeft.x = Mathf.Clamp(topLeft.x, 0f, Mathf.Max(0f, Screen.width - size.x));
         topLeft.y = Mathf.Clamp(topLeft.y, Mathf.Min(size.y, Screen.height), Screen.height);
         Panel.position = topLeft;

@@ -134,8 +134,20 @@ public class GridRenderer : LoggableBehaviour
             {
                 var gridPosition = new GridPosition(GridState, (x, y));
                 if (!gridPosition.IsValid()) continue;
-                _positionCubes[gridPosition.Dim1] = Instantiate(_positionCubePrefab, CellCenter(gridPosition, -cubeHeight / 2f), Quaternion.identity, gameObject.transform);
-                _positionCubes[gridPosition.Dim1].SetCaptureZone(GridState.Definition.IsCaptureZone(gridPosition));
+                var cube = Instantiate(_positionCubePrefab, CellCenter(gridPosition, -cubeHeight / 2f), Quaternion.identity, gameObject.transform);
+                _positionCubes[gridPosition.Dim1] = cube;
+                var definition = GridState.Definition;
+                if (definition.HasPlayerCaptures)
+                {
+                    var capturePlayer = definition.GetCapturePlayer(gridPosition);
+                    var captureSide = capturePlayer > 0 ? definition.SideOf(capturePlayer) : 0;
+                    cube.SetCaptureSide(captureSide, _gridManager.ViewerSide);
+                    cube.SetSpawnSquare(definition.IsSpawnSquare(gridPosition));
+                }
+                else
+                {
+                    cube.SetCaptureZone(definition.IsCaptureZone(gridPosition));
+                }
             }
         }
         TilesLandedAt = Time.time;

@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Quickdraw
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Quickdraw
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 6e3094cde5cd4c9fa4f219665eecda67, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 2691115082639043585, guid: 636ab49e29b564fbcb8e3b17bab36970, type: 3}
+  VfxAnchor: 0

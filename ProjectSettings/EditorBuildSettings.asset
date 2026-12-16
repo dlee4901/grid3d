@@ -17,6 +17,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/TeamBuilderScene.unity
     guid: ce9a3e2a17204106884e52c516656b98
+  - enabled: 1
+    path: Assets/Scenes/GameSceneV2.unity
+    guid: 8f4c2a19d7e34b659102c8e7a5d3b421
+  - enabled: 1
+    path: Assets/Scenes/TeamBuilderSceneV2.unity
+    guid: 8f4c2a19d7e34b659102c8e7a5d3b422
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: da0b6c840362f45279630dfff3af32ea, type: 3}

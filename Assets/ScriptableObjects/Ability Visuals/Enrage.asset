@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Enrage
   Icon: {fileID: 21300000, guid: befc4ec00c0e47638bff8aa2af040394, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 3632439391103982536, guid: dccb54a8776cd45679149e19698a2f16, type: 3}
+  VfxAnchor: 1

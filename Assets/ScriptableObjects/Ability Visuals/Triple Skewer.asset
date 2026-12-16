@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Triple Skewer
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Triple Skewer
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: c749cdef2b534f649b62cd00df60729c, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 2728816789818582586, guid: 18a6d4b83081f4aafb8f66bd640261b0, type: 3}
+  VfxAnchor: 0

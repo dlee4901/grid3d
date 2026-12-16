@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: CutlassSlash
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: CutlassSlash
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 6be75faaa5d546d1be721e845d3338f5, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 5579779912412979129, guid: e4dda819e3dc24d649bcc7638abfb244, type: 3}
+  VfxAnchor: 0

@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: ExtendedBlow
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: ExtendedBlow
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: f886453d6fcb40d7abb229da9d3f1112, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 1607798137394869575, guid: 82021e0e46b54414f9f3b9acfd0aa8b1, type: 3}
+  VfxAnchor: 0

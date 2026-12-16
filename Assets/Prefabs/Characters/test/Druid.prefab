@@ -104,3 +104,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 2472325628639040057}
+  _abilities:
+  - AbilityKey: entangle
+    StateName: Ability0
+  - AbilityKey: summonthorns
+    StateName: Ability1
+  - AbilityKey: wildgrowth
+    StateName: Ability2

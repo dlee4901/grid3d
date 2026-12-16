@@ -65,11 +65,14 @@ public sealed class MatchSetup
         {
             if (!IdRegistry<EntityConfig>.TryGet(unit.UnitId, out var config)) return $"unknown unit '{unit.UnitId}'";
             if (config.Cost <= 0) return $"unit '{unit.UnitId}' cannot be drafted";
-            var gridPosition = new GridPosition(map.Shape, unit.Position);
-            if (!gridPosition.IsValid()) return $"position {unit.Position} is off the map";
-            if (map.GetSpawnPlayer(gridPosition) != seat)
-                return $"position {unit.Position} is not a seat {seat} spawn";
-            if (!occupied.Add(unit.Position)) return $"position {unit.Position} has more than one unit";
+            if (!map.RosterMode)
+            {
+                var gridPosition = new GridPosition(map.Shape, unit.Position);
+                if (!gridPosition.IsValid()) return $"position {unit.Position} is off the map";
+                if (map.GetSpawnPlayer(gridPosition) != seat)
+                    return $"position {unit.Position} is not a seat {seat} spawn";
+                if (!occupied.Add(unit.Position)) return $"position {unit.Position} has more than one unit";
+            }
             cost += config.Cost;
         }
         return cost > map.MaxTeamCost ? $"team cost {cost} exceeds {map.MaxTeamCost}" : null;

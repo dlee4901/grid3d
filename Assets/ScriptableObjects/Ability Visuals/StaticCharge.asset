@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: StaticCharge
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: StaticCharge
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: f5a0d0331aba48d8b6d13c620642e799, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 7055139445302717731, guid: 2abf23aa7b49243a3a430f2ddc630435, type: 3}
+  VfxAnchor: 1

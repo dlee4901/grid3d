@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Guardian Angel
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Guardian Angel
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 784a7defeaba473593ac3d3ef2929afd, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 4961165719758952875, guid: e28cb2848debf4aa8a7e8b898188e45f, type: 3}
+  VfxAnchor: 1

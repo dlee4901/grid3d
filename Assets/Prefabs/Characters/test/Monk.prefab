@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 791424769228787365}
+  _abilities:
+  - AbilityKey: extendedblow
+    StateName: Ability0
+  - AbilityKey: meditate
+    StateName: Ability1

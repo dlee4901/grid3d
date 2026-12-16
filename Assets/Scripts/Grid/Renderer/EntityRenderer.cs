@@ -5,6 +5,22 @@ using UnityEngine.UI;
 
 public class EntityRenderer : LoggableBehaviour
 {
+    private enum FlightPhase { None, Ascent, Cruise, Descent }
+
+    private readonly struct Waypoint
+    {
+        public Vector3 Position { get; }
+        public bool Flying { get; }
+        public bool Passing { get; }
+
+        public Waypoint(Vector3 position, bool flying = false, bool passing = false)
+        {
+            Position = position;
+            Flying = flying;
+            Passing = passing;
+        }
+    }
+
     private sealed class EntityView
     {
         public GameObject Model;
@@ -15,8 +31,13 @@ public class EntityRenderer : LoggableBehaviour
         public float Height;
         public GridPosition Cell;
         public bool PreviewMoved;
-        public readonly Queue<Vector3> Waypoints = new();
+        public readonly Queue<Waypoint> Waypoints = new();
         public float MoveStartTime;
+        public bool Flying;
+        public bool Passing;
+        public FlightPhase Flight;
+        public float FlightTime;
+        public float FlightHeight;
         public bool ForcedMove;
         public bool ForcedStaggerPending;
         public Quaternion? ForcedFacing;
@@ -45,15 +66,21 @@ public class EntityRenderer : LoggableBehaviour
     [SerializeField] private float _secondsPerCell = 0.1f;
     [SerializeField] private float _moveSmoothTime = 0.08f;
     [SerializeField] private float _previewMoveDelay = 1f;
+    [SerializeField] private float _flyHeight = 1.5f;
+    [SerializeField] private float _flyAscentSeconds = 0.3f;
+    [SerializeField] private float _flyDescentSeconds = 0.3f;
+    [SerializeField] private float _flySecondsPerCell = 0.18f;
     [SerializeField] private float _turnSmoothTime = 0.12f;
     [SerializeField] private float _castFacingHold = 0.5f;
     [SerializeField] private float _dropHeight = 2f;
     [SerializeField] private float _dropGravity = 30f;
     [SerializeField] private float _dropStagger = 0.05f;
     [SerializeField] private float _deathHoldSeconds = 0.35f;
+    [SerializeField] private Color32 _shadowColor = new(14, 16, 26, 115);
 
     private readonly Dictionary<int, EntityView> _views = new();
     private readonly List<(GameObject Model, float DestroyAt)> _dying = new();
+    private readonly List<GameObject> _activeVfx = new();
     private readonly HashSet<int> _shownUids = new();
     private readonly List<int> _removedUids = new();
     private Canvas _overlayCanvas;
@@ -66,6 +93,9 @@ public class EntityRenderer : LoggableBehaviour
     private readonly HashSet<string> _landed = new();
     private string _viewsMapId;
     private string _landedMapId;
+    private GameObject _destinationShadow;
+    private string _destinationShadowEntityId;
+    private Material _shadowMaterial;
 
     private GridState Displayed => _gridManager.DisplayedState;
 
@@ -134,6 +164,9 @@ public class EntityRenderer : LoggableBehaviour
             _gridManager.CommandApplied -= PlayCast;
         }
         ClearDying();
+        ClearActiveVfx();
+        ClearDestinationShadow();
+        if (_shadowMaterial != null) Destroy(_shadowMaterial);
         if (_overlayCanvas != null) Destroy(_overlayCanvas.gameObject);
     }
 
@@ -176,6 +209,7 @@ public class EntityRenderer : LoggableBehaviour
     private void Update()
     {
         var step = Time.deltaTime / _secondsPerCell;
+        var flyStep = Time.deltaTime / _flySecondsPerCell;
         var caster = PreviewCaster();
         foreach (var view in _views.Values)
         {
@@ -184,24 +218,99 @@ public class EntityRenderer : LoggableBehaviour
                 Drop(view);
                 continue;
             }
-            if (HasStarted(view))
-            {
-                if (view.ForcedMove && view.ForcedStaggerPending)
-                {
-                    view.ForcedStaggerPending = false;
-                    view.Visual?.PlayStagger();
-                }
-                view.Guide = Vector3.MoveTowards(view.Guide, view.Waypoints.Peek(), step);
-                if (view.Guide == view.Waypoints.Peek()) view.Waypoints.Dequeue();
-            }
+            AdvanceMovement(view, step, flyStep);
             Follow(view);
-            if (view.Visual != null) view.Visual.SetPose(PoseOf(view, caster), _secondsPerCell);
+            if (!IsMoving(view))
+            {
+                view.Flying = false;
+                view.Passing = false;
+            }
+            if (view.Visual != null)
+            {
+                var pose = PoseOf(view, caster);
+                var phaseSeconds = FlightPhaseSeconds(pose);
+                view.Visual.SetPose(pose, _secondsPerCell, phaseSeconds);
+            }
             if (view.ForcedMove && !view.ForcedStaggerPending && !IsMoving(view) && (view.Visual == null || !view.Visual.IsActing))
                 ClearForcedMove(view);
             if (view.CastFacing != null && Time.time >= view.CastFacingUntil && (view.Visual == null || !view.Visual.IsActing)) view.CastFacing = null;
             Turn(view);
         }
         CleanupDying();
+    }
+
+    private void AdvanceMovement(EntityView view, float step, float flyStep)
+    {
+        if (view.Flight == FlightPhase.Ascent)
+        {
+            view.FlightTime += Time.deltaTime;
+            var progress = _flyAscentSeconds > 0f ? Mathf.Clamp01(view.FlightTime / _flyAscentSeconds) : 1f;
+            view.FlightHeight = _flyHeight * Mathf.SmoothStep(0f, 1f, progress);
+            if (progress >= 1f)
+            {
+                view.Flight = FlightPhase.Cruise;
+                view.FlightTime = 0f;
+                view.FlightHeight = _flyHeight;
+            }
+            return;
+        }
+        if (view.Flight == FlightPhase.Descent)
+        {
+            view.FlightTime += Time.deltaTime;
+            var progress = _flyDescentSeconds > 0f ? Mathf.Clamp01(view.FlightTime / _flyDescentSeconds) : 1f;
+            view.FlightHeight = _flyHeight * (1f - Mathf.SmoothStep(0f, 1f, progress));
+            if (progress >= 1f)
+            {
+                ResetFlight(view);
+            }
+            return;
+        }
+        if (!HasStarted(view)) return;
+        if (view.ForcedMove && view.ForcedStaggerPending)
+        {
+            view.ForcedStaggerPending = false;
+            view.Visual?.PlayStagger();
+        }
+        var next = view.Waypoints.Peek();
+        if (next.Flying && view.Flight == FlightPhase.None)
+        {
+            view.Flying = true;
+            view.Passing = false;
+            view.Flight = FlightPhase.Ascent;
+            view.FlightTime = 0f;
+            view.FlightHeight = 0f;
+            return;
+        }
+        view.Flying = next.Flying;
+        view.Passing = next.Passing;
+        var moveStep = next.Flying ? flyStep : step;
+        view.Guide = Vector3.MoveTowards(view.Guide, next.Position, moveStep);
+        if (view.Guide == next.Position)
+        {
+            view.Waypoints.Dequeue();
+            var moreFlying = view.Waypoints.Count > 0 && view.Waypoints.Peek().Flying;
+            if (view.Flight == FlightPhase.Cruise && !moreFlying)
+            {
+                view.Flying = false;
+                view.Flight = FlightPhase.Descent;
+                view.FlightTime = 0f;
+            }
+        }
+    }
+
+    private static void ResetFlight(EntityView view)
+    {
+        view.Flying = false;
+        view.Flight = FlightPhase.None;
+        view.FlightTime = 0f;
+        view.FlightHeight = 0f;
+    }
+
+    private float FlightPhaseSeconds(EntityModel.Pose pose)
+    {
+        if (pose == EntityModel.Pose.Ascending) return _flyAscentSeconds;
+        if (pose == EntityModel.Pose.Descending) return _flyDescentSeconds;
+        return 0f;
     }
 
     private static void ClearForcedMove(EntityView view)
@@ -213,9 +322,37 @@ public class EntityRenderer : LoggableBehaviour
 
     private static EntityModel.Pose PoseOf(EntityView view, (int Uid, EntityModel.Pose Pose) caster)
     {
-        if (IsMoving(view)) return view.ForcedMove ? EntityModel.Pose.Idle : EntityModel.Pose.Moving;
+        if (view.Flight == FlightPhase.Ascent) return EntityModel.Pose.Ascending;
+        if (view.Flight == FlightPhase.Cruise) return EntityModel.Pose.Flying;
+        if (view.Flight == FlightPhase.Descent) return EntityModel.Pose.Descending;
+        if (IsMoving(view))
+        {
+            if (view.ForcedMove) return EntityModel.Pose.Idle;
+            if (view.Flying) return EntityModel.Pose.Flying;
+            if (view.Passing) return EntityModel.Pose.Passing;
+            return EntityModel.Pose.Moving;
+        }
         if (view.Entity.Uid == caster.Uid && caster.Pose == EntityModel.Pose.Casting) return EntityModel.Pose.Casting;
         return EntityModel.Pose.Idle;
+    }
+
+    private bool IsPureMovePreview()
+    {
+        if (_gridManager.PreviewCommand is not AbilityCommand cast) return false;
+        if (!IdRegistry<AbilityConfig>.TryGet(cast.AbilityId, out var config)) return false;
+        return config.IsPureMove;
+    }
+
+    private bool IsShadowedPreviewCaster(int uid, out GridPosition realPosition)
+    {
+        realPosition = default;
+        if (!_gridManager.IsPreviewing) return false;
+        if (IsPureMovePreview()) return false;
+        if (_gridManager.PreviewCommand is not AbilityCommand cast) return false;
+        var realCaster = _gridManager.GridState.GetEntity(cast.SourcePosition);
+        if (realCaster == null || realCaster.Uid != uid) return false;
+        realPosition = realCaster.Position;
+        return true;
     }
 
     private (int Uid, EntityModel.Pose Pose) PreviewCaster()
@@ -229,6 +366,7 @@ public class EntityRenderer : LoggableBehaviour
 
     private EntityModel.Pose PreviewPose(int casterUid)
     {
+        if (!IsPureMovePreview()) return EntityModel.Pose.Casting;
         var moves = Displayed.Moves;
         for (var i = 0; i < moves.Count; i++)
         {
@@ -250,13 +388,86 @@ public class EntityRenderer : LoggableBehaviour
 
     private void PlayCast(Command command)
     {
-        if (command is not AbilityCommand cast || !IdRegistry<AbilityVisuals>.TryGet(cast.AbilityId, out var visuals)) return;
-        var caster = _gridManager.GridState.GetEntity(cast.SourcePosition);
-        if (caster == null || !_views.TryGetValue(caster.Uid, out var view) || view.Visual == null) return;
-        view.Visual.Play(visuals.CasterAction);
-        if (!TryAim(cast, out _, out var rotation)) return;
-        view.CastFacing = rotation;
-        view.CastFacingUntil = Time.time + _castFacingHold;
+        if (command is not AbilityCommand cast) return;
+        if (!IdRegistry<AbilityVisuals>.TryGet(cast.AbilityId, out var visuals)) return;
+        var caster = ResolveCaster(cast);
+        if (caster != null && _views.TryGetValue(caster.Uid, out var view) && view.Visual != null)
+        {
+            view.Visual.PlayAbility(cast.AbilityId, visuals.CasterAction);
+            if (TryAimFromSource(cast, out var aimRotation))
+            {
+                view.CastFacing = aimRotation;
+                view.CastFacingUntil = Time.time + _castFacingHold;
+            }
+        }
+        SpawnAbilityVfx(cast, caster, visuals);
+    }
+
+    private Entity ResolveCaster(AbilityCommand cast)
+    {
+        var direct = _gridManager.GridState.GetEntity(cast.SourcePosition);
+        if (direct != null) return direct;
+        var moves = _gridManager.GridState.Moves;
+        for (var i = 0; i < moves.Count; i++)
+        {
+            var move = moves[i];
+            if (move.Forced || move.From.Dim1 != cast.SourcePosition) continue;
+            var moved = _gridManager.GridState.GetEntityByUid(move.Uid);
+            if (moved != null) return moved;
+        }
+        return null;
+    }
+
+    private void SpawnAbilityVfx(AbilityCommand cast, Entity caster, AbilityVisuals visuals)
+    {
+        if (visuals.Vfx == null) return;
+        var state = _gridManager.GridState;
+        var sourceCell = new GridPosition(state, cast.SourcePosition);
+        var sourceWorld = _gridRenderer.CellCenter(sourceCell);
+        var targetWorld = sourceWorld;
+        if (cast.TargetPositions.Length > 0)
+        {
+            var targetCell = new GridPosition(state, cast.TargetPositions[0]);
+            targetWorld = _gridRenderer.CellCenter(targetCell);
+        }
+        var offset = targetWorld - sourceWorld;
+        offset.y = 0f;
+        Quaternion rotation;
+        if (offset != Vector3.zero) rotation = Quaternion.LookRotation(offset);
+        else if (caster != null) rotation = RotationOf(caster.Facing);
+        else rotation = Quaternion.identity;
+
+        rotation *= Quaternion.Euler(0f, 180f, 0f);
+        var spawnPosition = visuals.VfxAnchor == VfxAnchor.Target ? targetWorld : sourceWorld;
+        var instance = Instantiate(visuals.Vfx, spawnPosition, rotation, transform);
+        PruneDestroyedVfx();
+        _activeVfx.Add(instance);
+    }
+
+    private void PruneDestroyedVfx()
+    {
+        for (var i = _activeVfx.Count - 1; i >= 0; i--)
+            if (_activeVfx[i] == null) _activeVfx.RemoveAt(i);
+    }
+
+    private void ClearActiveVfx()
+    {
+        for (var i = 0; i < _activeVfx.Count; i++)
+            if (_activeVfx[i] != null) Destroy(_activeVfx[i]);
+        _activeVfx.Clear();
+    }
+
+    private bool TryAimFromSource(AbilityCommand cast, out Quaternion rotation)
+    {
+        rotation = Quaternion.identity;
+        if (cast.TargetPositions.Length == 0) return false;
+        var source = new GridPosition(_gridManager.GridState, cast.SourcePosition);
+        var target = new GridPosition(_gridManager.GridState, cast.TargetPositions[0]);
+        var offset = _gridRenderer.CellCenter(target) - _gridRenderer.CellCenter(source);
+        offset.y = 0f;
+        if (offset == Vector3.zero) return false;
+        rotation = Quaternion.LookRotation(offset);
+        return true;
     }
 
     private bool TryAim(AbilityCommand cast, out Entity caster, out Quaternion rotation)
@@ -296,7 +507,7 @@ public class EntityRenderer : LoggableBehaviour
         if (view.ForcedFacing != null && !view.ForcedStaggerPending) return view.ForcedFacing.Value;
         if (IsMoving(view))
         {
-            var ahead = HasStarted(view) ? view.Waypoints.Peek() : view.Guide;
+            var ahead = HasStarted(view) ? view.Waypoints.Peek().Position : view.Guide;
             var heading = ahead - view.Model.transform.position;
             heading.y = 0f;
             if (heading != Vector3.zero) return Quaternion.LookRotation(heading);
@@ -309,23 +520,41 @@ public class EntityRenderer : LoggableBehaviour
 
     private static bool HasStarted(EntityView view) => view.Waypoints.Count > 0 && Time.time >= view.MoveStartTime;
 
+    private static Vector3 TargetPosition(EntityView view)
+    {
+        return view.Guide + Vector3.up * view.FlightHeight;
+    }
+
     private static bool IsMoving(EntityView view)
-        => HasStarted(view) || (view.Model.transform.position - view.Guide).sqrMagnitude > SettleDistance * SettleDistance;
+    {
+        if (view.Flight != FlightPhase.None) return true;
+        if (HasStarted(view)) return true;
+        var delta = view.Model.transform.position - TargetPosition(view);
+        return delta.sqrMagnitude > SettleDistance * SettleDistance;
+    }
 
     private void Follow(EntityView view)
     {
         var model = view.Model.transform;
+        var target = TargetPosition(view);
         if (!IsMoving(view))
         {
-            model.position = view.Guide;
+            model.position = target;
             view.MoveVelocity = Vector3.zero;
             return;
         }
-        model.position = Vector3.SmoothDamp(model.position, view.Guide, ref view.MoveVelocity, _moveSmoothTime);
+        var smoothed = Vector3.SmoothDamp(model.position, target, ref view.MoveVelocity, _moveSmoothTime);
+        if (view.Flight != FlightPhase.None)
+        {
+            smoothed.y = target.y;
+            view.MoveVelocity.y = 0f;
+        }
+        model.position = smoothed;
     }
 
     private void Place(EntityView view, Vector3 position)
     {
+        ResetFlight(view);
         view.Model.transform.position = position;
         view.Guide = position;
         view.MoveVelocity = Vector3.zero;
@@ -344,17 +573,20 @@ public class EntityRenderer : LoggableBehaviour
         {
             view.Cell = cell;
             view.Waypoints.Clear();
+            ResetFlight(view);
+            view.Passing = false;
             ClearForcedMove(view);
             view.PreviewMoved = previewing;
             Place(view, _gridRenderer.CellCenter(cell));
             return;
         }
         var moves = MovesTo(view, cell);
-        var movePath = PathFromMoves(moves);
         view.Cell = cell;
         view.Waypoints.Clear();
+        ResetFlight(view);
+        view.Passing = false;
         ClearForcedMove(view);
-        if ((view.PreviewMoved && !previewing) || (previewing && movePath == null))
+        if ((view.PreviewMoved && !previewing) || (previewing && moves == null))
         {
             view.PreviewMoved = false;
             Place(view, _gridRenderer.CellCenter(cell));
@@ -366,19 +598,22 @@ public class EntityRenderer : LoggableBehaviour
             view.ForcedStaggerPending = true;
             view.ForcedFacing = ForcedFacingOf(moves);
         }
-        if (movePath == null)
+        if (moves == null)
         {
-            view.Waypoints.Enqueue(_gridRenderer.CellCenter(cell));
+            view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(cell)));
             return;
         }
         if (previewing)
         {
             view.PreviewMoved = true;
-            Place(view, _gridRenderer.CellCenter(movePath[0]));
+            Place(view, _gridRenderer.CellCenter(moves[0].From));
             view.MoveStartTime = Time.time + _previewMoveDelay;
         }
-        for (var i = 1; i < movePath.Count; i++)
-            view.Waypoints.Enqueue(_gridRenderer.CellCenter(movePath[i]));
+        for (var i = 0; i < moves.Count; i++)
+        {
+            var move = moves[i];
+            view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(move.To), move.Flying, move.Passing));
+        }
     }
 
     private bool TeleportedTo(EntityView view, GridPosition cell)
@@ -410,14 +645,6 @@ public class EntityRenderer : LoggableBehaviour
         return moves;
     }
 
-    private static List<GridPosition> PathFromMoves(List<EntityMove> moves)
-    {
-        if (moves == null) return null;
-        var path = new List<GridPosition>(moves.Count + 1) { moves[0].From };
-        for (var i = 0; i < moves.Count; i++) path.Add(moves[i].To);
-        return path;
-    }
-
     private Quaternion? ForcedFacingOf(List<EntityMove> moves)
     {
         var firstIndex = -1;
@@ -443,6 +670,29 @@ public class EntityRenderer : LoggableBehaviour
         return offset == Vector3.zero ? null : Quaternion.LookRotation(offset);
     }
 
+    private Vector3? LastCommandSourceWorld()
+    {
+        if (_gridManager.LastCommand is not AbilityCommand cast) return null;
+        var source = new GridPosition(Displayed, cast.SourcePosition);
+        if (!source.IsValid()) return null;
+        return _gridRenderer.CellCenter(source);
+    }
+
+    private static EntityModel.HitDirection HitDirectionOf(EntityView view, Vector3? sourceWorld)
+    {
+        if (sourceWorld == null) return EntityModel.HitDirection.Back;
+        var offset = sourceWorld.Value - view.Model.transform.position;
+        offset.y = 0f;
+        if (offset.sqrMagnitude < 0.0001f) return EntityModel.HitDirection.Back;
+        var forward = view.Model.transform.forward;
+        var right = view.Model.transform.right;
+        var dotForward = Vector3.Dot(forward, offset);
+        var dotRight = Vector3.Dot(right, offset);
+        if (Mathf.Abs(dotForward) >= Mathf.Abs(dotRight))
+            return dotForward >= 0f ? EntityModel.HitDirection.Back : EntityModel.HitDirection.Forward;
+        return dotRight >= 0f ? EntityModel.HitDirection.Left : EntityModel.HitDirection.Right;
+    }
+
     private float Pulse() => _pulseStrength * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * _pulseFrequency * 2f * Mathf.PI));
 
     private void ClearViews()
@@ -460,27 +710,37 @@ public class EntityRenderer : LoggableBehaviour
         }
         _views.Clear();
         ClearDying();
+        ClearActiveVfx();
+        ClearDestinationShadow();
     }
 
     public void RefreshEntities()
     {
         _shownUids.Clear();
         UpdateAim();
+        var hitSource = _gridManager.IsPreviewing ? null : LastCommandSourceWorld();
+        Entity shadowEntity = null;
         foreach (var entity in Displayed.ResolutionOrder.Entities)
         {
             var position = entity.Position;
+            var renderCell = position;
+            if (IsShadowedPreviewCaster(entity.Uid, out var realPosition) && !realPosition.Equals(position))
+            {
+                renderCell = realPosition;
+                shadowEntity = entity;
+            }
             if (!_views.TryGetValue(entity.Uid, out var view) && !TryCreateView(entity, out view)) continue;
             view.Entity = entity;
             view.Shown = entity.Uid != _hiddenUid;
             view.Model.SetActive(view.Shown && view.DropHeight <= 0f);
             view.Aim = entity.Uid == _aimUid ? _aimRotation : null;
-            MoveTo(view, position);
+            MoveTo(view, renderCell);
             if (entity.TryGetComponent<HealthComponent>(out var health))
             {
                 if (!_gridManager.IsPreviewing)
                 {
                     if (view.LastRealHealth >= 0 && health.Current < view.LastRealHealth && !view.ForcedStaggerPending)
-                        view.Visual?.PlayStagger();
+                        view.Visual?.PlayStagger(HitDirectionOf(view, hitSource));
                     view.LastRealHealth = health.Current;
                 }
                 view.Counter.SetHealthCount(health.Current);
@@ -511,10 +771,83 @@ public class EntityRenderer : LoggableBehaviour
             }
             Destroy(view.Counter.gameObject);
             _views.Remove(uid);
-            var deathSeconds = view.Visual != null ? view.Visual.PlayDeath() : 0f;
+            var deathSeconds = view.Visual != null ? view.Visual.PlayDeath(HitDirectionOf(view, hitSource)) : 0f;
             if (deathSeconds > 0f) _dying.Add((view.Model, Time.time + deathSeconds + _deathHoldSeconds));
             else Destroy(view.Model);
         }
+        UpdateDestinationShadow(shadowEntity);
+    }
+
+    private void UpdateDestinationShadow(Entity projected)
+    {
+        if (projected == null)
+        {
+            if (_destinationShadow != null) _destinationShadow.SetActive(false);
+            return;
+        }
+        if (_destinationShadow == null || _destinationShadowEntityId != projected.Id)
+        {
+            ClearDestinationShadow();
+            _destinationShadow = CreateDestinationShadow(projected.Id);
+            _destinationShadowEntityId = _destinationShadow != null ? projected.Id : null;
+        }
+        if (_destinationShadow == null) return;
+        var shadowTransform = _destinationShadow.transform;
+        shadowTransform.position = _gridRenderer.CellCenter(projected.Position);
+        shadowTransform.rotation = RotationOf(projected.Facing);
+        _destinationShadow.SetActive(true);
+    }
+
+    private GameObject CreateDestinationShadow(string entityId)
+    {
+        if (!IdRegistry<EntityAssets>.TryGet(entityId, out var assets) || assets.Model3D == null) return null;
+        var shadow = Instantiate(assets.Model3D, transform);
+        shadow.name = $"{entityId}_PreviewShadow";
+        if (shadow.TryGetComponent<EntityModel>(out var entityModel)) Destroy(entityModel);
+        var material = GetOrCreateShadowMaterial();
+        var renderers = shadow.GetComponentsInChildren<Renderer>(true);
+        for (var i = 0; i < renderers.Length; i++)
+        {
+            var renderer = renderers[i];
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            if (material == null) continue;
+            var slots = renderer.sharedMaterials.Length;
+            var materials = new Material[slots];
+            for (var j = 0; j < slots; j++) materials[j] = material;
+            renderer.sharedMaterials = materials;
+        }
+        return shadow;
+    }
+
+    private Material GetOrCreateShadowMaterial()
+    {
+        if (_shadowMaterial != null) return _shadowMaterial;
+        var shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) return null;
+        var material = new Material(shader);
+        material.name = "PreviewDestinationShadow";
+        material.SetFloat("_Surface", 1f);
+        material.SetFloat("_Blend", 0f);
+        material.SetFloat("_ZWrite", 0f);
+        material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.renderQueue = (int)RenderQueue.Transparent;
+        var color = (Color)_shadowColor;
+        material.SetColor("_BaseColor", color);
+        material.color = color;
+        _shadowMaterial = material;
+        return _shadowMaterial;
+    }
+
+    private void ClearDestinationShadow()
+    {
+        if (_destinationShadow != null) Destroy(_destinationShadow);
+        _destinationShadow = null;
+        _destinationShadowEntityId = null;
     }
 
     private void CleanupDying()

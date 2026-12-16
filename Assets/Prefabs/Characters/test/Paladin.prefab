@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 8741578267016726195}
+  _abilities:
+  - AbilityKey: aegis
+    StateName: Ability0
+  - AbilityKey: holymaul
+    StateName: Ability1

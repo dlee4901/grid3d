@@ -6,7 +6,7 @@ public static partial class UnitConfigs
     {
         Id = "Angel",
         DisplayName = "Angel",
-        Cost = 7,
+        Cost = 1,
         Health = 7,
         Abilities = new List<string> { "MoveFly", "Smite", "Divine Blessing", "Guardian Angel" }
     };

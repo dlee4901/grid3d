@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 613244109056613113}
+  _abilities:
+  - AbilityKey: readyaim
+    StateName: Ability0
+  - AbilityKey: snipershot
+    StateName: Ability1

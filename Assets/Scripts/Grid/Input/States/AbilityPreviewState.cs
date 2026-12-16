@@ -19,7 +19,7 @@ public class AbilityPreviewState : AbilityInputState
         else if (IsValidTarget(position) && !IsDuplicate(position))
             Ctx.Controller.TransitionTo(new AbilityPreviewState(Ctx, Ability, Source, WithLast(position)));
         else if (!position.Equals(Source.Position) && Ctx.Grid.GetEntity(position) != null)
-            Ctx.Controller.TransitionTo(new PositionSelectedState(Ctx, clicked));
+            Ctx.Controller.TransitionTo(SelectPosition(clicked));
         else Back();
     }
 

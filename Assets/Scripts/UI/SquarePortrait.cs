@@ -90,11 +90,19 @@ public class SquarePortrait : LoggableBehaviour
         if (visible) _cooldownText.text = turns.Value.ToString();
     }
 
-    private ButtonFrame Frame => _border.GetComponentInParent<ButtonFrame>();
+    private ButtonFrame Frame => _border != null ? _border.GetComponentInParent<ButtonFrame>(true) : null;
 
-    public void SetBorderOverride(Color? color) => Frame.SetBorderOverride(color);
+    public void SetBorderOverride(Color? color)
+    {
+        var frame = Frame;
+        if (frame != null) frame.SetBorderOverride(color);
+    }
 
-    public void SetArmed(bool armed) => Frame.SetOn(armed);
+    public void SetArmed(bool armed)
+    {
+        var frame = Frame;
+        if (frame != null) frame.SetOn(armed);
+    }
 
     public void SetPlaced(bool placed)
     {

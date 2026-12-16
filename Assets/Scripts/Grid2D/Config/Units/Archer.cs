@@ -7,7 +7,13 @@ public static partial class UnitConfigs
         Id = "Archer",
         DisplayName = "Archer",
         Cost = 1,
-        Health = 1,
-        Abilities = new List<string> {"MoveStraight3Step"}
+        Health = 3,
+        Abilities = new List<string>
+        {
+            "MoveStraight3Step",
+            "PiercingShot",
+            "Multishot",
+            "Reposition"
+        }
     };
 }

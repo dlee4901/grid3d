@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: HolyMaul
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: HolyMaul
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 809944ecacb8486fa0fd13e3609a0081, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 1208842661416406290, guid: 320d79f64071d4c66bfd2c06e8b12931, type: 3}
+  VfxAnchor: 0

@@ -104,3 +104,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 3726286955913017211}
+  _abilities:
+  - AbilityKey: axethrow
+    StateName: Ability0
+  - AbilityKey: doublechop
+    StateName: Ability1
+  - AbilityKey: snack
+    StateName: Ability2

@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Grounded
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Grounded
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 91b65225a58443d3b253e199026d7c4e, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 5412621895544405596, guid: 5c74dbf69e48742178e4aac8db63b7b8, type: 3}
+  VfxAnchor: 1

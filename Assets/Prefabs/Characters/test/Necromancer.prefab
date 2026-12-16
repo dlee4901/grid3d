@@ -104,3 +104,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 4302457659010661014}
+  _abilities:
+  - AbilityKey: summonskeleton
+    StateName: Ability0

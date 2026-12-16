@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Sword Slash
   Icon: {fileID: 21300000, guid: 6be75faaa5d546d1be721e845d3338f5, type: 3}
   CasterAction: 2
+  Vfx: {fileID: 5396665377267019821, guid: 0fcfce4a3bd7f452796c6a307f4e1fa6, type: 3}
+  VfxAnchor: 0

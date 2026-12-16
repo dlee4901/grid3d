@@ -94,15 +94,19 @@ public static class TooltipText
     public static TooltipContent ForTerrain(TerrainType terrain, GridState state, int turns, bool captureZone = false)
     {
         IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config);
-        var content = new TooltipContent { Title = Title(config) };
+        var title = config != null ? Title(config) : Humanize(terrain.ToString());
+        var content = new TooltipContent { Title = title };
         var kind = turns > 0 ? $"{Kind("Terrain")}{Separator}{Kind("Fades in")} {turns} {Kind("turns")}" : Kind("Terrain");
-        content.Body = $"{kind}\n{Body(config, state, null, content)}";
+        var body = config != null ? Body(config, state, null, content) : "";
+        content.Body = string.IsNullOrEmpty(body) ? kind : $"{kind}\n{body}";
         if (captureZone) content.Body += $"\n\n{Kind("Capture Zone")}\n{CaptureRules(state.Definition, content)}";
         return content;
     }
 
     private static string CaptureRules(GridDefinition definition, TooltipContent content)
     {
+        if (definition.HasPlayerCaptures)
+            return "Land any unit on the opposing player's capture square to win.";
         var owners = definition.Format.HasTeammates() ? "your team's units" : "your units";
         var lead = KeywordLink(Keyword.Lead, content);
         return $"If only {owners} are in the zone at the start of your turn, you gain a hold. " +
@@ -125,7 +129,9 @@ public static class TooltipText
     private static string Title(EffectConfig config) => DisplayNames.Of(config);
 
     private static string Body(EffectConfig config, GridState state, Entity caster, TooltipContent content)
-        => Descriptions.Replace(config.Description, token =>
+    {
+        if (config == null || string.IsNullOrEmpty(config.Description)) return "";
+        return Descriptions.Replace(config.Description, token =>
         {
             if (!Descriptions.TryGetEffect(config, token, out var effect)) return $"{{{token}}}";
             if (effect is TerrainEffect terrainEffect && IdRegistry<TerrainConfig>.TryGet(terrainEffect.Terrain.ToString(), out var terrainConfig))
@@ -155,6 +161,7 @@ public static class TooltipText
             }
             return value;
         });
+    }
 
     private static TooltipContent Breakdown(string token, DamageRoll roll)
     {

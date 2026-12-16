@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Meditate
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Meditate
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 4f3c0b9f08b54c0d88b51ed05c12807f, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 1405020352038536718, guid: 772f281a069264cf7b2788d836e26cf8, type: 3}
+  VfxAnchor: 0

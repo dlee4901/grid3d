@@ -6,7 +6,7 @@ public static partial class UnitConfigs
     {
         Id = "Necromancer",
         DisplayName = "Necromancer",
-        Cost = 6,
+        Cost = 1,
         Health = 5,
         Abilities = new List<string> {"MoveStraight3Step", "Summon Skeleton", "Soul Siphon", "Undead"}
     };

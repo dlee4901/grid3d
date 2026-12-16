@@ -24,8 +24,10 @@ public class TerrainView : StateView
     {
         _swatch = Instantiate(_swatchPrefab, _swatchSlot);
         var swatchRect = (RectTransform)_swatch.transform;
-        swatchRect.anchorMin = swatchRect.anchorMax = new Vector2(0.5f, 0.5f);
-        swatchRect.anchoredPosition = Vector2.zero;
+        swatchRect.anchorMin = Vector2.zero;
+        swatchRect.anchorMax = Vector2.one;
+        swatchRect.offsetMin = Vector2.zero;
+        swatchRect.offsetMax = Vector2.zero;
         _swatch.Configure(_swatchElements);
         _swatchTexture = new GameObject("Texture", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
         var textureRect = _swatchTexture.rectTransform;
@@ -77,7 +79,13 @@ public class TerrainView : StateView
         _gridManager.Player.DeselectAbility();
         var shown = _gridManager.DisplayedState;
         shown.TryGetTerrain(cell, out var terrain);
-        _tooltips.OpenRoot(this, TooltipText.ForTerrain(terrain, shown, shown.GetTerrainTurns(cell), shown.Definition.IsCaptureZone(cell)), rect, TooltipSide.Right);
+        var panelRect = _swatchSlot != null && _swatchSlot.parent is RectTransform parent ? parent : rect;
+        var panelCorners = new Vector3[4];
+        panelRect.GetWorldCorners(panelCorners);
+        var swatchCorners = new Vector3[4];
+        rect.GetWorldCorners(swatchCorners);
+        var anchor = Rect.MinMaxRect(panelCorners[0].x, swatchCorners[0].y, panelCorners[2].x, swatchCorners[2].y);
+        _tooltips.OpenRoot(this, TooltipText.ForTerrain(terrain, shown, shown.GetTerrainTurns(cell), shown.Definition.IsCaptureZone(cell)), rect, anchor, TooltipSide.RightBottom);
         _tooltipCell = cell;
     }
 

@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainAssets
   <Id>k__BackingField: Thorns
   DisplayName: Thorns
-  Prop: {fileID: 555200494606748983, guid: 378e60ef91e24a2194b6f1558b3d7219, type: 3}
+  Prop: {fileID: 8478635966185012006, guid: 89ed5958d01cc44b085beaecb1625d28, type: 3}

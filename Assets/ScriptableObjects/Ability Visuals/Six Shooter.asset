@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Six Shooter
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Six Shooter
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 908506c84ec848f5b050843654f84c7c, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 8315314387356571686, guid: c4bb68e1d998c4c15be6118e9fe47419, type: 3}
+  VfxAnchor: 1

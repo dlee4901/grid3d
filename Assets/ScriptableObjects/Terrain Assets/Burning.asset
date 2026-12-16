@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainAssets
   <Id>k__BackingField: Burning
   DisplayName: Burning
-  Prop: {fileID: 8842514861359412280, guid: 7a8b9c0d1e2f43a4b5c6d7e8f9a0b1c2, type: 3}
+  Prop: {fileID: 2586134493828138832, guid: bae6cfdddabcc432980579a665578a42, type: 3}

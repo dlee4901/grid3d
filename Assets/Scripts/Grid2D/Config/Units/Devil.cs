@@ -6,7 +6,7 @@ public static partial class UnitConfigs
     {
         Id = "Devil",
         DisplayName = "Devil",
-        Cost = 7,
+        Cost = 1,
         Health = 7,
         Abilities = new List<string> { "MoveFly", "Triple Skewer", "Mind Control", "Hellfire Trail" }
     };

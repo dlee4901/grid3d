@@ -6,7 +6,7 @@ public static partial class UnitConfigs
     {
         Id = "Druid",
         DisplayName = "Druid",
-        Cost = 5,
+        Cost = 1,
         Health = 6,
         Abilities = new List<string>
         {

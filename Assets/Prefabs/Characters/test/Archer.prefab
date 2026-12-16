@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 4435003121753453494}
+  _abilities:
+  - AbilityKey: multishot
+    StateName: Ability0
+  - AbilityKey: piercingshot
+    StateName: Ability1

@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: HiddenBomb
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: HiddenBomb
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: f5a0d0331aba48d8b6d13c620642e799, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 8063843834421658601, guid: 975245f6a17dd4d0d88b037f988facc2, type: 3}
+  VfxAnchor: 1

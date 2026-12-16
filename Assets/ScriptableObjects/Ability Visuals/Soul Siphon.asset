@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Soul Siphon
   Icon: {fileID: 21300000, guid: 4f3c0b9f08b54c0d88b51ed05c12807f, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 2636457841303532869, guid: eb1a2d837bf064572a3d5ddd84b12409, type: 3}
+  VfxAnchor: 1

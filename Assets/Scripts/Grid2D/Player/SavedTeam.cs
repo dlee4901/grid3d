@@ -37,8 +37,19 @@ public sealed class SavedTeam : INameId
         Units = units ?? new List<SavedUnit>();
     }
 
-    public TeamData ForSeat(int seat)
+    public TeamData ForRoster()
     {
+        var placements = new List<(int, string)>();
+        foreach (var unit in Units)
+        {
+            placements.Add((SavedUnit.Unplaced, unit.UnitId));
+        }
+        return new TeamData(Id, MapId, placements);
+    }
+
+    public TeamData ForSeat(int seat, GridDefinition map = null)
+    {
+        if (map != null && map.RosterMode) return ForRoster();
         var placements = new List<(int, string)>();
         foreach (var unit in Units)
         {
@@ -51,6 +62,10 @@ public sealed class SavedTeam : INameId
     public string Validate(GridDefinition map)
     {
         if (map == null || map.Id != MapId) return $"team is for map '{MapId}'";
+        if (map.RosterMode)
+        {
+            return MatchSetup.ValidateTeam(map, 1, ForRoster());
+        }
         for (var seat = 1; seat <= map.PlayerCount; seat++)
         {
             foreach (var unit in Units)

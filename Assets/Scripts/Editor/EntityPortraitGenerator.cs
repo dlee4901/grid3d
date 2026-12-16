@@ -21,7 +21,7 @@ public static class EntityPortraitGenerator
     public static void GenerateMissing() => GenerateAll(onlyMissing: true);
 
     [MenuItem("Tools/Regenerate All Entity Portraits")]
-    private static void RegenerateAll() => GenerateAll(onlyMissing: false);
+    public static void RegenerateAll() => GenerateAll(onlyMissing: false);
 
     private static string NormalizeName(string raw) =>
         string.IsNullOrEmpty(raw)

@@ -82,7 +82,9 @@ public abstract class AbilityInputState : PlayerInputState
         if (!IsValidTarget(clicked.Position))
         {
             if (wasHolding) Show(Targets);
-            else Ctx.Controller.TransitionTo(new PositionSelectedState(Ctx, clicked));
+            else if (clicked.Position.Equals(_source.Position) && Ctx.Grid.Definition.RosterMode)
+                Ctx.Controller.TransitionTo(new IdleState(Ctx));
+            else Ctx.Controller.TransitionTo(SelectPosition(clicked));
             return;
         }
         OnTargetSelected(clicked.Position);

@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: StoneWall
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: StoneWall
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: c00ff5a524bc4d9ab0aca0dac4ee8605, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 4124860918464719210, guid: 17b15b5b1e4b546ff8259c00c33a90e6, type: 3}
+  VfxAnchor: 0

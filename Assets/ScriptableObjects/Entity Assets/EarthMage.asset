@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: EarthMage
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: EarthMage
-  Model3D: {fileID: 0}
-  Model2D: {fileID: 0}
+  Model3D: {fileID: 2208773406249476217, guid: 20582a2744e634ad1a6c04adcf4a2f0f, type: 3}
+  Model2D: {fileID: 21300000, guid: fe645078da5c84ab58109338df49d204, type: 3}

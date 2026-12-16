@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Backstab
   Icon: {fileID: 21300000, guid: 602d74973ae34e7284d425b804d48209, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 6275484898366434067, guid: 0d001fe54869441b196f44e298f000e5, type: 3}
+  VfxAnchor: 0

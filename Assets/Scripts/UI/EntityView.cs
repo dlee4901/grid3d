@@ -19,6 +19,15 @@ public class EntityView : StateView
     [SerializeField] private PortraitCorner _statusCounterCorner = PortraitCorner.BottomLeft;
     [SerializeField] private Color _disabledTint = new(1f, 1f, 1f, 0.4f);
     [SerializeField] private TooltipStack _tooltips;
+    [SerializeField] private bool _useTriggerSlots;
+    [SerializeField] private int _maxAbilitySlots = 4;
+    [SerializeField] private Color32 _emptySlotTint = new Color32(255, 255, 255, 36);
+    [SerializeField] private Sprite _moveIcon;
+    [SerializeField] private Sprite _onMoveIcon;
+    [SerializeField] private Sprite _onTurnEndIcon;
+    [SerializeField] private Sprite _onDeathIcon;
+    [SerializeField] private Sprite _passiveIcon;
+    [SerializeField] private Sprite _specialIcon;
 
     private sealed class Icon
     {
@@ -29,6 +38,7 @@ public class EntityView : StateView
     }
 
     private readonly List<Icon> _icons = new();
+    private readonly List<SquarePortrait> _emptySlots = new();
     private Icon _tooltipIcon;
     private RectTransform _tooltipSource;
     private int _labelUid;
@@ -99,9 +109,26 @@ public class EntityView : StateView
 
     private void OnIconClicked(Icon icon)
     {
-        if (icon.Ability != null && _detached == null) _gridManager.Player.OnAbilityActivate(icon.Ability, icon.Source);
-        else if (IsShowing(icon)) HideTooltip();
+        if (icon.Ability != null && _detached == null && icon.Ability.IsCastable
+            && _gridManager.GridState.CanCastAt(icon.Source.Position, icon.Ability, _gridManager.LocalSeat))
+        {
+            _gridManager.Player.OnAbilityActivate(icon.Ability, icon.Source);
+            return;
+        }
+        if (IsShowing(icon)) HideTooltip();
         else ShowTooltip(icon);
+    }
+
+    private Rect PanelTooltipAnchor(RectTransform alignLeftTo)
+    {
+        if (alignLeftTo.parent is RectTransform parentLayout)
+            LayoutRebuilder.ForceRebuildLayoutImmediate(parentLayout);
+        var leftCorners = new Vector3[4];
+        alignLeftTo.GetWorldCorners(leftCorners);
+        var panelRect = _unit != null && _unit.transform.parent is RectTransform parent ? parent : alignLeftTo;
+        var panelCorners = new Vector3[4];
+        panelRect.GetWorldCorners(panelCorners);
+        return Rect.MinMaxRect(leftCorners[0].x, panelCorners[0].y, leftCorners[2].x, panelCorners[2].y);
     }
 
     private void ShowTooltip(Icon icon)
@@ -110,7 +137,8 @@ public class EntityView : StateView
         var content = icon.Ability != null ? TooltipText.ForAbility(icon.Ability, state, icon.Source.Entity)
             : TooltipText.ForStatus(icon.Status, state);
         _tooltipSource = (RectTransform)icon.Portrait.transform;
-        _tooltips.OpenRoot(this, content, _tooltipSource, TooltipSide.Right);
+        if (_useTriggerSlots) _tooltips.OpenRoot(this, content, _tooltipSource, PanelTooltipAnchor(_tooltipSource), TooltipSide.Above);
+        else _tooltips.OpenRoot(this, content, _tooltipSource, TooltipSide.Right);
         _tooltipIcon = icon;
     }
 
@@ -123,7 +151,8 @@ public class EntityView : StateView
             HideTooltip();
             return;
         }
-        _tooltips.OpenRoot(this, TooltipText.ForEntity(entity), rect, TooltipSide.Right);
+        if (_useTriggerSlots) _tooltips.OpenRoot(this, TooltipText.ForEntity(entity), rect, PanelTooltipAnchor(rect), TooltipSide.Above);
+        else _tooltips.OpenRoot(this, TooltipText.ForEntity(entity), rect, TooltipSide.Right);
         _tooltipIcon = null;
         _tooltipSource = rect;
     }
@@ -160,14 +189,18 @@ public class EntityView : StateView
         if (!IdRegistry<EntityAssets>.TryGet(entity.Id, out var entityAssets))
             return;
         _unit.SetActive(true);
-        _unitName.gameObject.SetActive(_detached != null);
-        _unitName.text = DisplayNames.Of(entity);
+        if (_unitName != null)
+        {
+            _unitName.gameObject.SetActive(_useTriggerSlots || _detached != null);
+            _unitName.text = DisplayNames.Of(entity);
+        }
+        var hasHealth = entity.TryGetComponent<HealthComponent>(out _);
         _portrait.Init(entityAssets.Model2D);
-        _portrait.SetCost(IdRegistry<EntityConfig>.TryGet(entity.Id, out var config) ? config.Cost : 0);
-        _portrait.SetHealthVisible(entity.TryGetComponent<HealthComponent>(out _));
+        _portrait.SetCost(_useTriggerSlots ? null : IdRegistry<EntityConfig>.TryGet(entity.Id, out var config) ? config.Cost : 0);
+        _portrait.SetHealthVisible(hasHealth);
         _portrait.Health.SetOwner(entity, _gridManager.ViewerSide);
         _labelUid = entity.Uid;
-        
+
         if (entity.TryGetComponent<AbilityComponent>(out var abilities))
             AddAbilityIcons(abilities, source);
         RenderShown();
@@ -176,18 +209,60 @@ public class EntityView : StateView
     private void AddAbilityIcons(AbilityComponent abilities, GridSource source)
     {
         Log($"Selection info: {source.Entity.Id}, abilities={abilities.List.Count}");
-        foreach (var ability in abilities.List)
+        var limit = _useTriggerSlots ? Mathf.Min(abilities.List.Count, _maxAbilitySlots) : abilities.List.Count;
+        for (var i = 0; i < limit; i++)
         {
-            var icon = new Icon { Portrait = Instantiate(_abilityIconPrefab, _container), Ability = ability, Source = source };
+            var ability = abilities.List[i];
+            var portrait = Instantiate(_abilityIconPrefab, _container);
+            var icon = new Icon
+            {
+                Portrait = portrait,
+                Ability = ability,
+                Source = source,
+            };
             icon.Portrait.Configure(_abilityElements);
             icon.Portrait.PlaceCounter(_abilityCounterCorner);
-            icon.Portrait.Init(IdRegistry<AbilityVisuals>.TryGet(ability.Id, out var visuals) ? visuals.Icon : null);
+            icon.Portrait.Init(ResolveAbilityIcon(ability));
             if (!ability.HasCounter) icon.Portrait.SetCooldownCounter(ability.Config.Cooldown > 0 ? ability.Config.Cooldown : null);
             icon.Portrait.Button.OnClickCompleted += () => OnIconClicked(icon);
             _icons.Add(icon);
         }
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_container);
         var activeId = _gridManager.Player.ActiveAbilityId;
         foreach (var icon in _icons) icon.Portrait.SetArmed(icon.Ability.Id == activeId);
+    }
+
+    private void AddEmptyAbilitySlots(int usedCount)
+    {
+        for (var i = usedCount; i < _maxAbilitySlots; i++)
+        {
+            var slot = Instantiate(_abilityIconPrefab, _container);
+            slot.Configure(PortraitElements.None);
+            slot.Init(null);
+            slot.SetImageColor(_emptySlotTint);
+            slot.Button.enabled = false;
+            _emptySlots.Add(slot);
+        }
+    }
+
+    private Sprite ResolveAbilityIcon(Ability ability)
+    {
+        if (!_useTriggerSlots)
+        {
+            return IdRegistry<AbilityVisuals>.TryGet(ability.Id, out var visuals) ? visuals.Icon : null;
+        }
+        if (ability.IsCastable && _moveIcon != null) return _moveIcon;
+        var trigger = ability.Trigger;
+        if (trigger != null)
+        {
+            if (trigger.On == GameEvent.Moved && _onMoveIcon != null) return _onMoveIcon;
+            if (trigger.On == GameEvent.TurnEnd && _onTurnEndIcon != null) return _onTurnEndIcon;
+            if (trigger.On == GameEvent.Died && _onDeathIcon != null) return _onDeathIcon;
+            if (trigger.On is GameEvent.DamageDealt or GameEvent.DamageTaken or GameEvent.DamageBlocked or GameEvent.HealthReduced && _passiveIcon != null) return _passiveIcon;
+            if (_specialIcon != null) return _specialIcon;
+        }
+        if (_passiveIcon != null) return _passiveIcon;
+        return IdRegistry<AbilityVisuals>.TryGet(ability.Id, out var fallback) ? fallback.Icon : null;
     }
 
     private void RenderAbilities(Entity real, Entity shown)
@@ -197,7 +272,11 @@ public class EntityView : StateView
             || !shown.TryGetComponent<AbilityComponent>(out var shownAbilities)) return;
         var seat = _gridManager.LocalSeat;
         for (var i = 0; i < _icons.Count; i++)
-            RenderAbility(_icons[i].Portrait, shown, shownAbilities.List[i], _detached != null || _gridManager.GridState.CanCastAt(real.Position, realAbilities.List[i], seat));
+        {
+            var castable = _detached != null || !realAbilities.List[i].IsCastable
+                || _gridManager.GridState.CanCastAt(real.Position, realAbilities.List[i], seat);
+            RenderAbility(_icons[i].Portrait, shown, shownAbilities.List[i], castable);
+        }
     }
 
     private void RenderAbility(SquarePortrait portrait, Entity holder, Ability shown, bool castable)
@@ -242,16 +321,27 @@ public class EntityView : StateView
         _portrait.Health.SetHealthCount(next);
         _portrait.Health.SetPrevious(health.Current);
         _portrait.Health.SetDead(shown == null);
+
     }
 
     private void ClearMenu()
     {
         HideTooltip();
         _unit.SetActive(false);
-        foreach (var icon in _icons) Destroy(icon.Portrait.gameObject);
+        foreach (var icon in _icons)
+        {
+            icon.Portrait.gameObject.SetActive(false);
+            Destroy(icon.Portrait.gameObject);
+        }
+        foreach (var slot in _emptySlots)
+        {
+            slot.gameObject.SetActive(false);
+            Destroy(slot.gameObject);
+        }
         _detached = null;
         _icons.Clear();
-        UnityUtil.DestroyAllChildren(_statusContainer.gameObject);
+        _emptySlots.Clear();
+        if (_statusContainer != null) UnityUtil.DestroyAllChildren(_statusContainer.gameObject);
     }
     
     // private void EventManager_OnSelectUnit(object sender, EventManager.OnSelectUnitEventArgs e)

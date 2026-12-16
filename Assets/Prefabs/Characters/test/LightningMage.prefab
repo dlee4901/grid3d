@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 2595269692396641106}
+  _abilities:
+  - AbilityKey: arcflash
+    StateName: Ability0
+  - AbilityKey: chainlightning
+    StateName: Ability1

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -23,14 +24,37 @@ public class GameView : StateView
     [SerializeField] private TMP_Text _endTurnText;
     [SerializeField] private TooltipStack _tooltips;
     [SerializeField] private PlayerTimerView[] _playerTimerViews;
+    [SerializeField] private string[] _playerNames;
     [SerializeField] private UIPalette _uiPalette;
     [SerializeField] private InteractableUI _back;
     [SerializeField] private string _backScene = "MainMenuScene";
 
     public static string ReturnScene { get; set; }
+    public bool ShowTurnEndTelegraphs => _showTurnEndTelegraphs;
+
+    public void SetPlayerName(int seat, string name)
+    {
+        if (seat < 1) return;
+        if (_playerNames == null || _playerNames.Length < seat)
+        {
+            System.Array.Resize(ref _playerNames, seat);
+        }
+        _playerNames[seat - 1] = name;
+        RenderShown();
+    }
+
+    private string PlayerLabel(int seat)
+    {
+        if (_playerNames != null && seat >= 1 && seat <= _playerNames.Length && !string.IsNullOrEmpty(_playerNames[seat - 1]))
+        {
+            return _playerNames[seat - 1];
+        }
+        return "Player " + seat;
+    }
 
     private int _shownActivePlayer;
     private bool _showDanger;
+    private bool _showTurnEndTelegraphs;
 
     protected override void Start()
     {
@@ -82,27 +106,33 @@ public class GameView : StateView
             var isActive = p == real.ActivePlayer;
             var view = ViewFor(p);
             if (view == null) continue;
-            view.SetLabel("Player " + p);
+            view.SetLabel(PlayerLabel(p));
             view.SetTeamColor(_uiPalette.TeamColorForSide(state.Definition.SideOf(p), _gridManager.ViewerSide));
             view.SetTimeMs(turns.RemainingMs(p));
             view.SetCaptureHold(state.GetCaptureHold(p), state.Definition.CaptureTurns);
+            view.SetActionPoints(isActive ? real.ActionPoints : 0, isActive);
             view.SetActiveVisual(isActive && turns.TimersEnabled);
         }
 
+        var isConfirmPreview = _gridManager.Player.State is AbilityPreviewState or SummonPreviewState or EndTurnPreviewState;
         if (_endTurnText != null) _endTurnText.text = EndTurnLabel(real);
         if (_endTurn != null)
         {
-            _endTurn.enabled = _gridManager.Player.State is AbilityPreviewState or EndTurnPreviewState
-                               || !_gridManager.IsPreviewing;
-            _endTurn.gameObject.SetActive(real.IsGameOver || _gridManager.StopReason != null
-                                          || real.ActivePlayer == _gridManager.LocalSeat);
+            _endTurn.enabled = isConfirmPreview || !_gridManager.IsPreviewing;
+            var showButton = real.IsGameOver || _gridManager.StopReason != null
+                             || (real.ActivePlayer == _gridManager.LocalSeat && (!real.Definition.RosterMode || isConfirmPreview));
+            _endTurn.gameObject.SetActive(showButton);
         }
         if (_endTurnPreview != null)
         {
-            _endTurnPreview.gameObject.SetActive(!real.IsGameOver && _gridManager.StopReason == null
-                                                 && real.ActivePlayer == _gridManager.LocalSeat);
-            _endTurnPreview.GetComponentInChildren<ButtonFrame>().SetOn(_gridManager.Player.State is EndTurnPreviewState);
+            var showEndTurnPreview = !real.Definition.RosterMode && !real.IsGameOver && _gridManager.StopReason == null
+                                     && real.ActivePlayer == _gridManager.LocalSeat;
+            _endTurnPreview.gameObject.SetActive(showEndTurnPreview);
+            var endTurnFrame = _endTurnPreview.GetComponentInChildren<ButtonFrame>(true);
+            if (endTurnFrame != null) endTurnFrame.SetOn(_gridManager.Player.State is EndTurnPreviewState);
         }
+        RefreshDanger();
+        ShowToggles();
     }
 
     private void Update()
@@ -123,7 +153,7 @@ public class GameView : StateView
 
     private string EndTurnLabel(GridState state)
     {
-        if (_gridManager.Player.State is AbilityPreviewState or EndTurnPreviewState)
+        if (_gridManager.Player.State is AbilityPreviewState or SummonPreviewState or EndTurnPreviewState)
             return _gridManager.Player.CanConfirm ? "CONFIRM" : "PREVIEW";
         if (_gridManager.IsPreviewing) return "PREVIEW";
         if (state.Outcome == GameOutcome.Draw) return "DRAW";
@@ -141,8 +171,8 @@ public class GameView : StateView
     {
         var player = _gridManager.Player;
         if (player.CanConfirm) player.Confirm();
-        else if (player.State is AbilityPreviewState) player.Cancel();
-        else player.EndTurn();
+        else if (player.State is AbilityPreviewState or SummonPreviewState) player.Cancel();
+        else if (!_gridManager.GridState.Definition.RosterMode) player.EndTurn();
     }
 
     private PlayerTimerView ViewFor(int seat)
@@ -160,11 +190,25 @@ public class GameView : StateView
     private void RefreshDanger()
     {
         if (!_gridManager.IsGameStarted) return;
-        _gridManager.Renderer.Highlights.SetDanger(_showDanger ? ThreatMap.For(_gridManager.GridState, _gridManager.LocalSeat) : null);
+        var state = _gridManager.DisplayedState;
+        var overlay = new HashSet<GridPosition>();
+        if (_showDanger)
+        {
+            foreach (var pos in ThreatMap.For(state, _gridManager.LocalSeat)) overlay.Add(pos);
+        }
+        foreach (var pos in state.GetTelegraphedPositions(_showTurnEndTelegraphs)) overlay.Add(pos);
+        _gridManager.Renderer.Highlights.SetDanger(overlay.Count > 0 ? overlay : null);
     }
 
     private void ToggleTurnEnd()
     {
+        if (_gridManager.IsGameStarted && _gridManager.GridState.Definition.RosterMode)
+        {
+            _showTurnEndTelegraphs = !_showTurnEndTelegraphs;
+            RefreshDanger();
+            ShowToggles();
+            return;
+        }
         _gridManager.ToggleAutoEndTurn();
         ShowToggles();
     }
@@ -185,13 +229,17 @@ public class GameView : StateView
     {
         Tint(_healthBorder, _entityRenderer.ShowHealthCounters);
         Tint(_dangerBorder, _showDanger);
-        Tint(_turnEndBorder, _gridManager.AutoEndTurn);
+        var turnEndOn = _gridManager != null && _gridManager.IsGameStarted && _gridManager.GridState.Definition.RosterMode
+            ? _showTurnEndTelegraphs
+            : _gridManager != null && _gridManager.AutoEndTurn;
+        Tint(_turnEndBorder, turnEndOn);
         Tint(_perspectiveBorder, !_cameraRig.TopDown);
     }
 
     private void Tint(Image border, bool on)
     {
         if (border == null) return;
-        border.GetComponentInParent<ButtonFrame>().SetOn(on);
+        var frame = border.GetComponentInParent<ButtonFrame>(true);
+        if (frame != null) frame.SetOn(on);
     }
 }

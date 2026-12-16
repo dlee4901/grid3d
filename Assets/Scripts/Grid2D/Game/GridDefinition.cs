@@ -37,10 +37,13 @@ public sealed class GridDefinition : IDisplayNamed
     public MatchFormat Format { get; init; } = MatchFormat.OneVsOne;
     public int PlayerCount => Format.PlayerCount();
     public int CaptureTurns { get; init; } = 3;
+    public bool RosterMode { get; init; }
     public IReadOnlyList<SeatTransform> SeatTransforms { get; init; }
 
     public List<TerrainPlacement> Terrain { get; init; }
     public List<PositionConfig> PlayerStartPositions { get; init; }
+    public List<PositionConfig> PlayerCapturePositions { get; init; }
+    public PositionConfig BonusActionPositions { get; init; }
     public List<EntityStartConfig> EntityStartPositions { get; init; }
 
     public GridShape Shape { get; private set; }
@@ -48,12 +51,17 @@ public sealed class GridDefinition : IDisplayNamed
     public int[] TerrainTurns { get; private set; }
     public IReadOnlyDictionary<int, int> SpawnPlayers => _spawnPlayers;
     public IReadOnlyDictionary<int, HashSet<int>> PlayerSpawns => _playerSpawns;
+    public IReadOnlyDictionary<int, int> CapturePlayers => _capturePlayers;
     public IReadOnlyList<int> CaptureZone => _captureZone;
+    public IReadOnlyCollection<int> BonusActionSquares => _bonusActionSquares;
+    public bool HasPlayerCaptures => _capturePlayers.Count > 0;
 
     private static readonly SeatTransform[] DefaultTwoPlayerTransforms = { SeatTransform.Identity, SeatTransform.Rotate180 };
 
     private readonly Dictionary<int, int> _spawnPlayers = new();
+    private readonly Dictionary<int, int> _capturePlayers = new();
     private readonly List<int> _captureZone = new();
+    private readonly HashSet<int> _bonusActionSquares = new();
     private readonly int? _maxTeamCost;
     private readonly Dictionary<int, HashSet<int>> _playerSpawns = new();
     private GridDirectionFacing[] _facings;
@@ -88,10 +96,10 @@ public sealed class GridDefinition : IDisplayNamed
             }
         }
         
+        _spawnPlayers.Clear();
+        _playerSpawns.Clear();
         if (PlayerStartPositions != null)
         {
-            _spawnPlayers.Clear();
-            _playerSpawns.Clear();
             for (var i = 0; i < PlayerStartPositions.Count; i++)
             {
                 var player = i + 1;
@@ -99,13 +107,45 @@ public sealed class GridDefinition : IDisplayNamed
                     SetSpawnPlayer(pos, player);
             }
         }
+        _capturePlayers.Clear();
         _captureZone.Clear();
-        BuildCaptureZone();
+        if (PlayerCapturePositions != null)
+        {
+            for (var i = 0; i < PlayerCapturePositions.Count; i++)
+            {
+                var player = i + 1;
+                foreach (var pos in ResolvePositions(PlayerCapturePositions[i]))
+                {
+                    if (!_capturePlayers.TryAdd(pos.Dim1, player)) continue;
+                    _captureZone.Add(pos.Dim1);
+                }
+            }
+        }
+        else
+        {
+            BuildCaptureZone();
+        }
+        _bonusActionSquares.Clear();
+        if (BonusActionPositions != null)
+        {
+            foreach (var pos in ResolvePositions(BonusActionPositions))
+            {
+                _bonusActionSquares.Add(pos.Dim1);
+            }
+        }
         ComputeFacings();
         IsSymmetric = ComputeSymmetric();
     }
 
     public bool IsCaptureZone(GridPosition position) => position.IsValid() && _captureZone.Contains(position.Dim1);
+
+    public bool IsBonusActionSquare(GridPosition position) => position.IsValid() && _bonusActionSquares.Contains(position.Dim1);
+
+    public bool IsSummonable(GridPosition position) => position.IsValid();
+
+    public int GetCapturePlayer(GridPosition position) => position.IsValid() ? _capturePlayers.GetValueOrDefault(position.Dim1, 0) : 0;
+
+    public bool IsSpawnSquare(GridPosition position) => position.IsValid() && _spawnPlayers.ContainsKey(position.Dim1);
 
     private void BuildCaptureZone()
     {
@@ -200,6 +240,10 @@ public sealed class GridDefinition : IDisplayNamed
                 var ownSpawn = _spawnPlayers.GetValueOrDefault(position, 0) == 1;
                 var imageSpawn = _spawnPlayers.GetValueOrDefault(image, 0) == seat;
                 if (ownSpawn != imageSpawn) return false;
+                var ownCapture = _capturePlayers.GetValueOrDefault(position, 0) == 1;
+                var imageCapture = _capturePlayers.GetValueOrDefault(image, 0) == seat;
+                if (ownCapture != imageCapture) return false;
+                if (_bonusActionSquares.Contains(position) != _bonusActionSquares.Contains(image)) return false;
             }
         }
         return true;

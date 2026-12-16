@@ -20,11 +20,17 @@ public sealed class MoveEffect : AbilityEffect
         var path = ctx.Path ?? ctx.Ability?.Targeting.GetSelectableSteps(ctx.Origin).PathTo(from, ctx.Position);
         if (path == null)
         {
-            ctx.State.ChangeEntityPosition(from, ctx.Position, flying: Flying);
+            if (ctx.State.ChangeEntityPosition(from, ctx.Position, flying: Flying))
+            {
+                UpdateFacing(ctx, from, ctx.Position);
+            }
             EmitMoved(ctx, start);
             return;
         }
         var passedThrough = new List<GridPosition>();
+        var lastFrom = start;
+        var lastTo = start;
+        var moved = false;
         foreach (var next in path)
         {
             if (ctx.State.GetEntity(next) != null)
@@ -32,11 +38,32 @@ public sealed class MoveEffect : AbilityEffect
                 passedThrough.Add(next);
                 continue;
             }
-            if (!ctx.State.ChangeEntityPosition(from, next, flying: Flying, passedThrough: passedThrough)) return;
+            if (!ctx.State.ChangeEntityPosition(from, next, flying: Flying, passedThrough: passedThrough))
+            {
+                if (moved) UpdateFacing(ctx, lastFrom, lastTo);
+                return;
+            }
+            lastFrom = passedThrough.Count > 0 ? passedThrough[passedThrough.Count - 1] : from;
+            lastTo = next;
+            moved = true;
             passedThrough.Clear();
             from = next;
         }
+        if (moved) UpdateFacing(ctx, lastFrom, lastTo);
         EmitMoved(ctx, start);
+    }
+
+    private static void UpdateFacing(in EffectContext ctx, GridPosition from, GridPosition to)
+    {
+        if (!ctx.State.Definition.RosterMode) return;
+        if (ctx.State.GetEntity(ctx.Source.Position) != ctx.Source) return;
+        var dx = to.Dim2.x - from.Dim2.x;
+        var dy = to.Dim2.y - from.Dim2.y;
+        if (dx != 0 && dy != 0) return;
+        if (dx == 0 && dy > 0) ctx.Source.SetFacing(GridDirectionFacing.North);
+        else if (dx == 0 && dy < 0) ctx.Source.SetFacing(GridDirectionFacing.South);
+        else if (dx > 0 && dy == 0) ctx.Source.SetFacing(GridDirectionFacing.East);
+        else if (dx < 0 && dy == 0) ctx.Source.SetFacing(GridDirectionFacing.West);
     }
 
     private static void EmitMoved(in EffectContext ctx, GridPosition start)

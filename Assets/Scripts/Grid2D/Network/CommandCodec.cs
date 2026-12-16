@@ -4,12 +4,13 @@ using System.Text;
 
 public static class CommandCodec
 {
-    public const byte Version = 4;
+    public const byte Version = 5;
     public const int MaxTargets = 64;
 
     private const byte AbilityTag = 1;
     private const byte EndTurnTag = 2;
     private const byte ForfeitTag = 3;
+    private const byte SummonUnitTag = 4;
 
     public static byte[] Encode(Command command)
     {
@@ -38,6 +39,12 @@ public static class CommandCodec
                 case ForfeitCommand:
                     writer.Write(ForfeitTag);
                     break;
+                case SummonUnitCommand summon:
+                    writer.Write(SummonUnitTag);
+                    WireFormat.WriteId(writer, summon.UnitId);
+                    writer.Write(summon.TargetPosition);
+                    writer.Write(summon.ElapsedMs);
+                    break;
                 default:
                     throw new NotSupportedException($"{command.GetType().Name} has no wire format");
             }
@@ -56,6 +63,7 @@ public static class CommandCodec
             AbilityTag => ReadAbility(reader, issuer),
             EndTurnTag => new EndTurnCommand(issuer, reader.ReadInt32()),
             ForfeitTag => new ForfeitCommand(issuer),
+            SummonUnitTag => ReadSummonUnit(reader, issuer),
             _ => null
         };
     }
@@ -75,5 +83,14 @@ public static class CommandCodec
         for (var i = 0; i < pathCount; i++) path[i] = reader.ReadInt32();
         var elapsedMs = reader.ReadInt32();
         return new AbilityCommand(issuer, abilityId, source, targets, path, elapsedMs, reader.ReadBoolean());
+    }
+
+    private static Command ReadSummonUnit(BinaryReader reader, int issuer)
+    {
+        var unitId = WireFormat.ReadId(reader);
+        if (unitId == null) return null;
+        var target = reader.ReadInt32();
+        var elapsedMs = reader.ReadInt32();
+        return new SummonUnitCommand(issuer, unitId, target, elapsedMs);
     }
 }

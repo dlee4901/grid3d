@@ -2,6 +2,7 @@ public sealed class DamageEffect : AbilityEffect
 {
     public Value Amount { get; init; } = 0;
     public bool Area { get; init; }
+    public bool IgnoreDefense { get; init; }
     public int Repeat { get; init; } = 1;
 
     protected override string DefaultDescriptionToken => "Damage";
@@ -22,7 +23,7 @@ public sealed class DamageEffect : AbilityEffect
         for (var i = 0; i < Repeat; i++)
         {
             if (state.GetEntity(ctx.Target.Position) != ctx.Target) return;
-            var hit = new DamageRoll(Amount.Eval(ctx), ctx.Triggered?.Id, FromAbility(ctx), Area);
+            var hit = new DamageRoll(Amount.Eval(ctx), ctx.Triggered?.Id, FromAbility(ctx), Area, ignoreDefense: IgnoreDefense);
             state.Triggers.Fire(new TriggerEvent(GameEvent.DamageDealt, ctx.Source, ctx.Target, distance, hit));
             state.Triggers.Fire(new TriggerEvent(GameEvent.DamageTaken, ctx.Target, ctx.Source, distance, hit));
             if (hit.Prevented || hit.Amount <= 0) continue;

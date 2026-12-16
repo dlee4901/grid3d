@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Knife Stab
   Icon: {fileID: 21300000, guid: c749cdef2b534f649b62cd00df60729c, type: 3}
   CasterAction: 6
+  Vfx: {fileID: 901592468015664716, guid: d3f53443bcd514c0f9392d2b9c7f3038, type: 3}
+  VfxAnchor: 0

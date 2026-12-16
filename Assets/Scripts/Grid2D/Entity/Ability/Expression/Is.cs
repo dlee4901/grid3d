@@ -2,7 +2,9 @@ public static class Is
 {
     public static readonly Condition AbilityDamage = new FuncCondition(ctx => ctx.Damage != null && ctx.Damage.FromAbility);
     public static readonly Condition AreaDamage = new FuncCondition(ctx => ctx.Damage != null && ctx.Damage.Area);
+    public static readonly Condition IgnoresDefense = new FuncCondition(ctx => ctx.Damage != null && ctx.Damage.IgnoreDefense);
     public static readonly Condition PositiveDamage = new FuncCondition(ctx => ctx.Damage != null && !ctx.Damage.Prevented && ctx.Damage.Amount > 0);
+    public static readonly Condition SourceUsedAbilityThisTurn = new FuncCondition(ctx => ctx.Source != null && ctx.State.UsedAbilityThisTurn(ctx.Source));
     public static Condition DamageFrom(string id) => new FuncCondition(ctx => ctx.Damage?.Cause == id);
     public static Condition OnTerrain(TerrainType terrain)
         => new FuncCondition(ctx => ctx.State.TryGetTerrain(ctx.Position, out var current) && current == terrain);

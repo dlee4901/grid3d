@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Unmovable
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Unmovable
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 91b65225a58443d3b253e199026d7c4e, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 7460493240772537654, guid: cc3aa73257c1d413ca5e6a4616016566, type: 3}
+  VfxAnchor: 1

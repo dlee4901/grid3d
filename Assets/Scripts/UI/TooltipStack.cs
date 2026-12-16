@@ -13,10 +13,15 @@ public class TooltipStack : MonoBehaviour
 
     public void OpenRoot(Object owner, TooltipContent content, RectTransform source, TooltipSide side)
     {
+        OpenRoot(owner, content, source, VisibleRect(source), side);
+    }
+
+    public void OpenRoot(Object owner, TooltipContent content, RectTransform source, Rect anchor, TooltipSide side)
+    {
         CloseFrom(0);
         _owner = owner;
         _rootSource = source;
-        Open(content, VisibleRect(source), side);
+        Open(content, anchor, side);
     }
 
     public bool IsOpenFor(Object owner, RectTransform source)
@@ -29,6 +34,7 @@ public class TooltipStack : MonoBehaviour
 
     private void Open(TooltipContent content, Rect anchor, TooltipSide side)
     {
+        transform.SetAsLastSibling();
         var tooltip = Instantiate(_tooltipPrefab, transform);
         _open.Add(tooltip);
         tooltip.Show(content, anchor, side);

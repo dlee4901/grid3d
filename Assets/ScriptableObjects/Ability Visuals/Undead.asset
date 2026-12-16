@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Undead
   Icon: {fileID: 21300000, guid: 11ab62da4bca44d28ba074c06df05a12, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 7888138658009603184, guid: d554e08dcb5e64716808df77a70ef2f6, type: 3}
+  VfxAnchor: 1

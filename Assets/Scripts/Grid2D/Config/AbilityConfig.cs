@@ -25,6 +25,7 @@ public class AbilityConfig : EffectConfig
     private int? _cooldown;
 
     public int Warmup { get; init; } = 0;
+    public int Windup { get; init; } = 0;
     public int Cooldown { get => _cooldown ?? (IsPassive ? 0 : 1); init => _cooldown = value; }
     public int Delay { get; init; } = 0;
     public bool Locked { get; init; } = false;
@@ -34,4 +35,17 @@ public class AbilityConfig : EffectConfig
     public bool PreventRoot { get; init; } = false;
     public bool PreventNegativeSpeed { get; init; } = false;
     public bool IgnoresFrost { get; init; } = false;
+
+    public bool IsPureMove
+    {
+        get
+        {
+            if (Effects == null || Effects.Count == 0) return false;
+            for (var i = 0; i < Effects.Count; i++)
+            {
+                if (Effects[i] is not MoveEffect) return false;
+            }
+            return true;
+        }
+    }
 }

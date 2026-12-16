@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Hellfire Trail
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Hellfire Trail
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 92dffeb918794b3988c3180185c6bd28, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 706362625683842271, guid: 3677cc034ead442ff909c4676ba94696, type: 3}
+  VfxAnchor: 1

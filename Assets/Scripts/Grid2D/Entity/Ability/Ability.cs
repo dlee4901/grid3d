@@ -12,11 +12,14 @@ public class Ability : INameId, ITriggered
     public GridSelection Area => Config.Area;
     public bool IsCastable => !Config.IsPassive;
     public bool HasMoveEffect => Effects != null && Effects.Exists(effect => effect is MoveEffect);
+    public bool IsPureMove => Config.IsPureMove;
     public bool HasCounter => Config.Counter.HasValue || Config.CounterStatus != null;
     public int Count { get; private set; }
     public List<AbilityEffect> Effects => Config.Effects;
 
     public int Cooldown { get; private set; }
+    public int WindupRemaining { get; private set; }
+    public bool IsWindingUp => WindupRemaining > 0;
     public int Delay { get; private set; }
     public bool Locked { get; private set; }
 
@@ -36,6 +39,7 @@ public class Ability : INameId, ITriggered
         Config = source.Config;
         Count = source.Count;
         Cooldown = source.Cooldown;
+        WindupRemaining = source.WindupRemaining;
         Delay = source.Delay;
         Locked = source.Locked;
         _castCooldown = source._castCooldown;
@@ -122,6 +126,23 @@ public class Ability : INameId, ITriggered
     }
 
     internal void AdjustCount(int amount, int max) => Count = Math.Clamp(Count + amount, 0, max);
+
+    internal void StartWindup()
+    {
+        WindupRemaining = Config.Windup;
+    }
+
+    internal bool TickWindup()
+    {
+        if (WindupRemaining <= 0) return false;
+        WindupRemaining--;
+        return WindupRemaining == 0;
+    }
+
+    internal void CancelWindup()
+    {
+        WindupRemaining = 0;
+    }
 
     internal void RecordCast()
     {

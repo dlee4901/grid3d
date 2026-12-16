@@ -18,7 +18,7 @@ public class PositionSelectedState : PlayerInputState
         if (clicked.Position.Equals(_selected.Position))
             Ctx.Controller.TransitionTo(new IdleState(Ctx));
         else
-            Ctx.Controller.TransitionTo(new PositionSelectedState(Ctx, clicked));
+            Ctx.Controller.TransitionTo(SelectPosition(clicked));
     }
 
     public override void OnAbilityActivate(Ability ability, GridSource source)

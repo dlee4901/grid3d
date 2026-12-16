@@ -11,7 +11,7 @@ public static partial class StatusConfigs
         Trigger = new Trigger
         {
             On = GameEvent.DamageTaken,
-            When = Is.AbilityDamage
+            When = Is.AbilityDamage & !Is.IgnoresDefense
         },
         Effects = new List<AbilityEffect>
         {

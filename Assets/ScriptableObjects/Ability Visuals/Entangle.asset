@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Entangle
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Entangle
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: f988fb31c46d4422a4b41fbc020d7c2a, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 8621608633754561489, guid: 7e151891ba3e9416ba3d2ceea3b8105b, type: 3}
+  VfxAnchor: 0

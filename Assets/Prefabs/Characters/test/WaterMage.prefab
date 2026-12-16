@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 5786325166843543019}
+  _abilities:
+  - AbilityKey: bubblebarrier
+    StateName: Ability0
+  - AbilityKey: tidalwave
+    StateName: Ability1

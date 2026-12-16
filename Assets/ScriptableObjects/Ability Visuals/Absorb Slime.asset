@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Absorb Slime
   Icon: {fileID: 21300000, guid: f72cc20190fe4357b239a2713aa92ba2, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 2100854220881557999, guid: f94151b6230d74f96a8358030f48a522, type: 3}
+  VfxAnchor: 0

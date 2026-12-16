@@ -4,13 +4,21 @@ using System.Reflection;
 
 public static class ContentRegistry
 {
+    public static bool UseNewConfigs = true;
+
+    public static Type UnitConfigType => UseNewConfigs ? typeof(NewUnitConfigs) : typeof(UnitConfigs);
+    public static Type AbilityConfigType => UseNewConfigs ? typeof(NewAbilityConfigs) : typeof(AbilityConfigs);
+    public static Type StatusConfigType => UseNewConfigs ? typeof(NewStatusConfigs) : typeof(StatusConfigs);
+    public static Type TerrainConfigType => UseNewConfigs ? typeof(NewTerrainConfigs) : typeof(TerrainConfigs);
+    public static Type MapConfigType => UseNewConfigs ? typeof(NewMapConfigs) : typeof(MapConfigs);
+
     public static void RegisterAll()
     {
         var effectIds = new HashSet<string>();
-        RegisterStaticFields<EntityConfig>(typeof(UnitConfigs), effectIds);
-        RegisterStaticFields<AbilityConfig>(typeof(AbilityConfigs), effectIds);
-        RegisterStaticFields<StatusConfig>(typeof(StatusConfigs), effectIds);
-        RegisterStaticFields<TerrainConfig>(typeof(TerrainConfigs), effectIds);
+        RegisterStaticFields<EntityConfig>(UnitConfigType, effectIds);
+        RegisterStaticFields<AbilityConfig>(AbilityConfigType, effectIds);
+        RegisterStaticFields<StatusConfig>(StatusConfigType, effectIds);
+        RegisterStaticFields<TerrainConfig>(TerrainConfigType, effectIds);
         RegisterMaps();
     }
 

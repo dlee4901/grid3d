@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: WildGrowth
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: WildGrowth
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: f988fb31c46d4422a4b41fbc020d7c2a, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 4471878025441502987, guid: 32e9fc2f37e1c4bfbbd05911db5ee487, type: 3}
+  VfxAnchor: 0

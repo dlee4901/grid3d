@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: TidalWave
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: TidalWave
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: d00c18e384b74d7c919665e9cf38d938, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 7830951367942114606, guid: 4f5b712c69c7d420682b1da54ad7fff8, type: 3}
+  VfxAnchor: 0

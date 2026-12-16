@@ -14,7 +14,9 @@ public static class ContentVisualsSync
     private const string CharacterPrefabsFolder = "Assets/Prefabs/Characters";
 
     [MenuItem("Tools/Sync Content Visuals")]
-    private static void Sync()
+    public static void Sync() => Sync(generateMissingPortraits: true);
+
+    public static void Sync(bool generateMissingPortraits)
     {
         var created = new List<string>();
         var entities = SyncAssets<EntityConfig, EntityAssets>(typeof(UnitConfigs), "Assets/ScriptableObjects/Entity Assets", created, AssignModel);
@@ -31,7 +33,7 @@ public static class ContentVisualsSync
             { "_terrainAssets", terrain }
         });
 
-        EntityPortraitGenerator.GenerateMissing();
+        if (generateMissingPortraits) EntityPortraitGenerator.GenerateMissing();
 
         Debug.Log($"[ContentSync] created {created.Count}: {string.Join(", ", created)}; registered in {string.Join(", ", scenes)}");
     }

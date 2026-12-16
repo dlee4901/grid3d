@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 5053057734573829581}
+  _abilities:
+  - AbilityKey: displace
+    StateName: Ability0
+  - AbilityKey: windblast
+    StateName: Ability1

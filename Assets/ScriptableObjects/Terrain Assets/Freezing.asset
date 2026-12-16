@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainAssets
   <Id>k__BackingField: Freezing
   DisplayName: 
-  Prop: {fileID: 0}
+  Prop: {fileID: 8269764676052476705, guid: 517f8ec2eff9b4135855d536ba5b8416, type: 3}

@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Clone
   Icon: {fileID: 21300000, guid: b62159485e3f41d4815eabb224fd0b62, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 7506864733770019199, guid: f59ee58fa9e5f4f2682902940362ca69, type: 3}
+  VfxAnchor: 0

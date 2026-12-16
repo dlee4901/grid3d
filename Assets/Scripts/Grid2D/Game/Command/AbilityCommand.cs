@@ -73,12 +73,24 @@ public sealed class AbilityCommand : Command
         }
         if (!ability.Execute(state, sourcePosition, targetPositions, path)) return false;
         abilities.OnCast(ability);
+        state.MarkAbilityUsed(entity);
         state.Triggers.Emit(new TriggerEvent(GameEvent.AbilityUsed, entity));
         state.MarkActed(entity, (ability.Keywords & Keyword.Opener) != 0);
         state.Triggers.Resolve();
+        if (state.Definition.RosterMode)
+        {
+            if (state.ActionPoints < 1) return false;
+            state.SpendActionPoints(1);
+        }
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.CheckEliminations();
         if (state.IsGameOver) return true;
+        if (state.Definition.RosterMode)
+        {
+            if (state.ActionPoints <= 0) state.AdvanceTurn();
+            else state.ResolveForcedPasses();
+            return true;
+        }
         if (AutoEndTurn && state.GetAvailableEntityPositions().Count == 0) state.AdvanceTurn();
         return true;
     }

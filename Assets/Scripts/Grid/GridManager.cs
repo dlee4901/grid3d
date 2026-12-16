@@ -26,6 +26,7 @@ public class GridManager : LoggableBehaviour
     public GridState DisplayedState => _preview ?? GridState;
     public bool IsPreviewing => _preview != null;
     public Command PreviewCommand { get; private set; }
+    public Command LastCommand { get; private set; }
     public bool AutoEndTurn { get; private set; } = true;
     public GridInput Input { get; private set; }
     public PlayerInputController Player { get; private set; }
@@ -139,6 +140,7 @@ public class GridManager : LoggableBehaviour
         _preview = null;
         PreviewCommand = null;
         _previewBuild = null;
+        LastCommand = null;
         _executor = TurnExecutor.ForDefinition(definition, startingTimeMs);
         _dispatcher = new CommandDispatcher(_executor, () => LocalSeat) { Enabled = _castingEnabled };
         if (seedCommands != null) foreach (var command in seedCommands) _executor.Apply(command);
@@ -180,6 +182,7 @@ public class GridManager : LoggableBehaviour
 
     private void OnCommandApplied(Command command)
     {
+        LastCommand = command;
         _preview = null;
         PreviewCommand = null;
         _previewBuild = null;

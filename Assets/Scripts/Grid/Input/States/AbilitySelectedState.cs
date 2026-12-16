@@ -29,6 +29,11 @@ public class AbilitySelectedState : AbilityInputState
             Ctx.Controller.TransitionTo(new AbilitySelectedState(Ctx, Ability, Source, WithoutLast()));
             return;
         }
+        if (Ctx.Grid.Definition.RosterMode)
+        {
+            Ctx.Controller.TransitionTo(new IdleState(Ctx));
+            return;
+        }
         Ctx.Controller.TransitionTo(new PositionSelectedState(Ctx, Source));
     }
 }

@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: ThrowBomb
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: ThrowBomb
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: adc92409668c40e987f42a9ff6864ee0, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 4413457897326327378, guid: 1c30ceee0268f4baa95e539548a68f6b, type: 3}
+  VfxAnchor: 0

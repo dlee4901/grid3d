@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Summon Thorns
   Icon: {fileID: 21300000, guid: f988fb31c46d4422a4b41fbc020d7c2a, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 107137201021029043, guid: 9e611286bdb934c6ca3760e8df14b51c, type: 3}
+  VfxAnchor: 0

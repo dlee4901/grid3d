@@ -6,11 +6,12 @@ public class PlayerInputController : LoggableBehaviour
 {
     public PlayerInputState State { get; private set; }
     public string ActiveAbilityId { get; private set; }
+    public string ActiveSummonUnitId { get; private set; }
     public event System.Action<string> OnActiveAbilityChanged;
     public event System.Action TargetingChanged;
     public bool CanAct => _ctx.Dispatcher.Enabled && _ctx.Grid.CanPlayerAct(_ctx.Dispatcher.LocalSeat);
-    public bool CanConfirm => State is AbilityPreviewState { Castable: true } or EndTurnPreviewState { Confirmable: true };
-    
+    public bool CanConfirm => State is AbilityPreviewState { Castable: true } or SummonPreviewState { Summonable: true } or EndTurnPreviewState { Confirmable: true };
+
     private PlayerInputContext _ctx;
 
     public void Init(GridManager manager, GridInput input, CommandDispatcher dispatcher, HighlightRenderer highlights, GridState grid)
@@ -81,14 +82,18 @@ public class PlayerInputController : LoggableBehaviour
 
     public void OnAbilityActivate(Ability ability, GridSource source) => State.OnAbilityActivate(ability, source);
     public void OnPositionSelected(GridSource source) => State.OnPositionSelected(source);
+    public void OnSummonUnitSelected(string unitId) => State.OnSummonUnitSelected(unitId);
+
     public void Confirm()
     {
         if (State is AbilityPreviewState ability) ability.Confirm();
+        else if (State is SummonPreviewState summon) summon.Confirm();
         else if (State is EndTurnPreviewState endTurn) endTurn.Confirm();
     }
 
     public void ToggleEndTurnPreview()
     {
+        if (_ctx.Grid.Definition.RosterMode) return;
         if (State is EndTurnPreviewState)
         {
             ResetToIdle();
@@ -100,10 +105,12 @@ public class PlayerInputController : LoggableBehaviour
 
     public void EndTurn()
     {
+        if (_ctx.Grid.Definition.RosterMode) return;
         if (!CanAct) return;
         var ok = _ctx.Dispatcher.Submit(seat => new EndTurnCommand(seat, _ctx.Turns.ElapsedMs(seat)));
         Log($"EndTurnCommand ok={ok}");
     }
+
     public void Cancel() => State.OnCancel();
 
     public void DeselectAbility()
@@ -117,6 +124,14 @@ public class PlayerInputController : LoggableBehaviour
         if (ActiveAbilityId == id) return;
         ActiveAbilityId = id;
         OnActiveAbilityChanged?.Invoke(id);
+    }
+
+    private void UpdateActiveSummonUnit()
+    {
+        string id = null;
+        if (State is SummonSelectedState selected) id = selected.UnitId;
+        else if (State is SummonPreviewState preview) id = preview.UnitId;
+        ActiveSummonUnitId = id;
     }
 
     private GridSource? _currentSelection;
@@ -135,7 +150,7 @@ public class PlayerInputController : LoggableBehaviour
         _currentSelection = sel;
         SelectionChanged?.Invoke(sel);
     }
-    
+
     public void ResetToIdle() => TransitionTo(new IdleState(_ctx));
 
     public void TransitionTo(PlayerInputState next)
@@ -146,9 +161,10 @@ public class PlayerInputController : LoggableBehaviour
         State = next;
         State.OnEnter();
         UpdateActiveAbility();
+        UpdateActiveSummonUnit();
         UpdateSelection();
         TargetingChanged?.Invoke();
     }
-    
+
     public void LogState(string message) => Log(message);
 }

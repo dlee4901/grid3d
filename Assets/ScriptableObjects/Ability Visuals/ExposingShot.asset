@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: ExposingShot
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: ExposingShot
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: beb2e70be8344d73b664705c65a447ab, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 3322858372144390606, guid: aad9e28d99f584899a38aea44557e27a, type: 3}
+  VfxAnchor: 0

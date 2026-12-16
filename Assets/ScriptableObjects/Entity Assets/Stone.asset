@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Stone
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Stone
-  Model3D: {fileID: 0}
-  Model2D: {fileID: 0}
+  Model3D: {fileID: 8081981524507785285, guid: 0c55d43beb73743bfba0ebf4bae391d1, type: 3}
+  Model2D: {fileID: 21300000, guid: 96235b924ed8941ebb435ed2d8703544, type: 3}

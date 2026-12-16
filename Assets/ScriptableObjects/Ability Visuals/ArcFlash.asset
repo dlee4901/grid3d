@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: ArcFlash
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: ArcFlash
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: f5a0d0331aba48d8b6d13c620642e799, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 8537288155437522208, guid: 0681c3e50389940e1b215ac46468f961, type: 3}
+  VfxAnchor: 0

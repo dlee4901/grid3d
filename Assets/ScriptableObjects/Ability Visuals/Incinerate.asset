@@ -15,3 +15,5 @@ MonoBehaviour:
   <Id>k__BackingField: Incinerate
   Icon: {fileID: 21300000, guid: 49582ebbfe8b4dc49e15571bd5fcc52f, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 2729978635632079457, guid: 16e8267f0e3154de6be9e7f05fbe9d86, type: 3}
+  VfxAnchor: 0

@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 9166507473321141928}
+  _abilities:
+  - AbilityKey: fireball
+    StateName: Ability0
+  - AbilityKey: incinerate
+    StateName: Ability1

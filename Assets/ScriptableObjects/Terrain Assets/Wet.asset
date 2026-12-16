@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainAssets
   <Id>k__BackingField: Wet
   DisplayName: 
-  Prop: {fileID: 0}
+  Prop: {fileID: 8527212423651690005, guid: f9b3eae42ecf047a9a933c4fc88ab1e4, type: 3}

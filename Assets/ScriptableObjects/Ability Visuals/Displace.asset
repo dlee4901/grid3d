@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Displace
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Displace
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: b67ef38108664b9a80a4c7ba3336eacc, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 8808550510714662082, guid: 3954dc1bf345e4be5b78a443f6cd68fd, type: 3}
+  VfxAnchor: 0

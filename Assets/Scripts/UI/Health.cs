@@ -72,6 +72,12 @@ public class Health : LoggableBehaviour
         ApplyIconColor();
     }
 
+    public void SetTeamColor(Color color)
+    {
+        _ownerColor = color;
+        ApplyIconColor();
+    }
+
     private void ApplyIconColor()
     {
         var color = Dead ? Color.white : _ownerColor;

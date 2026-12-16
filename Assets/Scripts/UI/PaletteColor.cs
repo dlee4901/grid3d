@@ -10,11 +10,20 @@ public class PaletteColor : MonoBehaviour
 
     private void OnEnable()
     {
+        if (_graphic == null) _graphic = GetComponent<Graphic>();
+        if (_palette == null) return;
         _palette.Changed += Apply;
         Apply();
     }
 
-    private void OnDisable() => _palette.Changed -= Apply;
+    private void OnDisable()
+    {
+        if (_palette != null) _palette.Changed -= Apply;
+    }
 
-    private void Apply() => _graphic.color = _palette.ColorFor(_role);
+    private void Apply()
+    {
+        if (_palette == null || _graphic == null) return;
+        _graphic.color = _palette.ColorFor(_role);
+    }
 }

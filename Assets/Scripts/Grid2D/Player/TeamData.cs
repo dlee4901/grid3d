@@ -42,7 +42,7 @@ public class TeamData : INameId
     
     private void Add(int position, string unitId)
     {
-        if (!_positions.Add(position))
+        if (position != SavedUnit.Unplaced && !_positions.Add(position))
         {
             GridLog.Error($"Team '{Id}' has duplicate position {position}");
             return;

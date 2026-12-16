@@ -11,12 +11,14 @@ public sealed class DamageRoll
     public bool FromAbility { get; }
     public bool Area { get; }
     public bool Redirected { get; }
+    public bool IgnoreDefense { get; }
     public IReadOnlyList<(string Source, int Delta)> Modifiers => _modifiers;
 
-    internal DamageRoll(int amount, string cause, bool fromAbility, bool area = false, bool redirected = false)
+    internal DamageRoll(int amount, string cause, bool fromAbility, bool area = false, bool redirected = false, bool ignoreDefense = false)
     {
         Area = area;
         Redirected = redirected;
+        IgnoreDefense = ignoreDefense;
         Amount = amount;
         BaseAmount = amount;
         Cause = cause;

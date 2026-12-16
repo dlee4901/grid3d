@@ -7,7 +7,13 @@ public static partial class UnitConfigs
         Id = "Samurai",
         DisplayName = "Samurai",
         Cost = 1,
-        Health = 1,
-        Abilities = new List<string> {"MoveStraight3Step"}
+        Health = 4,
+        Abilities = new List<string>
+        {
+            "MoveStraight3Step",
+            "DashCut",
+            "WhirlwindSlash",
+            "FlowingBlade"
+        }
     };
 }

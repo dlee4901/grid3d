@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Bless
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Bless
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: c1292d0c42df46b1a0d3b3eb7d17bae2, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 2785870484935946912, guid: 963e42bbd1ddb44f4bff42e510b299a7, type: 3}
+  VfxAnchor: 0

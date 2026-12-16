@@ -27,6 +27,29 @@ public class TargetingDisplay
         if (available != null) _highlights.Highlight(available, HighlightType.AvailableSources);
     }
 
+    public void ShowSummon(HashSet<GridPosition> summonable)
+    {
+        _manager.ClearPreview();
+        _highlights.Clear();
+        _highlights.SetSelected(null);
+        if (!Enabled) return;
+        if (summonable != null) _highlights.Highlight(summonable, HighlightType.AvailableTargets);
+    }
+
+    public void ShowSummonPreview(string unitId, GridPosition target, HashSet<GridPosition> summonable)
+    {
+        if (!Enabled) return;
+        _highlights.SetSelected(null);
+        _highlights.Clear();
+        if (summonable != null) _highlights.Highlight(summonable, HighlightType.AvailableTargets);
+        if (!_manager.Preview(seat => SummonUnitCommand.From(seat, unitId, target)))
+        {
+            _manager.ClearPreview();
+            return;
+        }
+        _highlights.Highlight(new HashSet<GridPosition> { target }, HighlightType.ConfirmTarget);
+    }
+
     public void Show(TargetingSnapshot snapshot)
     {
         if (!Enabled) return;

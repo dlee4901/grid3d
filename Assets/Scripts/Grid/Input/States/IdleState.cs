@@ -8,5 +8,5 @@ public class IdleState : PlayerInputState
     }
 
     public override void OnPositionSelected(GridSource clicked)
-        => Ctx.Controller.TransitionTo(new PositionSelectedState(Ctx, clicked));
+        => Ctx.Controller.TransitionTo(SelectPosition(clicked));
 }

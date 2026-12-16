@@ -27,6 +27,12 @@ Rogue 2/3
 - bola snare 2 OPENER (orthogonal linear 3 target:entity) deal 1 damage to first unit hit and apply ROOT 2
 - adaptable 0/ ignore terrain effects
 
+Archer 3/3
+- move 1 (orthogonal nonlinear 3) traverse squares
+- piercing shot (orthogonal linear 3) deal 3 damage in an area to enemies. arrow deals 1 less damage each time it hits an enemy
+- multishot (cone linear 3 target:entity) deal 3 damage to first enemy hit for each arrow
+- reposition 0/ on kill, unit can move
+
 Assassin 3/3
 - move 1 (orthogonal nonlinear 4 passthru:unit) traverse squares
 - backstab 1 OPENER (orthogonal linear 1 target:entity) deal 4 damage. if hitting back of target, kill it instead
@@ -110,6 +116,12 @@ Knight 4/5
 - sword slash 1 (orthogonal linear 1 direction passthru:entity) deal 4 damage in an area (horizontal linear 1 target:entity).
 - shield bash 2 (orthogonal linear 1 direction) gain SHIELD and push adjacent target up to 2 squares then deal 1 damage to it
 - armored 0/ unit has +1 DEFENSE
+
+Samurai 4/4
+- move 1 (orthogonal nonlinear 3) traverse squares
+- dash cut 2 (orthogonal linear 3 passthru:entity) select square to dash to, dealing 3 damage ignoring DEFENSE to all entities in path 
+- whirlwind slash 2 (all nonlinear 1 fill) deal 3 damage ignoring DEFENSE to surrounding entities
+- flowing blade 0/0 at the end of turn, if ability was used, gain 1 stack, otherwise lose all stacks. each stack grants +1 POWER
 
 Priest 5/4
 - move 1 (orthogonal nonlinear 3) traverse squares

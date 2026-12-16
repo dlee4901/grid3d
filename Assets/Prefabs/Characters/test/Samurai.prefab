@@ -104,3 +104,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityModel
   _debug: 0
   _animator: {fileID: 2669808110116359420}
+  _abilities:
+  - AbilityKey: dashcut
+    StateName: Ability0
+  - AbilityKey: whirlwindslash
+    StateName: Ability1

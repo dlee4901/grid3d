@@ -56,6 +56,12 @@ internal sealed class TriggerSystem
             else
                 steps = Participants(holder, e.Subject, holder.Position.StepsTo(e.Subject.Position));
 
+            if (ability != null && ability.Config.Windup > 0)
+            {
+                if (!ability.IsWindingUp) ability.StartWindup();
+                continue;
+            }
+
             if (ability != null && ability.Config.Cooldown > 0)
             {
                 if (!EffectResolver.AffectsAny(ctx, steps, triggered.Effects)) continue;

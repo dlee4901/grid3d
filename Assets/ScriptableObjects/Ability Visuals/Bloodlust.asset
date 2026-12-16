@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Bloodlust
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Bloodlust
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 861c94c51d324d5c9458608245a64f3d, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 5802745087411551709, guid: 6ddff21fd2afe4c05b58e09a6bf6734b, type: 3}
+  VfxAnchor: 1

@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Purify
   m_EditorClassIdentifier: Assembly-CSharp::AbilityVisuals
   <Id>k__BackingField: Purify
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 784a7defeaba473593ac3d3ef2929afd, type: 3}
   CasterAction: 0
+  Vfx: {fileID: 6437606653072138914, guid: 3aa1d1205783244ee84a534da980af3f, type: 3}
+  VfxAnchor: 0

@@ -16,7 +16,7 @@ public class GameBootstrap : LoggableBehaviour
     [SerializeField] private List<AbilityVisuals> _abilityVisuals;
     [SerializeField] private List<TerrainAssets> _terrainAssets;
     [SerializeField] private bool _autoStart = true;
-    [SerializeField] private string _mapId = "KOTH_8x8";
+    [SerializeField] private string _mapId = "Arena_8x8";
     [SerializeField] private string _team1Id;
     [SerializeField] private string _team2Id;
     [SerializeField] private StartMode _startMode = StartMode.Local;
@@ -65,8 +65,8 @@ public class GameBootstrap : LoggableBehaviour
     private void StartOnline(GridDefinition definition, MatchRequest request)
     {
         var saved = LoadTeam(request.TeamIds[0], definition);
-        var hostTeam = saved.ForSeat(1);
-        var guestTeam = saved.ForSeat(2);
+        var hostTeam = saved.ForSeat(1, definition);
+        var guestTeam = saved.ForSeat(2, definition);
         ValidateContent(definition, new[] { hostTeam, guestTeam });
         gameObject.AddComponent<SteamMatchController>().Init(_gridManager, definition, hostTeam, guestTeam, request.TimeRange);
     }
@@ -78,7 +78,7 @@ public class GameBootstrap : LoggableBehaviour
         for (var seat = 1; seat <= definition.PlayerCount; seat++)
         {
             var teamId = request.TeamIds[System.Math.Min(definition.SideOf(seat), request.TeamIds.Count) - 1];
-            teams.Add(LoadTeam(teamId, definition).ForSeat(seat));
+            teams.Add(LoadTeam(teamId, definition).ForSeat(seat, definition));
             playerIds.Add($"local-{seat}");
         }
         ValidateContent(definition, teams);
@@ -127,7 +127,7 @@ public class GameBootstrap : LoggableBehaviour
 
     private void ValidateEntityModels()
     {
-        foreach (var field in typeof(UnitConfigs).GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var field in ContentRegistry.UnitConfigType.GetFields(BindingFlags.Public | BindingFlags.Static))
         {
             if (field.GetValue(null) is not EntityConfig config) continue;
             if (!IdRegistry<EntityAssets>.TryGet(config.Id, out var assets))
