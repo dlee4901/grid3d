@@ -15,7 +15,7 @@ public static partial class AbilityConfigs
             new StatusEffect { Relation = Occupant.Units & ~Occupant.Self, When = IsSlime, OnCaster = true, Status = "Strength" },
             new KillEffect { Relation = Occupant.Units & ~Occupant.Self, When = IsSlime }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

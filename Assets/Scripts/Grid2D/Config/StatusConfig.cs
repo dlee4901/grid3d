@@ -8,6 +8,7 @@ public sealed class StatusConfig : EffectConfig
 {
     public Trigger Trigger { get; init; }
     public GridSelection Area { get; init; }
+    public EffectTargeting EffectTarget { get; init; }
     public List<Reaction> Reactions { get; init; } = new();
     public List<StatusAura> Auras { get; init; } = new();
     public StatusCounter Counter { get; init; } = StatusCounter.Increment;

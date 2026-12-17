@@ -189,6 +189,12 @@ public sealed class GridState
         return IsTraversable(position);
     }
 
+    public bool CanSummon(int player, string unitId, GridPosition position, GridDirectionFacing facing)
+    {
+        if (!CanSummon(player, unitId, position)) return false;
+        return DirectionTargeting.IsValidFacing(position, facing);
+    }
+
     public bool CanSummonAny(int player)
     {
         if (player < 1 || player > Definition.PlayerCount || _rosters[player].Count == 0) return false;
@@ -214,14 +220,14 @@ public sealed class GridState
         return positions;
     }
 
-    internal bool SummonUnit(int player, string unitId, GridPosition position)
+    internal bool SummonUnit(int player, string unitId, GridPosition position, GridDirectionFacing facing)
     {
-        if (!CanSummon(player, unitId, position)) return false;
+        if (!CanSummon(player, unitId, position, facing)) return false;
         if (!IdRegistry<EntityConfig>.TryGet(unitId, out var config)) return false;
         var index = _rosters[player].IndexOf(unitId);
         if (index < 0) return false;
         _rosters[player].RemoveAt(index);
-        var entity = Definition.CreateEntity(config, player);
+        var entity = Definition.CreateEntity(config, player, facing);
         if (!SetEntityPosition(position, entity))
         {
             _rosters[player].Insert(index, unitId);
@@ -229,6 +235,20 @@ public sealed class GridState
         }
         Triggers.Emit(new TriggerEvent(GameEvent.Summoned, entity));
         Triggers.Resolve();
+        return true;
+    }
+
+    internal bool ReorderRoster(int player, int fromIndex, int toIndex)
+    {
+        if (!Definition.RosterMode || !CanPlayerAct(player)) return false;
+        if (player < 1 || player > Definition.PlayerCount) return false;
+        var roster = _rosters[player];
+        if (fromIndex < 0 || fromIndex >= roster.Count) return false;
+        if (toIndex < 0 || toIndex >= roster.Count) return false;
+        if (fromIndex == toIndex) return false;
+        var unitId = roster[fromIndex];
+        roster.RemoveAt(fromIndex);
+        roster.Insert(toIndex, unitId);
         return true;
     }
 
@@ -249,8 +269,10 @@ public sealed class GridState
                     && !ability.Locked
                     && ability.Cooldown == 0;
                 if (!isWindup && !isTurnEnd) continue;
-                if (ability.Area == null) continue;
-                var steps = ability.Area.GetGridSteps(origin);
+                GridSteps steps;
+                if (ability.EffectTarget != null) steps = ability.EffectTarget.Resolve(origin);
+                else if (ability.Area != null) steps = ability.Area.GetGridSteps(origin);
+                else continue;
                 foreach (var pos in steps.GetPositions()) positions.Add(pos);
             }
         }
@@ -342,7 +364,10 @@ public sealed class GridState
                 if (GetEntity(entity.Position) != entity) break;
                 var origin = new GridSource(this, entity.Position, entity);
                 GridSteps steps;
-                if (ability.Area != null)
+                EffectTargeting resolvedTarget = null;
+                if (ability.EffectTarget != null)
+                    resolvedTarget = ability.EffectTarget.ResolveTarget(origin, out steps);
+                else if (ability.Area != null)
                     steps = ability.Area.GetGridSteps(origin);
                 else
                 {
@@ -351,7 +376,7 @@ public sealed class GridState
                 }
                 var ctx = new EffectContext(origin, null, ability, null);
                 if (ability.Config.Cooldown > 0) ability.RecordCast();
-                EffectResolver.Run(ctx, steps, ability.Effects);
+                EffectResolver.Run(ctx, resolvedTarget, steps, ability.Effects);
                 Triggers.Resolve();
             }
         }
@@ -457,7 +482,7 @@ public sealed class GridState
         if (IdRegistry<StatusConfig>.TryGet("Defense", out var defense)) ApplyStatus(entity, defense, 5);
     }
 
-    internal bool IsUnmovable(Entity entity)
+    public bool IsUnmovable(Entity entity)
     {
         if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
         foreach (var ability in abilities.List)
@@ -702,10 +727,39 @@ public sealed class GridState
         var nextTurns = ResolveTerrain(existing, existingTurns, terrain, turns, Definition.PlayerCount, out var next);
         var hasConfig = IdRegistry<TerrainConfig>.TryGet(next.ToString(), out var config);
         if (hasConfig && config.EmptyOnly && _entities[position.Dim1] != null) return;
+        var spreadThorns = MatchesPair(existing, terrain, TerrainType.Thorns, TerrainType.Burning);
         _terrain[position.Dim1] = next;
         _terrainTurns[position.Dim1] = nextTurns;
+        var affected = new List<GridPosition> { position };
+        if (spreadThorns)
+        {
+            SpreadBurningThorns(position, nextTurns, affected);
+        }
         RefreshAuras();
-        if (hasConfig && config.AppliesOnPlace) ApplyTerrainAt(position);
+        if (hasConfig && config.AppliesOnPlace)
+        {
+            foreach (var pos in affected) ApplyTerrainAt(pos);
+        }
+    }
+
+    private void SpreadBurningThorns(GridPosition start, int turns, List<GridPosition> affected)
+    {
+        var queue = new Queue<GridPosition>();
+        queue.Enqueue(start);
+        var offsets = new[] { (0, 1), (1, 0), (0, -1), (-1, 0) };
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            foreach (var (dx, dy) in offsets)
+            {
+                var next = new GridPosition(this, (current.Dim2.x + dx, current.Dim2.y + dy));
+                if (!next.IsValid() || _terrain[next.Dim1] != TerrainType.Thorns) continue;
+                _terrain[next.Dim1] = TerrainType.Burning;
+                _terrainTurns[next.Dim1] = turns;
+                affected.Add(next);
+                queue.Enqueue(next);
+            }
+        }
     }
 
     private static int ResolveTerrain(TerrainType existing, int existingTurns, TerrainType incoming, int incomingTurns, int roundTurns, out TerrainType result)
@@ -725,11 +779,15 @@ public sealed class GridState
             result = incoming;
             return System.Math.Max(existingTurns, incomingTurns);
         }
-        if (MatchesPair(existing, incoming, TerrainType.Wet, TerrainType.Burning)
-            || MatchesPair(existing, incoming, TerrainType.Thorns, TerrainType.Burning))
+        if (MatchesPair(existing, incoming, TerrainType.Wet, TerrainType.Burning))
         {
             result = TerrainType.Plain;
             return 0;
+        }
+        if (MatchesPair(existing, incoming, TerrainType.Thorns, TerrainType.Burning))
+        {
+            result = TerrainType.Burning;
+            return incoming == TerrainType.Burning ? incomingTurns : existingTurns;
         }
         if (MatchesPair(existing, incoming, TerrainType.Freezing, TerrainType.Burning))
         {
@@ -990,14 +1048,17 @@ public sealed class GridState
         if (!aura.When.Eval(ctx)) return;
         var amount = aura.Amount.Eval(ctx);
         if (amount == 0) return;
-        if (aura.Area == null)
+        if (aura.EffectTarget == null && aura.Area == null)
         {
             if (statusConfig.Id == "Speed" && amount < 0 && PreventsNegativeSpeed(source)) return;
             if (source.TryGetComponent<StatusComponent>(out var sourceStatuses))
                 sourceStatuses.AddAura(statusConfig, sourceId, amount);
             return;
         }
-        var steps = aura.Area.GetGridSteps(new GridSource(this, source.Position, source));
+        var auraOrigin = new GridSource(this, source.Position, source);
+        var steps = aura.EffectTarget != null
+            ? aura.EffectTarget.Resolve(auraOrigin)
+            : aura.Area.GetGridSteps(auraOrigin);
         foreach (var pos in steps.GetPositions())
         {
             var target = GetEntity(pos);

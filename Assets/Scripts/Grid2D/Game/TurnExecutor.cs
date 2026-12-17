@@ -2,12 +2,15 @@ using System.Collections.Generic;
 
 public sealed class TurnExecutor
 {
-    private readonly GridState _state;
+    private GridState _state;
     private readonly List<Command> _log = new();
+    private readonly List<(int Turn, int ActivePlayer)> _commandTurns = new();
+    private int _seedCount;
 
     public GridState State => _state;
     public IReadOnlyList<Command> Log => _log;
     public ulong StateHash { get; private set; }
+    public bool CanUndo => _log.Count > _seedCount;
 
     private TurnExecutor(GridState state)
     {
@@ -19,6 +22,11 @@ public sealed class TurnExecutor
         => new TurnExecutor(new GridState(definition, startingTimeMs));
 
     public event System.Action<Command> CommandApplied;
+
+    public void MarkSeedBoundary()
+    {
+        _seedCount = _log.Count;
+    }
 
     public GridState Preview(Command command)
     {
@@ -43,12 +51,34 @@ public sealed class TurnExecutor
                             $"(active={_state.ActivePlayer})");
             return false;
         }
+        var turnBefore = (_state.Turn, _state.ActivePlayer);
         _state.ClearMoves();
         if (!command.ApplyTo(_state)) return false;
 
         _log.Add(command);
+        _commandTurns.Add(turnBefore);
         StateHash = _state.ComputeHash();
         CommandApplied?.Invoke(command);
+        return true;
+    }
+
+    public bool UndoTurn()
+    {
+        if (!CanUndo) return false;
+        var target = _commandTurns[_log.Count - 1];
+        while (_log.Count > _seedCount && _commandTurns[_log.Count - 1] == target)
+        {
+            _log.RemoveAt(_log.Count - 1);
+            _commandTurns.RemoveAt(_commandTurns.Count - 1);
+        }
+        var rebuilt = new GridState(_state.Definition, _state.StartingTimeMs);
+        foreach (var logged in _log)
+        {
+            rebuilt.ClearMoves();
+            logged.ApplyTo(rebuilt);
+        }
+        _state = rebuilt;
+        StateHash = _state.ComputeHash();
         return true;
     }
 }

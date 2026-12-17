@@ -9,13 +9,17 @@ public class SummonSelectedState : PlayerInputState
 
     public override void OnEnter()
     {
-        Ctx.Display.ShowSummon(Ctx.Grid.GetSummonablePositions(Ctx.Dispatcher.LocalSeat));
+        var seat = Ctx.Dispatcher.LocalSeat;
+        var origin = new GridSource(Ctx.Grid, new GridPosition(Ctx.Grid, 0));
+        var summonable = PositionTargeting.Summon(seat, UnitId).GetSelectableSteps(origin).GetPositions();
+        Ctx.Display.ShowSummon(summonable);
     }
 
     public override void OnPositionSelected(GridSource clicked)
     {
         var seat = Ctx.Dispatcher.LocalSeat;
-        if (Ctx.Grid.CanSummon(seat, UnitId, clicked.Position))
+        var origin = new GridSource(Ctx.Grid, clicked.Position);
+        if (PositionTargeting.Summon(seat, UnitId).CanSelect(origin, clicked.Position))
         {
             Ctx.Controller.TransitionTo(new SummonPreviewState(Ctx, UnitId, clicked.Position));
             return;

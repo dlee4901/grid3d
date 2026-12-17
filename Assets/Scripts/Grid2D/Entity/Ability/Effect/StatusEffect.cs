@@ -20,10 +20,17 @@ public sealed class StatusEffect : AbilityEffect
         ctx.State.ApplyStatus(recipient, config, Amount.Eval(ctx), ParamFor(config, ctx));
     }
 
-    private static int ParamFor(StatusConfig config, in EffectContext ctx) => config.Param switch
+    private static int ParamFor(StatusConfig config, in EffectContext ctx)
     {
-        StatusParam.SourceUid => ctx.Source?.Uid ?? 0,
-        StatusParam.Direction => (int)GridUtil.DirectionBetween(ctx.Origin.Position, ctx.Position),
-        _ => 0
-    };
+        if (config.Param == StatusParam.SourceUid) return ctx.Source?.Uid ?? 0;
+        if (config.Param == StatusParam.Direction)
+        {
+            if (ctx.Origin.Position.Equals(ctx.Position) && ctx.Source != null)
+            {
+                return (int)GridTraversal.Rotate(GridDirection.North, ctx.Source.Facing);
+            }
+            return (int)GridUtil.DirectionBetween(ctx.Origin.Position, ctx.Position);
+        }
+        return 0;
+    }
 }

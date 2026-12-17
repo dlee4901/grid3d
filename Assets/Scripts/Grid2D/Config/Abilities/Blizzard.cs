@@ -22,7 +22,7 @@ public static partial class AbilityConfigs
                 Terrain = TerrainType.Freezing
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             EffectArea = new GridSelection
             {

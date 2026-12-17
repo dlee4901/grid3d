@@ -18,7 +18,7 @@ public static partial class AbilityConfigs
                 DescriptionToken = "BubbleBarrier"
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

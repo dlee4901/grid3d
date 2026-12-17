@@ -4,53 +4,32 @@ public static class MovePath
 {
     public static bool CanTrace(Ability ability)
     {
-        if (ability.Targeting is not PositionTargeting { Targets: 1 }) return false;
+        if (ability.Targeting is not PositionTargetingOld { Targets: 1 }) return false;
         foreach (var effect in ability.Effects)
+        {
             if (effect is MoveEffect { Teleport: false }) return true;
+        }
         return false;
     }
 
     public static int Budget(GridSteps selectable)
     {
-        var budget = 0;
-        foreach (var position in selectable.GetPositions())
-        {
-            var distance = selectable.GetShortestDistance(position);
-            if (distance > budget) budget = distance;
-        }
-        return budget;
+        return DirectionTargeting.Budget(selectable);
     }
 
     public static bool CanStep(GridSource origin, Ability ability, GridSteps selectable, IReadOnlyList<GridPosition> path, GridPosition next)
     {
-        if (path.Count >= Budget(selectable) || !selectable.Contains(next) || next.Equals(origin.Position)) return false;
-        foreach (var position in path)
-            if (position.Equals(next)) return false;
-        var from = path.Count == 0 ? origin.Position : path[path.Count - 1];
-        var adjacent = ability.Targeting.GetSelectableSteps(new GridSource(origin.Grid, from, origin.Entity));
-        return adjacent.GetShortestDistance(next) == 1;
+        return DirectionTargeting.CanStep(origin, ability.Targeting.GetSelectableSteps, selectable, path, next);
     }
 
     public static GridSteps NextSteps(GridSource origin, Ability ability, GridSteps selectable, IReadOnlyList<GridPosition> path)
     {
-        var next = new GridSteps();
-        var from = path.Count == 0 ? origin.Position : path[path.Count - 1];
-        foreach (var position in selectable.GetPositions())
-            if (CanStep(origin, ability, selectable, path, position))
-                next.Add(new GridStep(position, GridUtil.DirectionBetween(from, position), 1));
-        return next;
+        return DirectionTargeting.MoveTrace(ability.Targeting.GetSelectableSteps, selectable, path).GetSelectableSteps(origin);
     }
 
     public static bool IsValid(GridSource origin, Ability ability, GridPosition target, IReadOnlyList<GridPosition> path)
     {
-        if (!CanTrace(ability) || path.Count == 0 || !path[path.Count - 1].Equals(target)) return false;
-        var selectable = ability.Targeting.GetSelectableSteps(origin);
-        var traced = new List<GridPosition>();
-        foreach (var next in path)
-        {
-            if (!CanStep(origin, ability, selectable, traced, next)) return false;
-            traced.Add(next);
-        }
-        return true;
+        if (!CanTrace(ability)) return false;
+        return DirectionTargeting.IsValidPath(origin, ability.Targeting.GetSelectableSteps, target, path);
     }
 }

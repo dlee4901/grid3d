@@ -6,6 +6,7 @@ using UnityEngine.Serialization;
 
 public class InteractableUI : LoggableBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
+    public event Action OnPressStarted;
     public event Action OnClickCompleted;
     public event Action OnHoldTriggered;
     public event Action OnHoldEnded;
@@ -77,6 +78,7 @@ public class InteractableUI : LoggableBehaviour, IPointerEnterHandler, IPointerE
         _held = false;
         _pressedFor = 0f;
         ApplyVisual();
+        OnPressStarted?.Invoke();
     }
 
     public void OnPointerUp(PointerEventData eventData)

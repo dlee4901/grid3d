@@ -33,6 +33,7 @@ public class PlayerInputController : LoggableBehaviour
         input.OnPositionPressed += pressed => State.OnPress(pressed);
         input.OnPositionSelected += clicked => State.OnPositionSelected(clicked);
         input.OnPositionDragged += dragged => State.OnDrag(dragged);
+        input.OnReleasedOffGrid += () => State.OnReleasedOffGrid();
         input.OnCancelClicked += () => State.OnCancel();
     }
 
@@ -53,6 +54,7 @@ public class PlayerInputController : LoggableBehaviour
     private void Update()
     {
         if (State == null) return;
+        State.OnUpdate();
         var keyboard = Keyboard.current;
         if (keyboard == null || IsTyping()) return;
         if (keyboard.escapeKey.wasPressedThisFrame)
@@ -83,6 +85,19 @@ public class PlayerInputController : LoggableBehaviour
     public void OnAbilityActivate(Ability ability, GridSource source) => State.OnAbilityActivate(ability, source);
     public void OnPositionSelected(GridSource source) => State.OnPositionSelected(source);
     public void OnSummonUnitSelected(string unitId) => State.OnSummonUnitSelected(unitId);
+
+    public void OnSummonUnitDropped(string unitId, GridPosition target)
+    {
+        if (!CanAct) return;
+        if (!_ctx.Grid.CanSummon(_ctx.Dispatcher.LocalSeat, unitId, target)) return;
+        TransitionTo(new SummonPreviewState(_ctx, unitId, target));
+    }
+
+    public bool ReorderRoster(int fromIndex, int toIndex)
+    {
+        if (!CanAct) return false;
+        return _ctx.Dispatcher.Submit(seat => new ReorderRosterCommand(seat, fromIndex, toIndex));
+    }
 
     public void Confirm()
     {

@@ -15,7 +15,7 @@ public static partial class AbilityConfigs
                 Relation = Occupant.Units
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

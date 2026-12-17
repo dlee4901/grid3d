@@ -16,6 +16,7 @@ public static class Is
         => new FuncCondition(ctx => ctx.Source != null && ctx.Source.TryGetComponent<AbilityComponent>(out var abilities) && abilities.Dictionary.ContainsKey(id));
     public static readonly Condition SourceIgnoresFrost = new FuncCondition(ctx => ctx.Source != null && ctx.State.IgnoresFrost(ctx.Source));
     public static readonly Condition SourceIsKiller = new FuncCondition(ctx => ctx.Source != null && ctx.Event?.Other == ctx.Source);
+    public static readonly Condition SourceIsOther = new FuncCondition(ctx => ctx.Source != null && ctx.Event?.Other == ctx.Source);
 
     public static readonly Condition FirstInLine = new FuncCondition(ctx =>
     {

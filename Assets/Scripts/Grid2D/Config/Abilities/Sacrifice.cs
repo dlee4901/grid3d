@@ -17,7 +17,7 @@ public static partial class AbilityConfigs
                 DescriptionToken = "Sacrifice"
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

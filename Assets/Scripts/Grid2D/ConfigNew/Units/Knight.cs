@@ -10,9 +10,10 @@ public static partial class NewUnitConfigs
         Health = 3,
         Abilities = new List<string>
         {
-            "MoveOrthogonal2",
+            "MoveOrthogonal3",
             "KnightSummon",
-            "KnightMove"
+            "KnightMove",
+            "KnightTurnEnd"
         }
     };
 }
@@ -23,31 +24,35 @@ public static partial class NewAbilityConfigs
     {
         Id = "KnightSummon",
         DisplayName = "Shockwave",
-        Description = "On summon, push surrounding units {Push} square.",
+        Description = "On summon, deal {Damage} damage to surrounding units.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
         },
-        Area = new GridSelection
+        EffectTarget = new AreaTargeting
         {
-            MinDistance = 1,
-            Traversals = new List<GridTraversal>
+            Shape = new GridSelection
             {
-                new GridTraversal
+                MinDistance = 1,
+                Traversals = new List<GridTraversal>
                 {
-                    Direction = GridDirection.All,
-                    Linear = true,
-                    MaxDistance = 1,
-                    Passthrough = Occupant.Any
+                    new GridTraversal
+                    {
+                        Direction = GridDirection.All,
+                        Linear = false,
+                        MaxDistance = 1,
+                        Passthrough = Occupant.Any
+                    }
                 }
             }
         },
         Effects = new List<AbilityEffect>
         {
-            new PushEffect
+            new DamageEffect
             {
                 Relation = Occupant.Units & ~Occupant.Self,
-                Distance = 1
+                Amount = 1,
+                Area = true
             }
         }
     };
@@ -61,17 +66,20 @@ public static partial class NewAbilityConfigs
         {
             On = GameEvent.Moved
         },
-        Area = new GridSelection
+        EffectTarget = new AreaTargeting
         {
-            MinDistance = 1,
-            Traversals = new List<GridTraversal>
+            Shape = new GridSelection
             {
-                new GridTraversal
+                MinDistance = 1,
+                Traversals = new List<GridTraversal>
                 {
-                    Direction = GridDirection.NorthCone,
-                    Linear = false,
-                    MaxDistance = 1,
-                    Passthrough = Occupant.Any
+                    new GridTraversal
+                    {
+                        Direction = GridDirection.NorthCone,
+                        Linear = false,
+                        MaxDistance = 1,
+                        Passthrough = Occupant.Any
+                    }
                 }
             }
         },
@@ -82,6 +90,26 @@ public static partial class NewAbilityConfigs
                 Relation = Occupant.Units & ~Occupant.Self,
                 Amount = 1,
                 Area = true
+            }
+        }
+    };
+
+    public static readonly AbilityConfig KnightTurnEnd = new()
+    {
+        Id = "KnightTurnEnd",
+        DisplayName = "Guard",
+        Description = "At the end of turn, gain {Shield} facing forward.",
+        Trigger = new Trigger
+        {
+            On = GameEvent.TurnEnd
+        },
+        Effects = new List<AbilityEffect>
+        {
+            new StatusEffect
+            {
+                Relation = Occupant.Self,
+                Status = "Shield",
+                Amount = 1
             }
         }
     };

@@ -12,7 +12,7 @@ public static partial class AbilityConfigs
         {
             new SpawnEffect { Exact = true }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

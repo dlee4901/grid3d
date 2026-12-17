@@ -77,6 +77,9 @@ public sealed class GridDefinition : IDisplayNamed
     public Entity CreateEntity(EntityConfig config, int player)
         => Entity.Create(config, player, SideOf(player), FacingOf(player));
 
+    public Entity CreateEntity(EntityConfig config, int player, GridDirectionFacing facing)
+        => Entity.Create(config, player, SideOf(player), facing);
+
     internal void Init()
     {
         Shape = new GridShape(X, Y, Layout);

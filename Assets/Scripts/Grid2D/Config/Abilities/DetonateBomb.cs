@@ -17,7 +17,7 @@ public static partial class AbilityConfigs
                 SelfDamage = 4
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

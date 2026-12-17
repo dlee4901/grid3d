@@ -25,7 +25,7 @@ public static partial class AbilityConfigs
                 DescriptionToken = "SelfBarrier"
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

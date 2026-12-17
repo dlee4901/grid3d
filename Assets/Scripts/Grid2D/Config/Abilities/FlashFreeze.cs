@@ -24,7 +24,7 @@ public static partial class AbilityConfigs
                 When = Var.TargetStatus("Frost") > 0
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             EffectArea = new GridSelection
             {

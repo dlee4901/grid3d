@@ -22,7 +22,7 @@ public static partial class AbilityConfigs
                 Amount = 1
             }
         },
-        Targeting = new DirectionTargeting
+        Targeting = new DirectionTargetingOld
         {
             EffectArea = new GridSelection
             {

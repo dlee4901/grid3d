@@ -16,7 +16,7 @@ public static partial class AbilityConfigs
                 Amount = 3
             }
         },
-        Targeting = new DirectionTargeting
+        Targeting = new DirectionTargetingOld
         {
             Grouping = new[] { 1, 0, 2, 0, 3, 0, 4, 0 },
             MaxHits = 1,

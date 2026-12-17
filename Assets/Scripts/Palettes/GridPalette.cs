@@ -33,6 +33,7 @@ public class GridPalette : ScriptableObject
     [SerializeField] private SelectableHighlights _selectable = new();
     [SerializeField] private HighlightGroup _confirmTarget = new(new Color(4f, 0f, 0f, 1f));
     [SerializeField] private HighlightGroup _effect = new(new Color(4f, 0.5f, 0.5f, 1f));
+    [SerializeField] private float _effectRangeOffset = -2f;
 
     [Header("Teams")]
     [SerializeField] private Color _ally = new Color32(48, 144, 255, 255);
@@ -70,6 +71,7 @@ public class GridPalette : ScriptableObject
     private Color HighlightColor(HighlightType type) => type switch
     {
         HighlightType.EffectArea => _effect.Color,
+        HighlightType.EffectRange => _effect.Color * Mathf.Pow(2f, _effectRangeOffset),
         HighlightType.ConfirmTarget => _confirmTarget.Color,
         HighlightType.PositionSelected => _positionSelected.Color,
         HighlightType.PossibleTargets => _selectable.Color * Mathf.Pow(2f, _selectable.PossibleTargetsOffset),

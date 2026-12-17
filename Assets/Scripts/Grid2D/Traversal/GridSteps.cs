@@ -7,12 +7,14 @@ public struct GridStep : IEquatable<GridStep>
     public GridPosition Position;
     public GridDirection Direction;
     public int Distance;
+    public GridDirection? StepDirection;
 
-    public GridStep(GridPosition position, GridDirection direction, int distance)
+    public GridStep(GridPosition position, GridDirection direction, int distance, GridDirection? stepDirection = null)
     {
         Position = position;
         Direction = direction;
         Distance = distance;
+        StepDirection = stepDirection ?? ((int)direction < GridTraversal.UnidirectionalCount ? direction : null);
     }
 
     public bool Equals(GridStep other)
@@ -85,6 +87,23 @@ public class GridSteps
         foreach (var step in steps)
             if (step.Distance < shortest) shortest = step.Distance;
         return shortest;
+    }
+
+    public GridDirection? GetStepDirection(GridPosition position, int index=0)
+    {
+        if (index >= _positions.Count || !_positions[index].TryGetValue(position, out var steps)) return null;
+        var shortest = int.MaxValue;
+        GridDirection? best = null;
+        foreach (var step in steps)
+        {
+            if (step.Distance <= 0 || !step.StepDirection.HasValue) continue;
+            if (step.Distance < shortest)
+            {
+                shortest = step.Distance;
+                best = step.StepDirection;
+            }
+        }
+        return best;
     }
     
     private static readonly (int x, int y)[] PathNeighbors =

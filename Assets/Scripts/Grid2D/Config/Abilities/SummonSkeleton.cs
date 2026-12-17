@@ -16,7 +16,7 @@ public static partial class AbilityConfigs
                 Statuses = { ("Revive", 0) }
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

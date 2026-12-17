@@ -9,6 +9,7 @@ public sealed class Status : ITriggered
     public string Id => Config.Id;
     public Trigger Trigger => Config.Trigger;
     public GridSelection Area => Config.Area;
+    public EffectTargeting EffectTarget => Config.EffectTarget;
     public List<AbilityEffect> Effects => Config.Effects;
     public int Base { get; private set; }
     public int Count => Base + AuraTotal();

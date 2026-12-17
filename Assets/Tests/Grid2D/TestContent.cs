@@ -346,7 +346,7 @@ public class TestContent
 
     private static List<AbilityEffect> Idle() => new() { new NoOpEffect() };
 
-    private static FillTargeting SelfOnly() => new()
+    private static FillTargetingOld SelfOnly() => new()
     {
         EffectArea = new GridSelection
         {
@@ -354,7 +354,7 @@ public class TestContent
         }
     };
 
-    private static DirectionTargeting StraightAxe() => new()
+    private static DirectionTargetingOld StraightAxe() => new()
     {
         Grouping = new[] { 1, 0, 2, 0, 3, 0, 4, 0 },
         MaxHits = 1,
@@ -370,7 +370,7 @@ public class TestContent
         }
     };
 
-    private static PositionTargeting AdjacentEnemy() => new()
+    private static PositionTargetingOld AdjacentEnemy() => new()
     {
         SelectableArea = new GridSelection
         {
@@ -386,7 +386,7 @@ public class TestContent
         }
     };
 
-    private static DirectionTargeting StraightBolt() => new()
+    private static DirectionTargetingOld StraightBolt() => new()
     {
         Grouping = new[] { 1, 0, 2, 0, 3, 0, 4, 0 },
         MaxHits = 1,
@@ -402,7 +402,7 @@ public class TestContent
         }
     };
 
-    private static PositionTargeting DistinctPair() => new()
+    private static PositionTargetingOld DistinctPair() => new()
     {
         Targets = 2,
         SelectableArea = new GridSelection
@@ -427,7 +427,7 @@ public class TestContent
         });
     }
 
-    private static PositionTargeting AdjacentBlast() => new()
+    private static PositionTargetingOld AdjacentBlast() => new()
     {
         SelectableArea = AdjacentTile(Occupant.Any).SelectableArea,
         EffectArea = new GridSelection
@@ -442,7 +442,7 @@ public class TestContent
         }
     };
 
-    private static PositionTargeting AdjacentTile(Occupant passthrough = Occupant.Empty) => new()
+    private static PositionTargetingOld AdjacentTile(Occupant passthrough = Occupant.Empty) => new()
     {
         SelectableArea = new GridSelection
         {

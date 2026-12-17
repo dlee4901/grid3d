@@ -25,7 +25,7 @@ public static partial class AbilityConfigs
                 When = Var.SourceStatus("Readied") > 0
             }
         },
-        Targeting = new DirectionTargeting
+        Targeting = new DirectionTargetingOld
         {
             MaxHits = 1,
             EffectArea = new GridSelection

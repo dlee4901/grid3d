@@ -17,7 +17,7 @@ public static partial class AbilityConfigs
                 Amount = 3
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

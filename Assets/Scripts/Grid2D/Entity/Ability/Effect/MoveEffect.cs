@@ -14,7 +14,7 @@ public sealed class MoveEffect : AbilityEffect
         if (Teleport)
         {
             ctx.State.ChangeEntityPosition(from, ctx.Position, teleport: true, flying: Flying);
-            EmitMoved(ctx, start);
+            EmitMoved(ctx, start, start.StepsTo(ctx.Source.Position));
             return;
         }
         var path = ctx.Path ?? ctx.Ability?.Targeting.GetSelectableSteps(ctx.Origin).PathTo(from, ctx.Position);
@@ -24,13 +24,14 @@ public sealed class MoveEffect : AbilityEffect
             {
                 UpdateFacing(ctx, from, ctx.Position);
             }
-            EmitMoved(ctx, start);
+            EmitMoved(ctx, start, start.StepsTo(ctx.Source.Position));
             return;
         }
         var passedThrough = new List<GridPosition>();
         var lastFrom = start;
         var lastTo = start;
         var moved = false;
+        var traversed = 0;
         foreach (var next in path)
         {
             if (ctx.State.GetEntity(next) != null)
@@ -43,6 +44,7 @@ public sealed class MoveEffect : AbilityEffect
                 if (moved) UpdateFacing(ctx, lastFrom, lastTo);
                 return;
             }
+            traversed += 1 + passedThrough.Count;
             lastFrom = passedThrough.Count > 0 ? passedThrough[passedThrough.Count - 1] : from;
             lastTo = next;
             moved = true;
@@ -50,7 +52,7 @@ public sealed class MoveEffect : AbilityEffect
             from = next;
         }
         if (moved) UpdateFacing(ctx, lastFrom, lastTo);
-        EmitMoved(ctx, start);
+        EmitMoved(ctx, start, traversed);
     }
 
     private static void UpdateFacing(in EffectContext ctx, GridPosition from, GridPosition to)
@@ -66,10 +68,10 @@ public sealed class MoveEffect : AbilityEffect
         else if (dx < 0 && dy == 0) ctx.Source.SetFacing(GridDirectionFacing.West);
     }
 
-    private static void EmitMoved(in EffectContext ctx, GridPosition start)
+    private static void EmitMoved(in EffectContext ctx, GridPosition start, int traversed)
     {
         if (ctx.Source.Position.Equals(start)) return;
         if (ctx.State.GetEntity(ctx.Source.Position) != ctx.Source) return;
-        ctx.State.Triggers.Emit(new TriggerEvent(GameEvent.Moved, ctx.Source));
+        ctx.State.Triggers.Emit(new TriggerEvent(GameEvent.Moved, ctx.Source, distance: traversed));
     }
 }

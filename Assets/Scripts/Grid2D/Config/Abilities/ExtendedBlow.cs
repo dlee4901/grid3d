@@ -17,7 +17,7 @@ public static partial class AbilityConfigs
                 Area = true
             }
         },
-        Targeting = new DirectionTargeting
+        Targeting = new DirectionTargetingOld
         {
             EffectArea = new GridSelection
             {

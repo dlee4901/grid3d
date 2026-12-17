@@ -18,7 +18,7 @@ public static partial class AbilityConfigs
                 When = Var.Distance <= 1
             }
         },
-        Targeting = new DirectionTargeting
+        Targeting = new DirectionTargetingOld
         {
             EffectArea = new GridSelection
             {

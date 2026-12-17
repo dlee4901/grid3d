@@ -26,6 +26,7 @@ public class GameView : StateView
     [SerializeField] private PlayerTimerView[] _playerTimerViews;
     [SerializeField] private string[] _playerNames;
     [SerializeField] private UIPalette _uiPalette;
+    [SerializeField] private InteractableUI _undo;
     [SerializeField] private InteractableUI _back;
     [SerializeField] private string _backScene = "MainMenuScene";
 
@@ -69,6 +70,7 @@ public class GameView : StateView
         _gridManager.StateChanged += RefreshDanger;
         if (_cameraCenter != null) _cameraCenter.OnClickCompleted += _cameraRig.ResetView;
         if (_cameraRotate != null) _cameraRotate.OnClickCompleted += _cameraRig.Rotate;
+        if (_undo != null) _undo.OnClickCompleted += OnUndoClicked;
         if (_back != null) _back.OnClickCompleted += GoBack;
         ShowToggles();
     }
@@ -87,6 +89,7 @@ public class GameView : StateView
         if (_gridManager != null) _gridManager.StateChanged -= RefreshDanger;
         if (_cameraCenter != null && _cameraRig != null) _cameraCenter.OnClickCompleted -= _cameraRig.ResetView;
         if (_cameraRotate != null && _cameraRig != null) _cameraRotate.OnClickCompleted -= _cameraRig.Rotate;
+        if (_undo != null) _undo.OnClickCompleted -= OnUndoClicked;
         if (_back != null) _back.OnClickCompleted -= GoBack;
     }
 
@@ -131,6 +134,11 @@ public class GameView : StateView
             var endTurnFrame = _endTurnPreview.GetComponentInChildren<ButtonFrame>(true);
             if (endTurnFrame != null) endTurnFrame.SetOn(_gridManager.Player.State is EndTurnPreviewState);
         }
+        if (_undo != null)
+        {
+            _undo.gameObject.SetActive(!_gridManager.IsNetworked);
+            _undo.enabled = _gridManager.CanUndo;
+        }
         RefreshDanger();
         ShowToggles();
     }
@@ -140,8 +148,24 @@ public class GameView : StateView
         if (!_gridManager.IsGameStarted) return;
         var view = ViewFor(_shownActivePlayer);
         if (view != null) view.SetTimeMs(_gridManager.Turns.RemainingMs(_shownActivePlayer));
-        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame
-            && _endTurn != null && _endTurn.isActiveAndEnabled) OnEndTurnClicked();
+        if (Keyboard.current != null)
+        {
+            if (Keyboard.current.spaceKey.wasPressedThisFrame && _endTurn != null && _endTurn.isActiveAndEnabled)
+            {
+                OnEndTurnClicked();
+            }
+            var undoModifier = Keyboard.current.leftCommandKey.isPressed || Keyboard.current.rightCommandKey.isPressed
+                               || Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed;
+            if (undoModifier && Keyboard.current.zKey.wasPressedThisFrame)
+            {
+                OnUndoClicked();
+            }
+        }
+    }
+
+    private void OnUndoClicked()
+    {
+        _gridManager.Undo();
     }
 
     private void GoBack()

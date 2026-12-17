@@ -5,7 +5,7 @@ using UnityEngine;
 public class EntityModel : LoggableBehaviour
 {
     public enum Pose { Idle, Moving, Ascending, Flying, Descending, Passing, Casting }
-    public enum HitDirection { Back, Forward, Left, Right }
+    public enum HitDirection { Back, Forward, Left, Right, ForwardLeft, ForwardRight, BackLeft, BackRight }
 
     [Serializable]
     public struct AbilityBinding
@@ -22,10 +22,18 @@ public class EntityModel : LoggableBehaviour
     public const string StaggerForwardState = "StaggerForward";
     public const string StaggerLeftState = "StaggerLeft";
     public const string StaggerRightState = "StaggerRight";
+    public const string StaggerForwardLeftState = "StaggerForwardLeft";
+    public const string StaggerForwardRightState = "StaggerForwardRight";
+    public const string StaggerBackLeftState = "StaggerBackLeft";
+    public const string StaggerBackRightState = "StaggerBackRight";
     public const string DeathState = "Death";
     public const string DeathForwardState = "DeathForward";
     public const string DeathLeftState = "DeathLeft";
     public const string DeathRightState = "DeathRight";
+    public const string DeathForwardLeftState = "DeathForwardLeft";
+    public const string DeathForwardRightState = "DeathForwardRight";
+    public const string DeathBackLeftState = "DeathBackLeft";
+    public const string DeathBackRightState = "DeathBackRight";
     public const string AscentState = "Ascent";
     public const string FlyingState = "Flying";
     public const string DescentState = "Descent";
@@ -216,18 +224,32 @@ public class EntityModel : LoggableBehaviour
 
     private static string StaggerStateOf(HitDirection direction)
     {
-        if (direction == HitDirection.Forward) return StaggerForwardState;
-        if (direction == HitDirection.Left) return StaggerLeftState;
-        if (direction == HitDirection.Right) return StaggerRightState;
-        return StaggerState;
+        switch (direction)
+        {
+            case HitDirection.Forward: return StaggerForwardState;
+            case HitDirection.Left: return StaggerLeftState;
+            case HitDirection.Right: return StaggerRightState;
+            case HitDirection.ForwardLeft: return StaggerForwardLeftState;
+            case HitDirection.ForwardRight: return StaggerForwardRightState;
+            case HitDirection.BackLeft: return StaggerBackLeftState;
+            case HitDirection.BackRight: return StaggerBackRightState;
+            default: return StaggerState;
+        }
     }
 
     private static string DeathStateOf(HitDirection direction)
     {
-        if (direction == HitDirection.Forward) return DeathForwardState;
-        if (direction == HitDirection.Left) return DeathLeftState;
-        if (direction == HitDirection.Right) return DeathRightState;
-        return DeathState;
+        switch (direction)
+        {
+            case HitDirection.Forward: return DeathForwardState;
+            case HitDirection.Left: return DeathLeftState;
+            case HitDirection.Right: return DeathRightState;
+            case HitDirection.ForwardLeft: return DeathForwardLeftState;
+            case HitDirection.ForwardRight: return DeathForwardRightState;
+            case HitDirection.BackLeft: return DeathBackLeftState;
+            case HitDirection.BackRight: return DeathBackRightState;
+            default: return DeathState;
+        }
     }
 
     private void PlayState(string state)

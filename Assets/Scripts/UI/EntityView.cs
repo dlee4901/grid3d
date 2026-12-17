@@ -43,15 +43,29 @@ public class EntityView : StateView
     private RectTransform _tooltipSource;
     private int _labelUid;
     private Entity _detached;
+    private string _summonUnitId;
+    private GameObject _panelFill;
+    private GameObject _abilityPanelFill;
 
     protected override void Start()
     {
         base.Start();
+        if (_unit != null && _unit.transform.parent != null)
+        {
+            var fill = _unit.transform.parent.Find("Fill");
+            if (fill != null) _panelFill = fill.gameObject;
+        }
+        if (_container != null && _container.parent != null)
+        {
+            var abilityFill = _container.parent.Find("Fill");
+            if (abilityFill != null) _abilityPanelFill = abilityFill.gameObject;
+        }
         _portrait.Button.OnClickCompleted += TogglePortraitTooltip;
         _gridManager.Player.SelectionChanged += OnInputChanged;
         _gridManager.Player.OnActiveAbilityChanged += OnActiveAbilityChanged;
-        _gridManager.Player.TargetingChanged += RefreshAbilityTooltip;
+        _gridManager.Player.TargetingChanged += OnTargetingChanged;
         _gridManager.StateChanged += Rebuild;
+        ClearMenu();
     }
 
     protected override void OnDestroy()
@@ -64,7 +78,7 @@ public class EntityView : StateView
         {
             _gridManager.Player.SelectionChanged -= OnInputChanged;
             _gridManager.Player.OnActiveAbilityChanged -= OnActiveAbilityChanged;
-            _gridManager.Player.TargetingChanged -= RefreshAbilityTooltip;
+            _gridManager.Player.TargetingChanged -= OnTargetingChanged;
         }
     }
 
@@ -76,6 +90,7 @@ public class EntityView : StateView
         if (entity == null) return;
         _detached = entity;
         DisplayEntityInfo(new GridSource(_gridManager.GridState, default, entity));
+        SetPanelVisible(true, _unit != null && _unit.activeSelf);
     }
 
     protected override void Render(GridState shown)
@@ -92,6 +107,37 @@ public class EntityView : StateView
     {
         foreach (var icon in _icons) icon.Portrait.SetArmed(icon.Ability.Id == activeId);
         RefreshAbilityTooltip();
+    }
+
+    private void OnTargetingChanged()
+    {
+        SyncSummonSelection();
+        RefreshAbilityTooltip();
+    }
+
+    private void SyncSummonSelection()
+    {
+        var player = _gridManager.Player;
+        if (player.CurrentSelection.HasValue)
+        {
+            _summonUnitId = null;
+            return;
+        }
+        var summonUnitId = player.ActiveSummonUnitId;
+        if (summonUnitId == _summonUnitId) return;
+        if (string.IsNullOrEmpty(summonUnitId))
+        {
+            ClearMenu();
+            return;
+        }
+        if (!IdRegistry<EntityConfig>.TryGet(summonUnitId, out var config))
+        {
+            ClearMenu();
+            return;
+        }
+        var entity = _gridManager.GridState.Definition.CreateEntity(config, _gridManager.LocalSeat);
+        ShowDetached(entity);
+        _summonUnitId = summonUnitId;
     }
 
     private void RefreshAbilityTooltip()
@@ -169,7 +215,24 @@ public class EntityView : StateView
     private void OnInputChanged(GridSource? source)
     {
         ClearMenu();
-        if (source?.Entity != null) DisplayEntityInfo(source.Value);
+        if (source?.Entity != null)
+        {
+            DisplayEntityInfo(source.Value);
+            SetPanelVisible(true, _unit != null && _unit.activeSelf);
+            return;
+        }
+        if (!source.HasValue)
+        {
+            SyncSummonSelection();
+            return;
+        }
+        SetPanelVisible(true, _unit != null && _unit.activeSelf);
+    }
+
+    private void SetPanelVisible(bool panelVisible, bool abilityVisible)
+    {
+        if (_panelFill != null) _panelFill.SetActive(panelVisible);
+        if (_abilityPanelFill != null) _abilityPanelFill.SetActive(abilityVisible);
     }
     
     // public void DisplayPositionInfo(Grid2D grid, int position)
@@ -328,6 +391,7 @@ public class EntityView : StateView
     {
         HideTooltip();
         _unit.SetActive(false);
+        SetPanelVisible(false, false);
         foreach (var icon in _icons)
         {
             icon.Portrait.gameObject.SetActive(false);
@@ -339,6 +403,7 @@ public class EntityView : StateView
             Destroy(slot.gameObject);
         }
         _detached = null;
+        _summonUnitId = null;
         _icons.Clear();
         _emptySlots.Clear();
         if (_statusContainer != null) UnityUtil.DestroyAllChildren(_statusContainer.gameObject);

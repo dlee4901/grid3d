@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 
-public abstract class AbilityTargeting
+public abstract class AbilityTargetingOld
 {
     public GridSelection EffectArea { get; init; } = null;
     public int Targets { get; init; } = 1;
@@ -32,7 +32,7 @@ public abstract class AbilityTargeting
     public abstract bool GetEffectSteps(GridSource source, List<GridPosition> targets, out GridSteps gridSteps);
 }
 
-public class FillTargeting : AbilityTargeting
+public class FillTargetingOld : AbilityTargetingOld
 {
     public override GridSteps GetSelectableSteps(GridSource source) => EffectArea.GetGridSteps(source);
     
@@ -46,10 +46,10 @@ public class FillTargeting : AbilityTargeting
     }
 }
 
-public class PositionTargeting : AbilityTargeting
+public class PositionTargetingOld : AbilityTargetingOld
 {
     public GridSelection SelectableArea { get; init; }
-    public DirectionTargeting Chain { get; init; } = null;
+    public DirectionTargetingOld Chain { get; init; } = null;
     public bool Distinct { get; init; } = true;
     public Value DistanceBonus { get; init; }
 
@@ -105,7 +105,7 @@ public class PositionTargeting : AbilityTargeting
     }
 }
 
-public class DirectionTargeting : AbilityTargeting
+public class DirectionTargetingOld : AbilityTargetingOld
 {
     public int[] Grouping { get; init; }
     public int MaxHits { get; init; } = 0;

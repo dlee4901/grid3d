@@ -13,7 +13,7 @@ public static partial class AbilityConfigs
             new DamageEffect { Relation = Occupant.Units & ~Occupant.Self, Amount = 4, When = !Is.FromBehind },
             new KillEffect { Relation = Occupant.Units & ~Occupant.Self, When = Is.FromBehind }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

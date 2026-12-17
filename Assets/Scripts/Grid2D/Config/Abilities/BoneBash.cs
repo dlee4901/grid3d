@@ -11,7 +11,7 @@ public static partial class AbilityConfigs
         {
             new DamageEffect { Relation = Occupant.Units & ~Occupant.Self, Amount = 2 }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

@@ -26,23 +26,23 @@ public static class TargetingShape
     {
         foreach (var effect in ability.Effects)
             if (effect is MoveEffect { Teleport: true }) return true;
-        var area = ability.Targeting is PositionTargeting position ? position.SelectableArea : ability.Targeting?.EffectArea;
+        var area = ability.Targeting is PositionTargetingOld position ? position.SelectableArea : ability.Targeting?.EffectArea;
         if (area?.Traversals == null) return false;
         foreach (var traversal in area.Traversals)
             if (!traversal.Linear && traversal.MaxDistance == GridTraversal.Unlimited) return true;
         return false;
     }
 
-    public static int DirectionMask(AbilityTargeting targeting)
+    public static int DirectionMask(AbilityTargetingOld targeting)
     {
-        if (targeting is DirectionTargeting { Grouping: { } grouping })
+        if (targeting is DirectionTargetingOld { Grouping: { } grouping })
         {
             var grouped = 0;
             for (var i = 0; i < grouping.Length && i < GridTraversal.UnidirectionalCount; i++)
                 if (grouping[i] != 0) grouped |= 1 << i;
             return grouped;
         }
-        var area = targeting is PositionTargeting position ? position.SelectableArea : targeting?.EffectArea;
+        var area = targeting is PositionTargetingOld position ? position.SelectableArea : targeting?.EffectArea;
         if (area?.Traversals == null) return 0;
         var mask = 0;
         foreach (var traversal in area.Traversals)
@@ -55,16 +55,16 @@ public static class TargetingShape
         return mask;
     }
 
-    public static bool TryGetArea(AbilityTargeting targeting, out List<(int X, int Y)> cells, out bool fromCaster)
+    public static bool TryGetArea(AbilityTargetingOld targeting, out List<(int X, int Y)> cells, out bool fromCaster)
     {
         cells = new List<(int X, int Y)>();
-        fromCaster = targeting is not PositionTargeting;
+        fromCaster = targeting is not PositionTargetingOld;
         if (targeting?.EffectArea == null) return false;
 
         var center = new GridPosition(Board, (Center, Center));
         var source = new GridSource(Board, center);
         GridSteps steps;
-        if (targeting is DirectionTargeting direction)
+        if (targeting is DirectionTargetingOld direction)
         {
             if (!TryGetAim(direction.GetSelectableSteps(source), out var aim)
                 || !direction.GetEffectSteps(source, aim, out steps)) return false;

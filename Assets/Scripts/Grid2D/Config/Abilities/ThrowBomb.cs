@@ -15,7 +15,7 @@ public static partial class AbilityConfigs
                 Unit = "Bomb"
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

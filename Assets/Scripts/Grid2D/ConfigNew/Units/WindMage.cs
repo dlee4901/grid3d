@@ -6,13 +6,14 @@ public static partial class NewUnitConfigs
     {
         Id = "WindMage",
         DisplayName = "Wind Mage",
-        Cost = 2,
-        Health = 2,
+        Cost = 3,
+        Health = 3,
         Abilities = new List<string>
         {
-            "MoveDiagonal2",
+            "MoveFlyOrthogonal3",
             "WindMageSummon",
-            "WindMageMove"
+            "WindMageMove",
+            "WindMagePassive"
         }
     };
 }
@@ -23,28 +24,36 @@ public static partial class NewAbilityConfigs
     {
         Id = "WindMageSummon",
         DisplayName = "Gust",
-        Cooldown = 1,
-        Description = "On summon, push units ahead {Push} squares.",
+        Description = "On summon, deal {Damage} damage and push surrounding units {Push} squares.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
         },
-        Area = new GridSelection
+        EffectTarget = new AreaTargeting
         {
-            MinDistance = 1,
-            Traversals = new List<GridTraversal>
+            Shape = new GridSelection
             {
-                new GridTraversal
+                MinDistance = 1,
+                Traversals = new List<GridTraversal>
                 {
-                    Direction = GridDirection.North,
-                    Linear = true,
-                    MaxDistance = 2,
-                    Passthrough = Occupant.Any
+                    new GridTraversal
+                    {
+                        Direction = GridDirection.All,
+                        Linear = true,
+                        MaxDistance = 1,
+                        Passthrough = Occupant.Any
+                    }
                 }
             }
         },
         Effects = new List<AbilityEffect>
         {
+            new DamageEffect
+            {
+                Relation = Occupant.Units & ~Occupant.Self,
+                Amount = 1,
+                Area = true
+            },
             new PushEffect
             {
                 Relation = Occupant.Units & ~Occupant.Self,
@@ -57,31 +66,74 @@ public static partial class NewAbilityConfigs
     {
         Id = "WindMageMove",
         DisplayName = "Gale",
-        Description = "On move, push units ahead {Push} square.",
+        Description = "On move, deal {Damage} damage and push units ahead {Push} squares.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
         },
-        Area = new GridSelection
+        EffectTarget = new AreaTargeting
         {
-            MinDistance = 1,
-            Traversals = new List<GridTraversal>
+            Shape = new GridSelection
             {
-                new GridTraversal
+                MinDistance = 1,
+                Traversals = new List<GridTraversal>
                 {
-                    Direction = GridDirection.North,
-                    Linear = true,
-                    MaxDistance = 2,
-                    Passthrough = Occupant.Any
+                    new GridTraversal
+                    {
+                        Direction = GridDirection.North,
+                        Linear = true,
+                        MaxDistance = 1,
+                        StartWidth = 1,
+                        Passthrough = Occupant.Any
+                    }
                 }
             }
         },
         Effects = new List<AbilityEffect>
         {
+            new DamageEffect
+            {
+                Relation = Occupant.Units & ~Occupant.Self,
+                Amount = 1,
+                Area = true
+            },
             new PushEffect
             {
                 Relation = Occupant.Units & ~Occupant.Self,
-                Distance = 1
+                Distance = 2
+            }
+        }
+    };
+
+    public static readonly AbilityConfig WindMagePassive = new()
+    {
+        Id = "WindMagePassive",
+        DisplayName = "Tailwind",
+        Description = "Grant +1 Speed to self and adjacent allies.",
+        Auras = new List<StatusAura>
+        {
+            new StatusAura
+            {
+                Status = "Speed",
+                Amount = 1,
+                Relation = Occupant.Self | Occupant.Ally,
+                EffectTarget = new AreaTargeting
+                {
+                    Shape = new GridSelection
+                    {
+                        MinDistance = 0,
+                        Traversals = new List<GridTraversal>
+                        {
+                            new GridTraversal
+                            {
+                                Direction = GridDirection.All,
+                                Linear = false,
+                                MaxDistance = 1,
+                                Passthrough = Occupant.Any
+                            }
+                        }
+                    }
+                }
             }
         }
     };

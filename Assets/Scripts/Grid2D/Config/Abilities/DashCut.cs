@@ -16,7 +16,7 @@ public static partial class AbilityConfigs
                 IgnoreDefense = true
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

@@ -18,7 +18,7 @@ public static partial class AbilityConfigs
                 IgnoreDefense = true
             }
         },
-        Targeting = new FillTargeting
+        Targeting = new FillTargetingOld
         {
             EffectArea = new GridSelection
             {

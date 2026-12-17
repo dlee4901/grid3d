@@ -15,7 +15,7 @@ public static partial class AbilityConfigs
                 SpawnUnit = "Stone"
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {
@@ -31,7 +31,7 @@ public static partial class AbilityConfigs
                     }
                 }
             },
-            Chain = new DirectionTargeting
+            Chain = new DirectionTargetingOld
             {
                 EffectArea = new GridSelection
                 {

@@ -5,8 +5,8 @@ using UnityEngine.SceneManagement;
 public class MainMenu : LoggableBehaviour
 {
     private const string MultiplayerScene = "MultiplayerMenuScene";
-    private const string TeamBuilderScene = "TeamBuilderSceneV2";
-    private const string GameScene = "GameSceneV2";
+    private const string TeamBuilderScene = "TeamBuilderScene";
+    private const string GameScene = "GameScene";
 
     [SerializeField] private InteractableUI _quickstart;
     [SerializeField] private InteractableUI _multiplayer;

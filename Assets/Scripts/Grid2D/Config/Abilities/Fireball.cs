@@ -22,7 +22,7 @@ public static partial class AbilityConfigs
                 Terrain = TerrainType.Burning
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             EffectArea = new GridSelection
             {

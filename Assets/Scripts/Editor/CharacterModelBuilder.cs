@@ -31,10 +31,18 @@ public static class CharacterModelBuilder
     private const string StaggerForwardAnim = "anim_stagger_forward.fbx";
     private const string StaggerLeftAnim = "anim_stagger_left.fbx";
     private const string StaggerRightAnim = "anim_stagger_right.fbx";
+    private const string StaggerForwardLeftAnim = "anim_stagger_forward_left.fbx";
+    private const string StaggerForwardRightAnim = "anim_stagger_forward_right.fbx";
+    private const string StaggerBackLeftAnim = "anim_stagger_backward_left.fbx";
+    private const string StaggerBackRightAnim = "anim_stagger_backward_right.fbx";
     private const string DeathAnim = "anim_death.fbx";
     private const string DeathForwardAnim = "anim_death_forward.fbx";
     private const string DeathLeftAnim = "anim_death_left.fbx";
     private const string DeathRightAnim = "anim_death_right.fbx";
+    private const string DeathForwardLeftAnim = "anim_death_forward_left.fbx";
+    private const string DeathForwardRightAnim = "anim_death_forward_right.fbx";
+    private const string DeathBackLeftAnim = "anim_death_backward_left.fbx";
+    private const string DeathBackRightAnim = "anim_death_backward_right.fbx";
     private const string ControllerFolder = AnimationFolder + "/Controllers";
     private const string BaseControllerPath = ControllerFolder + "/EntityAnimator.controller";
     private const string PrefabFolder = "Assets/Prefabs/Characters";
@@ -75,10 +83,18 @@ public static class CharacterModelBuilder
         public AnimationClip StaggerForward;
         public AnimationClip StaggerLeft;
         public AnimationClip StaggerRight;
+        public AnimationClip StaggerForwardLeft;
+        public AnimationClip StaggerForwardRight;
+        public AnimationClip StaggerBackLeft;
+        public AnimationClip StaggerBackRight;
         public AnimationClip Death;
         public AnimationClip DeathForward;
         public AnimationClip DeathLeft;
         public AnimationClip DeathRight;
+        public AnimationClip DeathForwardLeft;
+        public AnimationClip DeathForwardRight;
+        public AnimationClip DeathBackLeft;
+        public AnimationClip DeathBackRight;
         public readonly List<AnimationClip> AbilitySlots = new();
         public readonly Dictionary<CasterAction, AnimationClip> Actions = new();
     }
@@ -96,10 +112,18 @@ public static class CharacterModelBuilder
         "stagger_forward",
         "stagger_left",
         "stagger_right",
+        "stagger_forward_left",
+        "stagger_forward_right",
+        "stagger_backward_left",
+        "stagger_backward_right",
         "death",
         "death_forward",
         "death_left",
-        "death_right"
+        "death_right",
+        "death_forward_left",
+        "death_forward_right",
+        "death_backward_left",
+        "death_backward_right"
     };
 
     private static readonly Dictionary<CasterAction, string> ClassicActions = new()
@@ -323,10 +347,18 @@ public static class CharacterModelBuilder
                 OptionalCustomClip(spec, "stagger_forward", StaggerForwardAnim),
                 OptionalCustomClip(spec, "stagger_left", StaggerLeftAnim),
                 OptionalCustomClip(spec, "stagger_right", StaggerRightAnim),
+                OptionalCustomClip(spec, "stagger_forward_left", StaggerForwardLeftAnim),
+                OptionalCustomClip(spec, "stagger_forward_right", StaggerForwardRightAnim),
+                OptionalCustomClip(spec, "stagger_backward_left", StaggerBackLeftAnim),
+                OptionalCustomClip(spec, "stagger_backward_right", StaggerBackRightAnim),
                 OptionalCustomClip(spec, "death", DeathAnim),
                 OptionalCustomClip(spec, "death_forward", DeathForwardAnim),
                 OptionalCustomClip(spec, "death_left", DeathLeftAnim),
-                OptionalCustomClip(spec, "death_right", DeathRightAnim)
+                OptionalCustomClip(spec, "death_right", DeathRightAnim),
+                OptionalCustomClip(spec, "death_forward_left", DeathForwardLeftAnim),
+                OptionalCustomClip(spec, "death_forward_right", DeathForwardRightAnim),
+                OptionalCustomClip(spec, "death_backward_left", DeathBackLeftAnim),
+                OptionalCustomClip(spec, "death_backward_right", DeathBackRightAnim)
             };
             foreach (var action in AllActions) oneShotSources.Add(ActionOf(spec, action));
             foreach (var (_, file) in spec.AbilityClips) oneShotSources.Add((file, null));
@@ -409,10 +441,18 @@ public static class CharacterModelBuilder
             StaggerForward = CreatePlaceholder(controller, EntityModel.StaggerForwardState),
             StaggerLeft = CreatePlaceholder(controller, EntityModel.StaggerLeftState),
             StaggerRight = CreatePlaceholder(controller, EntityModel.StaggerRightState),
+            StaggerForwardLeft = CreatePlaceholder(controller, EntityModel.StaggerForwardLeftState),
+            StaggerForwardRight = CreatePlaceholder(controller, EntityModel.StaggerForwardRightState),
+            StaggerBackLeft = CreatePlaceholder(controller, EntityModel.StaggerBackLeftState),
+            StaggerBackRight = CreatePlaceholder(controller, EntityModel.StaggerBackRightState),
             Death = CreatePlaceholder(controller, EntityModel.DeathState),
             DeathForward = CreatePlaceholder(controller, EntityModel.DeathForwardState),
             DeathLeft = CreatePlaceholder(controller, EntityModel.DeathLeftState),
             DeathRight = CreatePlaceholder(controller, EntityModel.DeathRightState),
+            DeathForwardLeft = CreatePlaceholder(controller, EntityModel.DeathForwardLeftState),
+            DeathForwardRight = CreatePlaceholder(controller, EntityModel.DeathForwardRightState),
+            DeathBackLeft = CreatePlaceholder(controller, EntityModel.DeathBackLeftState),
+            DeathBackRight = CreatePlaceholder(controller, EntityModel.DeathBackRightState),
         };
         controller.AddParameter(EntityModel.MovingParameter, AnimatorControllerParameterType.Bool);
         controller.AddParameter(EntityModel.FlyingParameter, AnimatorControllerParameterType.Bool);
@@ -463,11 +503,19 @@ public static class CharacterModelBuilder
         AddOneShotState(machine, idle, EntityModel.StaggerForwardState, result.StaggerForward, new Vector3(600f, -180f));
         AddOneShotState(machine, idle, EntityModel.StaggerLeftState, result.StaggerLeft, new Vector3(600f, -240f));
         AddOneShotState(machine, idle, EntityModel.StaggerRightState, result.StaggerRight, new Vector3(600f, -300f));
+        AddOneShotState(machine, idle, EntityModel.StaggerForwardLeftState, result.StaggerForwardLeft, new Vector3(600f, -360f));
+        AddOneShotState(machine, idle, EntityModel.StaggerForwardRightState, result.StaggerForwardRight, new Vector3(600f, -420f));
+        AddOneShotState(machine, idle, EntityModel.StaggerBackLeftState, result.StaggerBackLeft, new Vector3(600f, -480f));
+        AddOneShotState(machine, idle, EntityModel.StaggerBackRightState, result.StaggerBackRight, new Vector3(600f, -540f));
 
         AddTerminalState(machine, EntityModel.DeathState, result.Death, new Vector3(900f, -120f));
         AddTerminalState(machine, EntityModel.DeathForwardState, result.DeathForward, new Vector3(900f, -180f));
         AddTerminalState(machine, EntityModel.DeathLeftState, result.DeathLeft, new Vector3(900f, -240f));
         AddTerminalState(machine, EntityModel.DeathRightState, result.DeathRight, new Vector3(900f, -300f));
+        AddTerminalState(machine, EntityModel.DeathForwardLeftState, result.DeathForwardLeft, new Vector3(900f, -360f));
+        AddTerminalState(machine, EntityModel.DeathForwardRightState, result.DeathForwardRight, new Vector3(900f, -420f));
+        AddTerminalState(machine, EntityModel.DeathBackLeftState, result.DeathBackLeft, new Vector3(900f, -480f));
+        AddTerminalState(machine, EntityModel.DeathBackRightState, result.DeathBackRight, new Vector3(900f, -540f));
 
         for (var i = 0; i < EntityModel.AbilitySlotCount; i++)
         {
@@ -529,10 +577,18 @@ public static class CharacterModelBuilder
             new(baseController.StaggerForward, OptionalClip(spec, "stagger_forward", StaggerForwardAnim, stagger)),
             new(baseController.StaggerLeft, OptionalClip(spec, "stagger_left", StaggerLeftAnim, stagger)),
             new(baseController.StaggerRight, OptionalClip(spec, "stagger_right", StaggerRightAnim, stagger)),
+            new(baseController.StaggerForwardLeft, OptionalClip(spec, "stagger_forward_left", StaggerForwardLeftAnim, stagger)),
+            new(baseController.StaggerForwardRight, OptionalClip(spec, "stagger_forward_right", StaggerForwardRightAnim, stagger)),
+            new(baseController.StaggerBackLeft, OptionalClip(spec, "stagger_backward_left", StaggerBackLeftAnim, stagger)),
+            new(baseController.StaggerBackRight, OptionalClip(spec, "stagger_backward_right", StaggerBackRightAnim, stagger)),
             new(baseController.Death, death),
             new(baseController.DeathForward, OptionalClip(spec, "death_forward", DeathForwardAnim, death)),
             new(baseController.DeathLeft, OptionalClip(spec, "death_left", DeathLeftAnim, death)),
             new(baseController.DeathRight, OptionalClip(spec, "death_right", DeathRightAnim, death)),
+            new(baseController.DeathForwardLeft, OptionalClip(spec, "death_forward_left", DeathForwardLeftAnim, death)),
+            new(baseController.DeathForwardRight, OptionalClip(spec, "death_forward_right", DeathForwardRightAnim, death)),
+            new(baseController.DeathBackLeft, OptionalClip(spec, "death_backward_left", DeathBackLeftAnim, death)),
+            new(baseController.DeathBackRight, OptionalClip(spec, "death_backward_right", DeathBackRightAnim, death)),
         };
 
         for (var i = 0; i < baseController.AbilitySlots.Count; i++)

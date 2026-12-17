@@ -4,6 +4,7 @@ public sealed class Reaction
 {
     public Trigger Trigger { get; init; }
     public GridSelection Area { get; init; }
+    public EffectTargeting EffectTarget { get; init; }
     public List<AbilityEffect> Effects { get; init; } = new();
 }
 
@@ -16,6 +17,7 @@ public sealed class ReactionInstance : ITriggered
     public int Count => Owner.Count;
     public Trigger Trigger => _reaction.Trigger;
     public GridSelection Area => _reaction.Area;
+    public EffectTargeting EffectTarget => _reaction.EffectTarget;
     public List<AbilityEffect> Effects => _reaction.Effects;
 
     public static ITriggered OwnerOf(ITriggered triggered)

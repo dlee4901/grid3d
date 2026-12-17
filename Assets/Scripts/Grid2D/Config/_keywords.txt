@@ -7,7 +7,7 @@ LEAD - move this unit to the front of the priority list
 
 STATUSES
 
-STRENGTH [signed counter] - damage dealt by this unit's abilities is modified by counter
+ATTACK [signed counter] - damage dealt by this unit's abilities is modified by counter
 DEFENSE [signed counter] - damage taken from abilities is reduced by counter
 SPEED [signed counter] - move distance is modified by counter
 BARRIER - blocks the next instance of damage (does not stack)

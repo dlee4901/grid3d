@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8e8c085ecec47d19bf5cbcfc1e9124a, type: 3}
+  m_Name: Farmer
+  m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
+  <Id>k__BackingField: Farmer
+  Model3D: {fileID: 7403494425963172795, guid: aba3f2a3d02df4411bf4eea17cdc33f9, type: 3}
+  Model2D: {fileID: 21300000, guid: 9180dd8711fd647bc9ba0ae4d986c4bb, type: 3}

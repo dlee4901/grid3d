@@ -22,7 +22,7 @@ public static partial class AbilityConfigs
                 Distance = 2
             }
         },
-        Targeting = new DirectionTargeting
+        Targeting = new DirectionTargetingOld
         {
             Grouping = new[] { 1, 0, 2, 0, 3, 0, 4, 0 },
             EffectArea = new GridSelection

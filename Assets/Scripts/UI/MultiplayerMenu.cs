@@ -14,7 +14,7 @@ public class MultiplayerMenu : LoggableBehaviour
         public TMP_Dropdown Dropdown;
     }
 
-    private const string GameScene = "GameSceneV2";
+    private const string GameScene = "GameScene";
     private const string MainMenuScene = "MainMenuScene";
     private const int MinutesPerStep = 5;
     private const int MsPerMinute = 60_000;

@@ -11,6 +11,7 @@ public readonly struct EffectContext
     public readonly GridPosition Position;
     public readonly Entity Target;
     public readonly int Distance;
+    public readonly GridDirection? Direction;
 
     public GridState State => Origin.Grid;
     public Entity Source => Origin.Entity;
@@ -18,11 +19,11 @@ public readonly struct EffectContext
 
     internal EffectContext(GridSource origin, Ability ability, ITriggered triggered = null, TriggerEvent evt = null,
                            IReadOnlyList<GridPosition> path = null, IReadOnlyList<GridPosition> targets = null)
-        : this(origin, ability, triggered, evt, path, targets, origin.Position, origin.Entity, 0) { }
+        : this(origin, ability, triggered, evt, path, targets, origin.Position, origin.Entity, 0, null) { }
 
     private EffectContext(GridSource origin, Ability ability, ITriggered triggered, TriggerEvent evt,
                           IReadOnlyList<GridPosition> path, IReadOnlyList<GridPosition> targets,
-                          GridPosition position, Entity target, int distance)
+                          GridPosition position, Entity target, int distance, GridDirection? direction)
     {
         Origin = origin;
         Ability = ability;
@@ -33,10 +34,11 @@ public readonly struct EffectContext
         Position = position;
         Target = target;
         Distance = distance;
+        Direction = direction;
     }
 
-    internal EffectContext At(GridPosition position, Entity target, int distance)
-        => new(Origin, Ability, Triggered, Event, Path, Targets, position, target, distance);
+    internal EffectContext At(GridPosition position, Entity target, int distance, GridDirection? direction = null)
+        => new(Origin, Ability, Triggered, Event, Path, Targets, position, target, distance, direction);
 }
 
 public abstract class AbilityEffect

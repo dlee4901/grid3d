@@ -7,9 +7,10 @@ public class Ability : INameId, ITriggered
 
     public string Id => Config.Id;
     public Keyword Keywords => Config.Keywords;
-    public AbilityTargeting Targeting => Config.Targeting;
+    public AbilityTargetingOld Targeting => Config.Targeting;
     public Trigger Trigger => Config.Trigger;
     public GridSelection Area => Config.Area;
+    public EffectTargeting EffectTarget => Config.EffectTarget;
     public bool IsCastable => !Config.IsPassive;
     public bool HasMoveEffect => Effects != null && Effects.Exists(effect => effect is MoveEffect);
     public bool IsPureMove => Config.IsPureMove;
@@ -54,7 +55,7 @@ public class Ability : INameId, ITriggered
         if (source == null) return false;
         var origin = new GridSource(state, sourcePosition, source);
         if (!Targeting.GetEffectSteps(origin, targetPositions, out var steps)) return false;
-        if (Targeting is PositionTargeting { Chain: not null })
+        if (Targeting is PositionTargetingOld { Chain: not null })
         {
             if (!EffectResolver.AffectsAny(new EffectContext(origin, this, targets: targetPositions), steps, Effects))
             {
@@ -82,14 +83,14 @@ public class Ability : INameId, ITriggered
 
     public bool CanAffect(GridSource origin, GridPosition target)
     {
-        if (Targeting is PositionTargeting { Chain: not null }) return CanAffect(origin, null, target);
+        if (Targeting is PositionTargetingOld { Chain: not null }) return CanAffect(origin, null, target);
         return Targeting != null && Targeting.GetPickSteps(origin, target, out var steps)
                && EffectResolver.AffectsAny(new EffectContext(origin, this), steps, Effects);
     }
 
     public bool CanAffect(GridSource origin, IReadOnlyList<GridPosition> picked, GridPosition target)
     {
-        if (Targeting is not PositionTargeting { Chain: not null } chained) return CanAffect(origin, target);
+        if (Targeting is not PositionTargetingOld { Chain: not null } chained) return CanAffect(origin, target);
         if (picked == null || picked.Count == 0)
         {
             if (!chained.GetSelectableSteps(origin).Contains(target)) return false;

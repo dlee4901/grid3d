@@ -16,7 +16,7 @@ public static partial class AbilityConfigs
                 Terrain = TerrainType.Thorns
             }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             EffectArea = new GridSelection
             {

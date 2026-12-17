@@ -44,7 +44,10 @@ internal sealed class TriggerSystem
             if (!trigger.When.Eval(ctx)) continue;
 
             GridSteps steps;
-            if (triggered.Area != null)
+            EffectTargeting resolvedTarget = null;
+            if (triggered.EffectTarget != null)
+                resolvedTarget = triggered.EffectTarget.ResolveTarget(origin, out steps, e.Distance);
+            else if (triggered.Area != null)
                 steps = triggered.Area.GetGridSteps(origin);
             else if (e.Position.HasValue)
             {
@@ -67,7 +70,7 @@ internal sealed class TriggerSystem
                 if (!EffectResolver.AffectsAny(ctx, steps, triggered.Effects)) continue;
                 ability.RecordCast();
             }
-            EffectResolver.Run(ctx, steps, triggered.Effects);
+            EffectResolver.Run(ctx, resolvedTarget, steps, triggered.Effects);
         }
     }
 

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 public enum CubeFace { Top, Side, Bottom }
-public enum HighlightType { AvailableSources, AvailableTargets, SelectionArea, EffectArea, PositionSelected, StartingPositions, PossibleTargets, ConfirmTarget }
+public enum HighlightType { AvailableSources, AvailableTargets, SelectionArea, EffectArea, PositionSelected, StartingPositions, PossibleTargets, ConfirmTarget, EffectRange }
 
 public class PositionCube : LoggableBehaviour
 {

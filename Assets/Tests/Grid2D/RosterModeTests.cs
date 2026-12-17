@@ -13,6 +13,8 @@ public class RosterModeTests
         _registered = true;
         RegisterFields<EntityConfig>(typeof(NewUnitConfigs));
         RegisterFields<AbilityConfig>(typeof(NewAbilityConfigs));
+        RegisterFields<StatusConfig>(typeof(NewStatusConfigs));
+        RegisterFields<TerrainConfig>(typeof(NewTerrainConfigs));
         RegisterFields<GridDefinition>(typeof(NewMapConfigs));
         NewMapConfigs.Arena_8x8.Init();
     }
@@ -72,7 +74,7 @@ public class RosterModeTests
     {
         var executor = StartRosterMatch(new[] { "Knight", "Archer" }, new[] { "Rogue" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 10)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 10, GridDirectionFacing.North)));
         var knight = executor.State.GetEntity(10);
         Assert.NotNull(knight);
         Assert.AreEqual(GridDirectionFacing.North, knight.Facing);
@@ -80,7 +82,7 @@ public class RosterModeTests
         Assert.AreEqual(2, executor.State.ActivePlayer);
         Assert.AreEqual(1, executor.State.ActionPoints);
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Rogue", 50)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Rogue", 50, GridDirectionFacing.South)));
         var rogue = executor.State.GetEntity(50);
         Assert.NotNull(rogue);
         Assert.AreEqual(GridDirectionFacing.South, rogue.Facing);
@@ -93,15 +95,15 @@ public class RosterModeTests
     {
         var executor = StartRosterMatch(new[] { "Knight", "Archer" }, new[] { "Paladin", "Rogue" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 25)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 25, GridDirectionFacing.North)));
         Assert.AreEqual(2, executor.State.ActivePlayer);
         Assert.AreEqual(1, executor.State.ActionPoints);
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 50)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 50, GridDirectionFacing.South)));
         Assert.AreEqual(1, executor.State.ActivePlayer);
         Assert.AreEqual(2, executor.State.ActionPoints);
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Archer", 10)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Archer", 10, GridDirectionFacing.North)));
         Assert.AreEqual(1, executor.State.ActivePlayer);
         Assert.AreEqual(1, executor.State.ActionPoints);
 
@@ -114,12 +116,14 @@ public class RosterModeTests
     {
         var executor = StartRosterMatch(new[] { "Knight", "Archer" }, new[] { "Rogue", "Paladin" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Archer", 27)));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Rogue", 35)));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 34)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Archer", 27, GridDirectionFacing.North)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Rogue", 35, GridDirectionFacing.South)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 34, GridDirectionFacing.North)));
 
-        Assert.IsNull(executor.State.GetEntity(35));
-        Assert.NotNull(executor.State.GetEntity(36));
+        var rogue = executor.State.GetEntity(35);
+        Assert.NotNull(rogue);
+        rogue.TryGetComponent<HealthComponent>(out var health);
+        Assert.AreEqual(2, health.Current);
     }
 
     [Test]
@@ -127,8 +131,8 @@ public class RosterModeTests
     {
         var executor = StartRosterMatch(new[] { "Rogue", "Knight" }, new[] { "Paladin" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Rogue", 18)));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 28)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Rogue", 18, GridDirectionFacing.North)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 28, GridDirectionFacing.South)));
 
         var path = new[] { 26, 27 };
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, "MoveOrthogonal3", 18, new[] { 27 }, path)));
@@ -147,42 +151,111 @@ public class RosterModeTests
     [Test]
     public void DiagonalMove_PreservesFourWayFacing()
     {
-        var executor = StartRosterMatch(new[] { "WindMage" }, new[] { "Paladin" });
+        if (!IdRegistry<EntityConfig>.TryGet("TestDiagonalMover", out _))
+        {
+            IdRegistry<EntityConfig>.Register(new EntityConfig
+            {
+                Id = "TestDiagonalMover",
+                DisplayName = "Test Diagonal Mover",
+                Cost = 3,
+                Health = 3,
+                Abilities = new List<string>
+                {
+                    "MoveDiagonal2"
+                }
+            });
+        }
+        var executor = StartRosterMatch(new[] { "TestDiagonalMover" }, new[] { "Paladin" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "WindMage", 18)));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 50)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "TestDiagonalMover", 18, GridDirectionFacing.North)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 50, GridDirectionFacing.South)));
 
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, "MoveDiagonal2", 18, new[] { 27 })));
 
-        var mage = executor.State.GetEntity(27);
-        Assert.NotNull(mage);
-        Assert.AreEqual(GridDirectionFacing.North, mage.Facing);
+        var unit = executor.State.GetEntity(27);
+        Assert.NotNull(unit);
+        Assert.AreEqual(GridDirectionFacing.North, unit.Facing);
     }
 
     [Test]
     public void WindupAbility_TelegraphsWhileCountingDown_ThenTriggers()
     {
-        var executor = StartRosterMatch(new[] { "FireMage", "Knight" }, new[] { "Paladin", "Rogue" });
+        if (!IdRegistry<AbilityConfig>.TryGet("TestWindupBeam", out _))
+        {
+            IdRegistry<AbilityConfig>.Register(new AbilityConfig
+            {
+                Id = "TestWindupBeam",
+                DisplayName = "Test Windup Beam",
+                Description = "Deals {Damage} damage in a line ahead.",
+                Windup = 1,
+                Trigger = new Trigger
+                {
+                    On = GameEvent.TurnEnd
+                },
+                EffectTarget = new AreaTargeting
+                {
+                    Shape = new GridSelection
+                    {
+                        MinDistance = 1,
+                        Traversals = new List<GridTraversal>
+                        {
+                            new GridTraversal
+                            {
+                                Direction = GridDirection.North,
+                                Linear = true,
+                                MaxDistance = 3,
+                                Passthrough = Occupant.Any
+                            }
+                        }
+                    }
+                },
+                Effects = new List<AbilityEffect>
+                {
+                    new DamageEffect
+                    {
+                        Relation = Occupant.Enemy,
+                        Amount = 2,
+                        Area = true
+                    }
+                }
+            });
+        }
+        if (!IdRegistry<EntityConfig>.TryGet("TestWindupCaster", out _))
+        {
+            IdRegistry<EntityConfig>.Register(new EntityConfig
+            {
+                Id = "TestWindupCaster",
+                DisplayName = "Test Windup Caster",
+                Cost = 3,
+                Health = 3,
+                Abilities = new List<string>
+                {
+                    "MoveOrthogonal3",
+                    "TestWindupBeam"
+                }
+            });
+        }
+        var executor = StartRosterMatch(new[] { "TestWindupCaster", "Knight" }, new[] { "Paladin", "Rogue" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "FireMage", 18)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "TestWindupCaster", 18, GridDirectionFacing.North)));
         var caster = executor.State.GetEntity(18);
         caster.TryGetComponent<AbilityComponent>(out var abilities);
-        var meteor = abilities.Dictionary["FireMageTurnEnd"];
-        Assert.IsTrue(meteor.IsWindingUp);
-        Assert.AreEqual(1, meteor.WindupRemaining);
+        var beam = abilities.Dictionary["TestWindupBeam"];
+        Assert.IsTrue(beam.IsWindingUp);
+        Assert.AreEqual(1, beam.WindupRemaining);
 
         var telegraphed = executor.State.GetTelegraphedPositions(includeTurnEnd: false);
         Assert.IsTrue(telegraphed.Contains(new GridPosition(executor.State, 26)));
         Assert.IsTrue(telegraphed.Contains(new GridPosition(executor.State, 34)));
         Assert.IsTrue(telegraphed.Contains(new GridPosition(executor.State, 42)));
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 34)));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 10)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 34, GridDirectionFacing.South)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 10, GridDirectionFacing.North)));
 
         var paladin = executor.State.GetEntity(34);
         paladin.TryGetComponent<HealthComponent>(out var health);
         Assert.AreEqual(3, health.Current);
-        Assert.IsFalse(meteor.IsWindingUp);
+        Assert.IsFalse(beam.IsWindingUp);
     }
 
     [Test]
@@ -190,8 +263,8 @@ public class RosterModeTests
     {
         var executor = StartRosterMatch(new[] { "Pirate" }, new[] { "Rogue" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Pirate", 10)));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Rogue", 42)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Pirate", 10, GridDirectionFacing.North)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Rogue", 42, GridDirectionFacing.South)));
 
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, "MoveLinear2", 10, new[] { 18 })));
 
@@ -204,8 +277,8 @@ public class RosterModeTests
     {
         var executor = StartRosterMatch(new[] { "Rogue" }, new[] { "Bomber", "Paladin" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Rogue", 25)));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Bomber", 27)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Rogue", 25, GridDirectionFacing.North)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Bomber", 27, GridDirectionFacing.South)));
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, "MoveOrthogonal3", 25, new[] { 26 })));
 
         Assert.IsNull(executor.State.GetEntity(27));
@@ -217,7 +290,7 @@ public class RosterModeTests
     [Test]
     public void SummonUnitCommand_RoundTripsThroughCommandCodec()
     {
-        var original = new SummonUnitCommand(1, "Knight", 27, 450);
+        var original = new SummonUnitCommand(1, "Knight", 27, GridDirectionFacing.East, 450);
         var encoded = CommandCodec.Encode(original);
         Assert.IsTrue(CommandCodec.TryDecode(encoded, 1, out var decoded));
         var summon = decoded as SummonUnitCommand;
@@ -225,6 +298,7 @@ public class RosterModeTests
         Assert.AreEqual(1, summon.IssuingPlayer);
         Assert.AreEqual("Knight", summon.UnitId);
         Assert.AreEqual(27, summon.TargetPosition);
+        Assert.AreEqual(GridDirectionFacing.East, summon.Facing);
         Assert.AreEqual(450, summon.ElapsedMs);
     }
 

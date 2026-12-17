@@ -37,6 +37,7 @@ public class GridManager : LoggableBehaviour
     public int ViewerSeat => _seatMode == SeatMode.Hotseat ? 1 : _fixedSeat;
     public int ViewerSide => GridState.Definition.SideOf(ViewerSeat);
     public bool IsNetworked => _seatMode == SeatMode.Fixed;
+    public bool CanUndo => IsGameStarted && !IsNetworked && _executor != null && _executor.CanUndo;
     public string StopReason { get; private set; }
 
     public bool BoardPreview
@@ -116,8 +117,10 @@ public class GridManager : LoggableBehaviour
         _executor = TurnExecutor.ForDefinition(definition, startingTimeMs);
         _dispatcher = new CommandDispatcher(_executor, () => LocalSeat) { Enabled = _castingEnabled };
         if (seedCommands != null) foreach (var command in seedCommands) _executor.Apply(command);
+        _executor.MarkSeedBoundary();
 
         _lastActivePlayer = GridState.ActivePlayer;
+        _lastTurn = GridState.Turn;
         _executor.CommandApplied += OnCommandApplied;
 
         Input.Init(_renderer.Grid, _mainCamera, GridState, _selectAction);
@@ -144,7 +147,9 @@ public class GridManager : LoggableBehaviour
         _executor = TurnExecutor.ForDefinition(definition, startingTimeMs);
         _dispatcher = new CommandDispatcher(_executor, () => LocalSeat) { Enabled = _castingEnabled };
         if (seedCommands != null) foreach (var command in seedCommands) _executor.Apply(command);
+        _executor.MarkSeedBoundary();
         _lastActivePlayer = GridState.ActivePlayer;
+        _lastTurn = GridState.Turn;
         _executor.CommandApplied += OnCommandApplied;
         if (mapChanged) _renderer.Rebuild();
 
@@ -153,6 +158,24 @@ public class GridManager : LoggableBehaviour
         Restarted?.Invoke();
         StateChanged?.Invoke();
         DisplayChanged?.Invoke();
+    }
+
+    public bool Undo()
+    {
+        if (!CanUndo) return false;
+        if (!_executor.UndoTurn()) return false;
+        _preview = null;
+        PreviewCommand = null;
+        _previewBuild = null;
+        LastCommand = null;
+        _lastActivePlayer = GridState.ActivePlayer;
+        _lastTurn = GridState.Turn;
+        Input.SetState(GridState);
+        Player.Rebind(_dispatcher, GridState);
+        Restarted?.Invoke();
+        StateChanged?.Invoke();
+        DisplayChanged?.Invoke();
+        return true;
     }
 
     private void ApplyBoardPreview()
@@ -179,6 +202,7 @@ public class GridManager : LoggableBehaviour
     }
 
     private int _lastActivePlayer;
+    private int _lastTurn;
 
     private void OnCommandApplied(Command command)
     {
@@ -186,13 +210,21 @@ public class GridManager : LoggableBehaviour
         _preview = null;
         PreviewCommand = null;
         _previewBuild = null;
-        if (GridState.ActivePlayer != _lastActivePlayer)
+        var turnChanged = GridState.Turn != _lastTurn || GridState.ActivePlayer != _lastActivePlayer;
+        _lastTurn = GridState.Turn;
+        _lastActivePlayer = GridState.ActivePlayer;
+        if (turnChanged || HasStaleSelection())
         {
-            _lastActivePlayer = GridState.ActivePlayer;
             Player.ResetToIdle();
         }
         StateChanged?.Invoke();
         DisplayChanged?.Invoke();
         CommandApplied?.Invoke(command);
+    }
+
+    private bool HasStaleSelection()
+    {
+        if (Player.CurrentSelection is not { Entity: { } entity } selection) return false;
+        return GridState.GetEntity(selection.Position) != entity;
     }
 }

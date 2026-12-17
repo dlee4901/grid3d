@@ -12,7 +12,7 @@ public static partial class AbilityConfigs
         {
             new TerrainEffect { Relation = Occupant.Any, Terrain = TerrainType.Thorns }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

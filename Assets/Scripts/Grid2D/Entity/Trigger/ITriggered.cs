@@ -5,6 +5,7 @@ public interface ITriggered
     string Id { get; }
     Trigger Trigger { get; }
     GridSelection Area { get; }
+    EffectTargeting EffectTarget { get; }
     List<AbilityEffect> Effects { get; }
     int Count { get; }
 }

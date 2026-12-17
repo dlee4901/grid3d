@@ -10,6 +10,7 @@ public class ResolutionOrderView : StateView
     [SerializeField] private HorizontalLayoutGroup _container;
     [SerializeField] private SquarePortrait _iconPrefab;
     [SerializeField] private PortraitElements _iconElements = PortraitElements.Health;
+    [SerializeField] private float _iconSize = 112f;
     [SerializeField] private float _slideSmoothTime = 0.15f;
     [SerializeField] private int _dragSortingOrder = 10;
 
@@ -67,6 +68,10 @@ public class ResolutionOrderView : StateView
         while (_icons.Count < entities.Count)
         {
             var icon = new Icon { Portrait = Instantiate(_iconPrefab, _container.transform) };
+            if (_iconSize > 0f)
+            {
+                icon.Rect.sizeDelta = new Vector2(_iconSize, _iconSize);
+            }
             icon.Portrait.Configure(_iconElements);
             icon.Portrait.Button.OnClickCompleted += () => OnIconSelected(icon.Entity);
             if (_reorderable) AddDragRelay(icon);

@@ -481,7 +481,7 @@ public static class VfxBuilder
     private static VfxAnchor AnchorFor(string key, Dictionary<string, AbilityConfig> configsByKey)
     {
         if (!configsByKey.TryGetValue(key, out var config) || config.Targeting == null) return VfxAnchor.Caster;
-        if (config.Targeting is FillTargeting) return VfxAnchor.Caster;
+        if (config.Targeting is FillTargetingOld) return VfxAnchor.Caster;
         return VfxAnchor.Target;
     }
 

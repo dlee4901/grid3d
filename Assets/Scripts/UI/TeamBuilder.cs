@@ -16,7 +16,23 @@ public class TeamBuilder : LoggableBehaviour
         public int[] Positions;
     }
 
-    private const string SceneName = "TeamBuilderSceneV2";
+    private sealed class TeamListColumn
+    {
+        public GameObject Panel;
+        public LayoutGroup Container;
+        public readonly List<SquarePortrait> Cards = new();
+    }
+
+    private sealed class PortalState
+    {
+        public SquarePortrait Proxy;
+        public DraftUnit Unit;
+        public DraftUnit DisplayedUnit;
+        public int SourceIndex = -1;
+        public int TargetIndex = -1;
+    }
+
+    private const string SceneName = "TeamBuilderScene";
     private const string NewTeamName = "New Team";
     public const string NewTeamOption = "<align=center>+</align>";
 
@@ -74,15 +90,11 @@ public class TeamBuilder : LoggableBehaviour
     private readonly List<SavedTeam> _teams = new();
     private readonly List<(EntityConfig Config, SquarePortrait Card)> _cards = new();
     private const float SlideSettlePixels = 0.5f;
-    private readonly List<SquarePortrait> _teamListCards = new();
-    private readonly List<SquarePortrait> _teamListOverflowCards = new();
+    private const float OverflowColumnGap = 8f;
+    private readonly List<TeamListColumn> _teamListColumns = new();
     private readonly Dictionary<SquarePortrait, Vector2> _slideVelocities = new();
-    private ScrollRect _overflowScroll;
-    private SquarePortrait _portalProxy;
-    private DraftUnit _portalUnit;
-    private DraftUnit _portalDisplayedUnit;
-    private int _portalSourceIndex = -1;
-    private int _portalTargetIndex = -1;
+    private readonly Dictionary<int, PortalState> _portals = new();
+    private int _activeOverflowColumns;
     private bool _teamListExpanded;
     private int _previousTeamCount;
     private DraftUnit _heldTeamUnit;
@@ -127,10 +139,7 @@ public class TeamBuilder : LoggableBehaviour
         {
             _teamListContainer.gameObject.AddComponent<RectMask2D>();
         }
-        if (_teamListOverflowPanel != null)
-        {
-            _overflowScroll = _teamListOverflowPanel.GetComponent<ScrollRect>();
-        }
+        InitializeTeamListColumns();
         ApplyTeamListExpandState();
         BindPanel();
         DeleteEmptyTeams();
@@ -335,7 +344,6 @@ public class TeamBuilder : LoggableBehaviour
         _dragging = true;
         _draggingFromCard = fromCard;
         _unitScroll.enabled = !fromCard;
-        if (_overflowScroll != null) _overflowScroll.enabled = !fromCard;
         IdRegistry<EntityAssets>.TryGet(unit?.UnitId ?? armedUnitId, out var assets);
         _ghost = Instantiate(assets.Model3D, Vector3.zero, EntityRenderer.RotationOf(GhostFacing(unit, armedUnitId)));
         _ghost.SetActive(!fromCard);
@@ -399,19 +407,12 @@ public class TeamBuilder : LoggableBehaviour
         var pointerPos = Pointer.current.position.ReadValue();
         Dictionary<DraftUnit, Vector3> previousPositions = null;
         Dictionary<DraftUnit, int> previousIndices = null;
-        DraftUnit activePortalUnit = null;
-        var activePortalPos = Vector3.zero;
-        var activePortalInOverflow = false;
+        Dictionary<DraftUnit, (Vector3 Pos, int TargetCol)> activePortals = null;
         if (!clicked && heldTeamUnit != null && !(cell is { } legalCell && IsLegal(legalCell.Position.Dim1)) && IsPointerOverTeamList(pointerPos))
         {
             previousPositions = CaptureTeamListVisualPositions(heldTeamUnit);
             previousIndices = CaptureTeamListIndices();
-            if (_portalUnit != null && _portalProxy != null && _portalProxy.gameObject.activeSelf && _portalProxy.Visual != null)
-            {
-                activePortalUnit = _portalUnit;
-                activePortalPos = _portalProxy.Visual.position;
-                activePortalInOverflow = _portalTargetIndex >= Mathf.Max(1, _teamListColumnCapacity);
-            }
+            activePortals = CaptureActivePortals();
         }
         _heldTeamUnit = null;
         EndDrag();
@@ -439,7 +440,7 @@ public class TeamBuilder : LoggableBehaviour
         {
             if (previousPositions != null)
             {
-                ReorderTeamUnit(heldTeamUnit, pointerPos, previousPositions, previousIndices, activePortalUnit, activePortalPos, activePortalInOverflow);
+                ReorderTeamUnit(heldTeamUnit, pointerPos, previousPositions, previousIndices, activePortals);
                 return;
             }
             ResetTeamListSlide();
@@ -452,28 +453,95 @@ public class TeamBuilder : LoggableBehaviour
         Deselect();
     }
 
+    private void InitializeTeamListColumns()
+    {
+        _teamListColumns.Clear();
+        if (_teamListContainer == null) return;
+        _teamListColumns.Add(new TeamListColumn
+        {
+            Panel = _teamListContainer.gameObject,
+            Container = _teamListContainer
+        });
+        if (_teamListOverflowPanel != null && _teamListOverflowContainer != null)
+        {
+            _teamListColumns.Add(new TeamListColumn
+            {
+                Panel = _teamListOverflowPanel,
+                Container = _teamListOverflowContainer
+            });
+        }
+    }
+
+    private void EnsureTeamListColumns(int totalColumns)
+    {
+        if (_teamListOverflowPanel == null || _teamListOverflowContainer == null) return;
+        var templateRect = (RectTransform)_teamListOverflowPanel.transform;
+        var baseX = templateRect.anchoredPosition.x;
+        var strideX = templateRect.sizeDelta.x + OverflowColumnGap;
+        while (_teamListColumns.Count < totalColumns)
+        {
+            var colIndex = _teamListColumns.Count;
+            var panel = Instantiate(_teamListOverflowPanel, templateRect.parent);
+            panel.name = $"OverflowPanel_{colIndex}";
+            var panelRect = (RectTransform)panel.transform;
+            panelRect.anchoredPosition = new Vector2(baseX + (colIndex - 1) * strideX, templateRect.anchoredPosition.y);
+            var container = panel.GetComponentInChildren<LayoutGroup>(true);
+            if (container != null)
+            {
+                for (var i = container.transform.childCount - 1; i >= 0; i--)
+                {
+                    var child = container.transform.GetChild(i);
+                    child.SetParent(null);
+                    Destroy(child.gameObject);
+                }
+            }
+            panel.SetActive(false);
+            _teamListColumns.Add(new TeamListColumn
+            {
+                Panel = panel,
+                Container = container
+            });
+        }
+    }
+
+    private int TeamListColumnOf(int index)
+    {
+        if (_teamListColumns.Count <= 1) return 0;
+        return index / Mathf.Max(1, _teamListColumnCapacity);
+    }
+
     private SquarePortrait TeamListCardAt(int index)
     {
-        if (index < 0 || index >= _units.Count) return null;
-        var capacity = Mathf.Max(1, _teamListColumnCapacity);
-        if (_teamListOverflowContainer != null && index >= capacity)
+        if (index < 0 || index >= _units.Count || _teamListColumns.Count == 0) return null;
+        if (_teamListColumns.Count == 1)
         {
-            var overflowSlot = index - capacity;
-            if (overflowSlot >= _teamListOverflowCards.Count) return null;
-            return _teamListOverflowCards[overflowSlot];
+            var mainCards = _teamListColumns[0].Cards;
+            if (index >= mainCards.Count) return null;
+            return mainCards[index];
         }
-        if (index >= _teamListCards.Count) return null;
-        return _teamListCards[index];
+        var capacity = Mathf.Max(1, _teamListColumnCapacity);
+        var col = index / capacity;
+        var slot = index % capacity;
+        if (col < 0 || col >= _teamListColumns.Count) return null;
+        var cards = _teamListColumns[col].Cards;
+        if (slot >= cards.Count) return null;
+        return cards[slot];
     }
 
     private int TeamListDropIndex(int fromIndex, Vector2 screenPoint)
     {
         var capacity = Mathf.Max(1, _teamListColumnCapacity);
-        var overOverflow = _teamListOverflowPanel != null
-            && _teamListOverflowPanel.activeInHierarchy
-            && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_teamListOverflowPanel.transform, screenPoint);
-        var cards = overOverflow ? _teamListOverflowCards : _teamListCards;
-        var baseIndex = overOverflow ? Mathf.Min(capacity, _units.Count) : 0;
+        var targetColumn = 0;
+        for (var c = 1; c < _teamListColumns.Count; c++)
+        {
+            var panel = _teamListColumns[c].Panel;
+            if (panel == null || !panel.activeInHierarchy) continue;
+            if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)panel.transform, screenPoint)) continue;
+            targetColumn = c;
+            break;
+        }
+        var cards = _teamListColumns[targetColumn].Cards;
+        var baseIndex = Mathf.Min(targetColumn * capacity, _units.Count);
         var targetIndex = baseIndex;
         var corners = new Vector3[4];
         for (var i = 0; i < cards.Count; i++)
@@ -507,6 +575,18 @@ public class TeamBuilder : LoggableBehaviour
         return indices;
     }
 
+    private Dictionary<DraftUnit, (Vector3 Pos, int TargetCol)> CaptureActivePortals()
+    {
+        var active = new Dictionary<DraftUnit, (Vector3 Pos, int TargetCol)>();
+        foreach (var portal in _portals.Values)
+        {
+            if (portal.Unit == null || portal.Proxy == null) continue;
+            if (!portal.Proxy.gameObject.activeSelf || portal.Proxy.Visual == null) continue;
+            active[portal.Unit] = (portal.Proxy.Visual.position, TeamListColumnOf(portal.TargetIndex));
+        }
+        return active;
+    }
+
     private Dictionary<DraftUnit, Vector3> CaptureTeamListVisualPositions(DraftUnit draggedUnit)
     {
         var positions = new Dictionary<DraftUnit, Vector3>();
@@ -531,35 +611,32 @@ public class TeamBuilder : LoggableBehaviour
         Dictionary<DraftUnit, Vector3> previousPositions,
         Dictionary<DraftUnit, int> previousIndices,
         DraftUnit draggedUnit,
-        DraftUnit activePortalUnit,
-        Vector3 activePortalPos,
-        bool activePortalInOverflow)
+        Dictionary<DraftUnit, (Vector3 Pos, int TargetCol)> activePortals)
     {
         ResetTeamListSlide();
-        var capacity = Mathf.Max(1, _teamListColumnCapacity);
         var settleSq = SlideSettlePixels * SlideSettlePixels;
         for (var i = 0; i < _units.Count; i++)
         {
             var unit = _units[i];
             var card = TeamListCardAt(i);
             if (card == null || card.Visual == null || !card.gameObject.activeInHierarchy) continue;
-            var isOverflow = _teamListOverflowContainer != null && i >= capacity;
+            var currentCol = TeamListColumnOf(i);
             Vector3 previousWorldPos;
-            if (unit == activePortalUnit && isOverflow == activePortalInOverflow)
+            if (activePortals != null && activePortals.TryGetValue(unit, out var portal) && portal.TargetCol == currentCol)
             {
-                previousWorldPos = activePortalPos;
+                previousWorldPos = portal.Pos;
             }
             else
             {
                 if (unit != draggedUnit && previousIndices != null && previousIndices.TryGetValue(unit, out var oldIndex))
                 {
-                    var wasOverflow = _teamListOverflowContainer != null && oldIndex >= capacity;
-                    if (wasOverflow != isOverflow)
+                    var oldCol = TeamListColumnOf(oldIndex);
+                    if (oldCol != currentCol)
                     {
                         var stride = TeamListPortalStride();
                         if (stride > 0f)
                         {
-                            card.Visual.anchoredPosition = new Vector2(0f, isOverflow ? stride : -stride);
+                            card.Visual.anchoredPosition = new Vector2(0f, currentCol > oldCol ? stride : -stride);
                         }
                         continue;
                     }
@@ -576,18 +653,28 @@ public class TeamBuilder : LoggableBehaviour
     private void ResetTeamListSlide()
     {
         _slideVelocities.Clear();
-        ClearPortalProxy();
-        ResetCardVisuals(_teamListCards);
-        ResetCardVisuals(_teamListOverflowCards);
+        ClearPortalProxies();
+        foreach (var column in _teamListColumns)
+        {
+            ResetCardVisuals(column.Cards);
+        }
     }
 
-    private void ClearPortalProxy()
+    private void ClearPortalProxies()
     {
-        _portalUnit = null;
-        _portalDisplayedUnit = null;
-        _portalSourceIndex = -1;
-        _portalTargetIndex = -1;
-        if (_portalProxy != null) _portalProxy.gameObject.SetActive(false);
+        foreach (var portal in _portals.Values)
+        {
+            ClearPortalState(portal);
+        }
+    }
+
+    private static void ClearPortalState(PortalState portal)
+    {
+        portal.Unit = null;
+        portal.DisplayedUnit = null;
+        portal.SourceIndex = -1;
+        portal.TargetIndex = -1;
+        if (portal.Proxy != null) portal.Proxy.gameObject.SetActive(false);
     }
 
     private static void ResetCardVisuals(List<SquarePortrait> cards)
@@ -607,7 +694,7 @@ public class TeamBuilder : LoggableBehaviour
         {
             fromIndex = _units.IndexOf(_heldTeamUnit);
         }
-        UpdatePortalAssignment(fromIndex);
+        UpdatePortalAssignments(fromIndex);
         var settleSq = SlideSettlePixels * SlideSettlePixels;
         for (var i = 0; i < _units.Count; i++)
         {
@@ -626,65 +713,93 @@ public class TeamBuilder : LoggableBehaviour
             card.Visual.anchoredPosition = next;
             _slideVelocities[card] = velocity;
         }
-        UpdatePortalProxy(fromIndex);
+        UpdatePortalProxies(fromIndex);
     }
 
-    private void UpdatePortalAssignment(int fromIndex)
+    private void UpdatePortalAssignments(int fromIndex)
     {
-        if (_teamListOverflowContainer == null || _dragPreviewIndex < 0 || fromIndex < 0) return;
+        if (_teamListColumns.Count <= 1 || _dragPreviewIndex < 0 || fromIndex < 0) return;
         var capacity = Mathf.Max(1, _teamListColumnCapacity);
-        if (_dragPreviewIndex > fromIndex && fromIndex < capacity && _dragPreviewIndex >= capacity && capacity < _units.Count)
+        var fromCol = fromIndex / capacity;
+        var toCol = _dragPreviewIndex / capacity;
+        if (fromCol == toCol) return;
+        if (_dragPreviewIndex > fromIndex)
         {
-            _portalSourceIndex = capacity;
-            _portalTargetIndex = capacity - 1;
-            _portalUnit = _units[capacity];
+            for (var b = fromCol; b < toCol; b++)
+            {
+                var sourceIndex = (b + 1) * capacity;
+                var targetIndex = sourceIndex - 1;
+                if (sourceIndex >= _units.Count) continue;
+                AssignPortal(b, sourceIndex, targetIndex, _units[sourceIndex]);
+            }
             return;
         }
-        if (_dragPreviewIndex < fromIndex && _dragPreviewIndex < capacity && fromIndex >= capacity && capacity - 1 < _units.Count)
+        for (var b = toCol; b < fromCol; b++)
         {
-            _portalSourceIndex = capacity - 1;
-            _portalTargetIndex = capacity;
-            _portalUnit = _units[capacity - 1];
+            var sourceIndex = (b + 1) * capacity - 1;
+            var targetIndex = sourceIndex + 1;
+            if (sourceIndex >= _units.Count || targetIndex >= _units.Count) continue;
+            AssignPortal(b, sourceIndex, targetIndex, _units[sourceIndex]);
         }
     }
 
-    private void UpdatePortalProxy(int fromIndex)
+    private void AssignPortal(int boundary, int sourceIndex, int targetIndex, DraftUnit unit)
     {
-        if (_portalUnit == null || _portalSourceIndex < 0 || _portalTargetIndex < 0)
+        if (!_portals.TryGetValue(boundary, out var portal))
         {
-            if (_portalProxy != null) _portalProxy.gameObject.SetActive(false);
+            portal = new PortalState();
+            _portals[boundary] = portal;
+        }
+        portal.SourceIndex = sourceIndex;
+        portal.TargetIndex = targetIndex;
+        portal.Unit = unit;
+    }
+
+    private void UpdatePortalProxies(int fromIndex)
+    {
+        foreach (var portal in _portals.Values)
+        {
+            UpdatePortalProxy(portal, fromIndex);
+        }
+    }
+
+    private void UpdatePortalProxy(PortalState portal, int fromIndex)
+    {
+        if (portal.Unit == null || portal.SourceIndex < 0 || portal.TargetIndex < 0)
+        {
+            if (portal.Proxy != null) portal.Proxy.gameObject.SetActive(false);
             return;
         }
-        var sourceCard = TeamListCardAt(_portalSourceIndex);
-        var targetCard = TeamListCardAt(_portalTargetIndex);
+        var sourceCard = TeamListCardAt(portal.SourceIndex);
+        var targetCard = TeamListCardAt(portal.TargetIndex);
         if (sourceCard == null || sourceCard.Visual == null || !sourceCard.gameObject.activeInHierarchy
             || targetCard == null || !targetCard.gameObject.activeInHierarchy)
         {
-            ClearPortalProxy();
+            ClearPortalState(portal);
             return;
         }
         var realY = sourceCard.Visual.anchoredPosition.y;
         if (Mathf.Abs(realY) < SlideSettlePixels)
         {
-            var targetOffset = TeamListSlideTargetOffset(_portalSourceIndex, fromIndex, sourceCard);
+            var targetOffset = TeamListSlideTargetOffset(portal.SourceIndex, fromIndex, sourceCard);
             if (targetOffset == Vector2.zero)
             {
-                ClearPortalProxy();
+                ClearPortalState(portal);
                 return;
             }
-            if (_portalProxy != null) _portalProxy.gameObject.SetActive(false);
+            if (portal.Proxy != null) portal.Proxy.gameObject.SetActive(false);
             return;
         }
-        EnsurePortalProxy(_portalUnit);
-        var capacity = Mathf.Max(1, _teamListColumnCapacity);
-        var targetIsOverflow = _portalTargetIndex >= capacity;
-        var targetContainer = targetIsOverflow ? _teamListOverflowContainer : _teamListContainer;
-        if (targetContainer == null)
+        EnsurePortalProxy(portal, portal.Unit);
+        var sourceCol = TeamListColumnOf(portal.SourceIndex);
+        var targetCol = TeamListColumnOf(portal.TargetIndex);
+        if (targetCol < 0 || targetCol >= _teamListColumns.Count || _teamListColumns[targetCol].Container == null)
         {
-            ClearPortalProxy();
+            ClearPortalState(portal);
             return;
         }
-        var proxyRect = (RectTransform)_portalProxy.transform;
+        var targetContainer = _teamListColumns[targetCol].Container;
+        var proxyRect = (RectTransform)portal.Proxy.transform;
         if (proxyRect.parent != targetContainer.transform)
         {
             proxyRect.SetParent(targetContainer.transform, false);
@@ -697,33 +812,33 @@ public class TeamBuilder : LoggableBehaviour
         proxyRect.anchoredPosition = targetRect.anchoredPosition;
         proxyRect.SetAsLastSibling();
         var stride = TeamListPortalStride();
-        var proxyY = targetIsOverflow ? realY + stride : realY - stride;
-        _portalProxy.Visual.anchoredPosition = new Vector2(0f, proxyY);
-        _portalProxy.gameObject.SetActive(true);
+        var proxyY = targetCol > sourceCol ? realY + stride : realY - stride;
+        portal.Proxy.Visual.anchoredPosition = new Vector2(0f, proxyY);
+        portal.Proxy.gameObject.SetActive(true);
     }
 
-    private void EnsurePortalProxy(DraftUnit unit)
+    private void EnsurePortalProxy(PortalState portal, DraftUnit unit)
     {
-        if (_portalProxy == null)
+        if (portal.Proxy == null)
         {
-            _portalProxy = Instantiate(_unitCardPrefab, _teamListContainer.transform);
-            var layout = _portalProxy.gameObject.AddComponent<LayoutElement>();
+            portal.Proxy = Instantiate(_unitCardPrefab, _teamListContainer.transform);
+            var layout = portal.Proxy.gameObject.AddComponent<LayoutElement>();
             layout.ignoreLayout = true;
-            var group = _portalProxy.gameObject.AddComponent<CanvasGroup>();
+            var group = portal.Proxy.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
-            _portalProxy.Configure(PortraitElements.Health | PortraitElements.Cost);
-            _portalProxy.Button.enabled = false;
+            portal.Proxy.Configure(PortraitElements.Health | PortraitElements.Cost);
+            portal.Proxy.Button.enabled = false;
         }
-        if (_portalDisplayedUnit == unit) return;
-        _portalDisplayedUnit = unit;
+        if (portal.DisplayedUnit == unit) return;
+        portal.DisplayedUnit = unit;
         Sprite sprite = null;
         if (IdRegistry<EntityAssets>.TryGet(unit.UnitId, out var assets)) sprite = assets.Model2D;
-        _portalProxy.Init(sprite);
+        portal.Proxy.Init(sprite);
         if (IdRegistry<EntityConfig>.TryGet(unit.UnitId, out var config))
         {
-            _portalProxy.SetCost(config.Cost > 0 ? config.Cost : null);
-            _portalProxy.SetHealthVisible(config.Health > 0);
+            portal.Proxy.SetCost(config.Cost > 0 ? config.Cost : null);
+            portal.Proxy.SetHealthVisible(config.Health > 0);
             if (config.Health > 0)
             {
                 var teamColor = Color.white;
@@ -731,11 +846,11 @@ public class TeamBuilder : LoggableBehaviour
                 {
                     teamColor = _uiPalette.TeamColorForSide(_map.SideOf(_side), _gridManager.ViewerSide);
                 }
-                _portalProxy.Health.SetHealthCount(config.Health);
-                _portalProxy.Health.SetTeamColor(teamColor);
+                portal.Proxy.Health.SetHealthCount(config.Health);
+                portal.Proxy.Health.SetTeamColor(teamColor);
             }
         }
-        _portalProxy.SetArmed(unit == _selected);
+        portal.Proxy.SetArmed(unit == _selected);
     }
 
     private Vector2 TeamListSlideTargetOffset(int index, int fromIndex, SquarePortrait card)
@@ -751,13 +866,12 @@ public class TeamBuilder : LoggableBehaviour
             previewSlot = index + 1;
         }
         if (previewSlot == index) return Vector2.zero;
-        var capacity = Mathf.Max(1, _teamListColumnCapacity);
-        var sourceOverflow = _teamListOverflowContainer != null && index >= capacity;
-        var targetOverflow = _teamListOverflowContainer != null && previewSlot >= capacity;
-        if (sourceOverflow != targetOverflow)
+        var sourceCol = TeamListColumnOf(index);
+        var targetCol = TeamListColumnOf(previewSlot);
+        if (sourceCol != targetCol)
         {
             var stride = TeamListPortalStride();
-            return new Vector2(0f, targetOverflow ? -stride : stride);
+            return new Vector2(0f, targetCol > sourceCol ? -stride : stride);
         }
         var targetCard = TeamListCardAt(previewSlot);
         if (targetCard == null || !targetCard.gameObject.activeInHierarchy) return Vector2.zero;
@@ -770,9 +884,7 @@ public class TeamBuilder : LoggableBehaviour
         Vector2 screenPoint,
         Dictionary<DraftUnit, Vector3> previousPositions,
         Dictionary<DraftUnit, int> previousIndices,
-        DraftUnit activePortalUnit,
-        Vector3 activePortalPos,
-        bool activePortalInOverflow)
+        Dictionary<DraftUnit, (Vector3 Pos, int TargetCol)> activePortals)
     {
         var fromIndex = _units.IndexOf(unit);
         if (fromIndex < 0) return;
@@ -780,7 +892,7 @@ public class TeamBuilder : LoggableBehaviour
         if (targetIndex == fromIndex)
         {
             Select(unit);
-            ApplyTeamListSlideFrom(previousPositions, previousIndices, unit, activePortalUnit, activePortalPos, activePortalInOverflow);
+            ApplyTeamListSlideFrom(previousPositions, previousIndices, unit, activePortals);
             return;
         }
         _units.RemoveAt(fromIndex);
@@ -788,17 +900,19 @@ public class TeamBuilder : LoggableBehaviour
         _selected = unit;
         Save();
         Rebuild();
-        ApplyTeamListSlideFrom(previousPositions, previousIndices, unit, activePortalUnit, activePortalPos, activePortalInOverflow);
+        ApplyTeamListSlideFrom(previousPositions, previousIndices, unit, activePortals);
     }
 
     private bool IsPointerOverTeamList(Vector2 screenPoint)
     {
-        if (_teamListContainer != null
-            && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_teamListContainer.transform, screenPoint))
-            return true;
-        if (_teamListOverflowPanel != null && _teamListOverflowPanel.activeInHierarchy
-            && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_teamListOverflowPanel.transform, screenPoint))
-            return true;
+        foreach (var column in _teamListColumns)
+        {
+            if (column.Panel == null || !column.Panel.activeInHierarchy) continue;
+            if (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)column.Panel.transform, screenPoint))
+            {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -817,8 +931,7 @@ public class TeamBuilder : LoggableBehaviour
         _dragPreviewIndex = -1;
         _previewHoverPosition = SavedUnit.Unplaced;
         _unitScroll.enabled = true;
-        if (_overflowScroll != null) _overflowScroll.enabled = true;
-        ClearPortalProxy();
+        ClearPortalProxies();
         SetSourceCardVisible(true);
         _dragSourceCard = null;
         if (_ghost != null) Destroy(_ghost);
@@ -1448,50 +1561,57 @@ public class TeamBuilder : LoggableBehaviour
 
     private void RefreshTeamList()
     {
-        if (_teamListContainer == null) return;
+        if (_teamListColumns.Count == 0) return;
         var teamColor = Color.white;
         if (_uiPalette != null)
         {
             teamColor = _uiPalette.TeamColorForSide(_map.SideOf(_side), _gridManager.ViewerSide);
         }
         var capacity = Mathf.Max(1, _teamListColumnCapacity);
-        var splitCount = _teamListOverflowContainer != null
-            ? Mathf.Min(capacity, _units.Count)
-            : _units.Count;
-        var overflowCount = _teamListOverflowContainer != null
-            ? Mathf.Max(0, _units.Count - splitCount)
-            : 0;
-
-        RenderTeamListGroup(_teamListCards, _teamListContainer, 0, splitCount, false, teamColor);
-        if (_teamListOverflowContainer != null)
+        if (_teamListOverflowPanel == null || _teamListOverflowContainer == null)
         {
-            RenderTeamListGroup(_teamListOverflowCards, _teamListOverflowContainer, splitCount, overflowCount, true, teamColor);
+            _activeOverflowColumns = 0;
+            RenderTeamListColumn(_teamListColumns[0], 0, 0, _units.Count, teamColor);
+            _previousTeamCount = _units.Count;
+            if (_teamListExpandButton != null) _teamListExpandButton.gameObject.SetActive(false);
+            ApplyTeamListExpandState();
+            return;
         }
-
+        var totalColumns = Mathf.Max(1, (_units.Count + capacity - 1) / capacity);
+        EnsureTeamListColumns(totalColumns);
+        var overflowCount = Mathf.Max(0, _units.Count - capacity);
+        _activeOverflowColumns = overflowCount > 0 ? totalColumns - 1 : 0;
+        for (var c = 0; c < _teamListColumns.Count; c++)
+        {
+            var startIndex = c * capacity;
+            var count = Mathf.Clamp(_units.Count - startIndex, 0, capacity);
+            RenderTeamListColumn(_teamListColumns[c], c, startIndex, count, teamColor);
+        }
         if (overflowCount > 0 && _units.Count > _previousTeamCount) _teamListExpanded = true;
         if (overflowCount == 0) _teamListExpanded = false;
         _previousTeamCount = _units.Count;
-
         if (_teamListExpandButton != null) _teamListExpandButton.gameObject.SetActive(overflowCount > 0);
         ApplyTeamListExpandState();
     }
 
-    private void RenderTeamListGroup(
-        List<SquarePortrait> cards,
-        LayoutGroup container,
+    private void RenderTeamListColumn(
+        TeamListColumn column,
+        int columnIndex,
         int startIndex,
         int count,
-        bool isOverflow,
         Color teamColor)
     {
-        if (container == null) return;
+        if (column.Container == null) return;
+        var cards = column.Cards;
         while (cards.Count < count)
         {
             var slotIndex = cards.Count;
-            var card = Instantiate(_unitCardPrefab, container.transform);
+            var card = Instantiate(_unitCardPrefab, column.Container.transform);
             card.Configure(PortraitElements.Health | PortraitElements.Cost);
             card.Button.HoldTime = _unitCardHoldTime;
-            card.Button.OnHoldTriggered += () => HoldTeamListCard(isOverflow ? Mathf.Max(1, _teamListColumnCapacity) + slotIndex : slotIndex);
+            var cardColumn = columnIndex;
+            var cardSlot = slotIndex;
+            card.Button.OnHoldTriggered += () => HoldTeamListCard(cardColumn * Mathf.Max(1, _teamListColumnCapacity) + cardSlot);
             cards.Add(card);
         }
         for (var i = 0; i < cards.Count; i++)
@@ -1525,7 +1645,12 @@ public class TeamBuilder : LoggableBehaviour
 
     private void ApplyTeamListExpandState()
     {
-        if (_teamListOverflowPanel != null) _teamListOverflowPanel.SetActive(_teamListExpanded);
+        for (var i = 1; i < _teamListColumns.Count; i++)
+        {
+            var panel = _teamListColumns[i].Panel;
+            if (panel == null) continue;
+            panel.SetActive(_teamListExpanded && i <= _activeOverflowColumns);
+        }
         if (_teamListExpandArrow != null)
         {
             _teamListExpandArrow.localRotation = Quaternion.Euler(0f, 0f, _teamListExpanded ? 90f : -90f);

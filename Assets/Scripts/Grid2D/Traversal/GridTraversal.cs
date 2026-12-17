@@ -104,7 +104,7 @@ public class GridTraversal
         foreach (var end in chained)
             foreach (var step in Chain!.GetStepsSet(new GridSource(source.Grid, end.Position, source.Entity))) 
                 if (step.Distance > 0 && !step.Position.Equals(source.Position))
-                    steps.Add(new GridStep(step.Position, end.Direction, end.Distance + step.Distance));
+                    steps.Add(new GridStep(step.Position, end.Direction, end.Distance + step.Distance, step.StepDirection));
         yield return steps;
     }
 
@@ -132,8 +132,9 @@ public class GridTraversal
             if (!CanEnter(grid, position, source.Entity)) continue;
             //if (collideMask != null && (entity = grid.GetEntity(tile)) != null && collideMask(entity)) continue;
 
-            if (Linear) yield return new GridStep(position, (GridDirection)i, curDistance);
-            else        yield return new GridStep(position, gridDirection, curDistance);
+            var stepDir = (GridDirection)i;
+            if (Linear) yield return new GridStep(position, stepDir, curDistance, stepDir);
+            else        yield return new GridStep(position, gridDirection, curDistance, stepDir);
         }
     }
 

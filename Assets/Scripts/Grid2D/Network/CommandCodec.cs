@@ -4,13 +4,14 @@ using System.Text;
 
 public static class CommandCodec
 {
-    public const byte Version = 5;
+    public const byte Version = 7;
     public const int MaxTargets = 64;
 
     private const byte AbilityTag = 1;
     private const byte EndTurnTag = 2;
     private const byte ForfeitTag = 3;
     private const byte SummonUnitTag = 4;
+    private const byte ReorderRosterTag = 5;
 
     public static byte[] Encode(Command command)
     {
@@ -43,7 +44,13 @@ public static class CommandCodec
                     writer.Write(SummonUnitTag);
                     WireFormat.WriteId(writer, summon.UnitId);
                     writer.Write(summon.TargetPosition);
+                    writer.Write((byte)summon.Facing);
                     writer.Write(summon.ElapsedMs);
+                    break;
+                case ReorderRosterCommand reorder:
+                    writer.Write(ReorderRosterTag);
+                    writer.Write(reorder.FromIndex);
+                    writer.Write(reorder.ToIndex);
                     break;
                 default:
                     throw new NotSupportedException($"{command.GetType().Name} has no wire format");
@@ -64,6 +71,7 @@ public static class CommandCodec
             EndTurnTag => new EndTurnCommand(issuer, reader.ReadInt32()),
             ForfeitTag => new ForfeitCommand(issuer),
             SummonUnitTag => ReadSummonUnit(reader, issuer),
+            ReorderRosterTag => new ReorderRosterCommand(issuer, reader.ReadInt32(), reader.ReadInt32()),
             _ => null
         };
     }
@@ -90,7 +98,9 @@ public static class CommandCodec
         var unitId = WireFormat.ReadId(reader);
         if (unitId == null) return null;
         var target = reader.ReadInt32();
+        var facingByte = reader.ReadByte();
+        if (facingByte > (byte)GridDirectionFacing.West) return null;
         var elapsedMs = reader.ReadInt32();
-        return new SummonUnitCommand(issuer, unitId, target, elapsedMs);
+        return new SummonUnitCommand(issuer, unitId, target, (GridDirectionFacing)facingByte, elapsedMs);
     }
 }

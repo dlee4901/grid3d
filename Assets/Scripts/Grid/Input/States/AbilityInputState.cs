@@ -99,7 +99,7 @@ public abstract class AbilityInputState : PlayerInputState
     }
 
     protected bool IsDuplicate(GridPosition position)
-        => Ability.Targeting is PositionTargeting { Distinct: true } && Targets.Contains(position);
+        => Ability.Targeting is PositionTargetingOld { Distinct: true } && Targets.Contains(position);
 
     protected List<GridPosition> WithLast(GridPosition position)
     {

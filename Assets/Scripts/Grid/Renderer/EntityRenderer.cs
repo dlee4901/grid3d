@@ -30,6 +30,7 @@ public class EntityRenderer : LoggableBehaviour
         public bool Shown;
         public float Height;
         public GridPosition Cell;
+        public bool PreviewOnly;
         public bool PreviewMoved;
         public readonly Queue<Waypoint> Waypoints = new();
         public float MoveStartTime;
@@ -40,7 +41,7 @@ public class EntityRenderer : LoggableBehaviour
         public float FlightHeight;
         public bool ForcedMove;
         public bool ForcedStaggerPending;
-        public Quaternion? ForcedFacing;
+        public EntityModel.HitDirection ForcedHitDirection;
         public Quaternion? CastFacing;
         public float CastFacingUntil;
         public Quaternion? Aim;
@@ -269,7 +270,7 @@ public class EntityRenderer : LoggableBehaviour
         if (view.ForcedMove && view.ForcedStaggerPending)
         {
             view.ForcedStaggerPending = false;
-            view.Visual?.PlayStagger();
+            view.Visual?.PlayStagger(view.ForcedHitDirection);
         }
         var next = view.Waypoints.Peek();
         if (next.Flying && view.Flight == FlightPhase.None)
@@ -317,7 +318,7 @@ public class EntityRenderer : LoggableBehaviour
     {
         view.ForcedMove = false;
         view.ForcedStaggerPending = false;
-        view.ForcedFacing = null;
+        view.ForcedHitDirection = EntityModel.HitDirection.Back;
     }
 
     private static EntityModel.Pose PoseOf(EntityView view, (int Uid, EntityModel.Pose Pose) caster)
@@ -504,8 +505,7 @@ public class EntityRenderer : LoggableBehaviour
     private Quaternion WantedRotation(EntityView view)
     {
         if (view.CastFacing != null) return view.CastFacing.Value;
-        if (view.ForcedFacing != null && !view.ForcedStaggerPending) return view.ForcedFacing.Value;
-        if (IsMoving(view))
+        if (IsMoving(view) && !view.ForcedMove)
         {
             var ahead = HasStarted(view) ? view.Waypoints.Peek().Position : view.Guide;
             var heading = ahead - view.Model.transform.position;
@@ -596,7 +596,7 @@ public class EntityRenderer : LoggableBehaviour
         {
             view.ForcedMove = true;
             view.ForcedStaggerPending = true;
-            view.ForcedFacing = ForcedFacingOf(moves);
+            view.ForcedHitDirection = ForcedHitDirectionOf(view, moves);
         }
         if (moves == null)
         {
@@ -645,7 +645,7 @@ public class EntityRenderer : LoggableBehaviour
         return moves;
     }
 
-    private Quaternion? ForcedFacingOf(List<EntityMove> moves)
+    private EntityModel.HitDirection ForcedHitDirectionOf(EntityView view, List<EntityMove> moves)
     {
         var firstIndex = -1;
         var lastIndex = -1;
@@ -655,19 +655,17 @@ public class EntityRenderer : LoggableBehaviour
             if (firstIndex < 0) firstIndex = i;
             lastIndex = i;
         }
-        if (firstIndex < 0) return null;
+        if (firstIndex < 0) return EntityModel.HitDirection.Back;
         var firstForced = moves[firstIndex];
         var lastForced = moves[lastIndex];
-        var offset = firstForced.Source is { } source
-            ? _gridRenderer.CellCenter(source) - _gridRenderer.CellCenter(firstForced.From)
-            : Vector3.zero;
-        offset.y = 0f;
-        if (offset == Vector3.zero)
+        var travel = _gridRenderer.CellCenter(lastForced.To) - _gridRenderer.CellCenter(firstForced.From);
+        travel.y = 0f;
+        if (travel.sqrMagnitude < 0.0001f && firstForced.Source is { } source)
         {
-            offset = _gridRenderer.CellCenter(firstForced.From) - _gridRenderer.CellCenter(lastForced.To);
-            offset.y = 0f;
+            travel = _gridRenderer.CellCenter(firstForced.From) - _gridRenderer.CellCenter(source);
+            travel.y = 0f;
         }
-        return offset == Vector3.zero ? null : Quaternion.LookRotation(offset);
+        return HitDirectionFromTravel(view, travel);
     }
 
     private Vector3? LastCommandSourceWorld()
@@ -681,16 +679,28 @@ public class EntityRenderer : LoggableBehaviour
     private static EntityModel.HitDirection HitDirectionOf(EntityView view, Vector3? sourceWorld)
     {
         if (sourceWorld == null) return EntityModel.HitDirection.Back;
-        var offset = sourceWorld.Value - view.Model.transform.position;
-        offset.y = 0f;
-        if (offset.sqrMagnitude < 0.0001f) return EntityModel.HitDirection.Back;
-        var forward = view.Model.transform.forward;
-        var right = view.Model.transform.right;
-        var dotForward = Vector3.Dot(forward, offset);
-        var dotRight = Vector3.Dot(right, offset);
-        if (Mathf.Abs(dotForward) >= Mathf.Abs(dotRight))
-            return dotForward >= 0f ? EntityModel.HitDirection.Back : EntityModel.HitDirection.Forward;
-        return dotRight >= 0f ? EntityModel.HitDirection.Left : EntityModel.HitDirection.Right;
+        var travel = view.Model.transform.position - sourceWorld.Value;
+        return HitDirectionFromTravel(view, travel);
+    }
+
+    private static EntityModel.HitDirection HitDirectionFromTravel(EntityView view, Vector3 travel)
+    {
+        travel.y = 0f;
+        if (travel.sqrMagnitude < 0.0001f) return EntityModel.HitDirection.Back;
+        var facingRotation = RotationOf(view.Entity.Facing);
+        var forward = facingRotation * Vector3.forward;
+        var right = facingRotation * Vector3.right;
+        var dotForward = Vector3.Dot(forward, travel);
+        var dotRight = Vector3.Dot(right, travel);
+        var angle = Mathf.Atan2(dotRight, dotForward) * Mathf.Rad2Deg;
+        if (angle >= -22.5f && angle < 22.5f) return EntityModel.HitDirection.Forward;
+        if (angle >= 22.5f && angle < 67.5f) return EntityModel.HitDirection.ForwardRight;
+        if (angle >= 67.5f && angle < 112.5f) return EntityModel.HitDirection.Right;
+        if (angle >= 112.5f && angle < 157.5f) return EntityModel.HitDirection.BackRight;
+        if (angle >= -157.5f && angle < -112.5f) return EntityModel.HitDirection.BackLeft;
+        if (angle >= -112.5f && angle < -67.5f) return EntityModel.HitDirection.Left;
+        if (angle >= -67.5f && angle < -22.5f) return EntityModel.HitDirection.ForwardLeft;
+        return EntityModel.HitDirection.Back;
     }
 
     private float Pulse() => _pulseStrength * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * _pulseFrequency * 2f * Mathf.PI));
@@ -730,6 +740,7 @@ public class EntityRenderer : LoggableBehaviour
                 shadowEntity = entity;
             }
             if (!_views.TryGetValue(entity.Uid, out var view) && !TryCreateView(entity, out view)) continue;
+            if (!_gridManager.IsPreviewing) view.PreviewOnly = false;
             view.Entity = entity;
             view.Shown = entity.Uid != _hiddenUid;
             view.Model.SetActive(view.Shown && view.DropHeight <= 0f);
@@ -760,6 +771,13 @@ public class EntityRenderer : LoggableBehaviour
         {
             var uid = _removedUids[i];
             var view = _views[uid];
+            if (view.PreviewOnly)
+            {
+                Destroy(view.Counter.gameObject);
+                _views.Remove(uid);
+                Destroy(view.Model);
+                continue;
+            }
             if (_gridManager.IsPreviewing)
             {
                 var real = _gridManager.GridState.GetEntityByUid(uid);
@@ -901,6 +919,7 @@ public class EntityRenderer : LoggableBehaviour
             Counter = Instantiate(_healthPrefab, _overlayCanvas.transform),
             Entity = entity,
             Cell = entity.Position,
+            PreviewOnly = _gridManager.IsPreviewing,
             LastRealHealth = entity.TryGetComponent<HealthComponent>(out var health) ? health.Current : -1
         };
         view.Guide = view.Model.transform.position;

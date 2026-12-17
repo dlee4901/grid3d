@@ -13,7 +13,7 @@ public static partial class AbilityConfigs
         {
             new SpawnEffect { Unit = "Bat" }
         },
-        Targeting = new PositionTargeting
+        Targeting = new PositionTargetingOld
         {
             SelectableArea = new GridSelection
             {

@@ -12,7 +12,7 @@ public static partial class AbilityConfigs
         {
             new StatusEffect { Relation = Occupant.Self, Status = "Strength", Amount = 1 }
         },
-        Targeting = new FillTargeting
+        Targeting = new FillTargetingOld
         {
             EffectArea = new GridSelection
             {

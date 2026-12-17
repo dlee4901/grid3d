@@ -14,7 +14,7 @@ public static partial class AbilityConfigs
             new PushEffect { Relation = Occupant.Units & ~Occupant.Self, Distance = 2 },
             new DamageEffect { Relation = Occupant.Units & ~Occupant.Self, Amount = 1 }
         },
-        Targeting = new DirectionTargeting
+        Targeting = new DirectionTargetingOld
         {
             EffectArea = new GridSelection
             {

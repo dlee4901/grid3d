@@ -8,12 +8,15 @@ public class HighlightRenderer : LoggableBehaviour
     [SerializeField] private GridRenderer _gridRenderer;
     [SerializeField] private List<Sprite> _directionalArrowSprites;
     [SerializeField] private Color32 _directionChevronColor = new(255, 255, 255, 90);
+    [SerializeField] private Color32 _selectedDirectionChevronColor = new(255, 255, 255, 235);
+    [SerializeField] private Material _directionalArrowMaterial;
     [SerializeField] private Material _projectileMaterial;
     [SerializeField] private float _projectileWidth = 0.08f;
     [SerializeField] private GridPalette _gridPalette;
 
     private PositionCube[] _positionCubes;
     private SpriteRenderer[] _directionalArrows;
+    private Material _runtimeArrowMaterial;
     private LinePool _projectiles;
 
     private readonly Dictionary<int, HighlightType> _highlights = new();
@@ -35,6 +38,7 @@ public class HighlightRenderer : LoggableBehaviour
         _selectedIndex = null;
         _positionCubes = positionCubes;
         var state = _gridManager.GridState;
+        var arrowMaterial = DirectionalArrowMaterial();
         _directionalArrows = new SpriteRenderer[state.Size];
         for (var x = 0; x < state.X; x++)
         {
@@ -43,6 +47,8 @@ public class HighlightRenderer : LoggableBehaviour
                 var position = new GridPosition(state, (x, y));
                 if (!position.IsValid()) continue;
                 var arrow = new GameObject("DirectionalArrow").AddComponent<SpriteRenderer>();
+                if (arrowMaterial != null) arrow.sharedMaterial = arrowMaterial;
+                arrow.sortingOrder = 100;
                 arrow.transform.SetParent(transform);
                 arrow.transform.SetPositionAndRotation(_gridRenderer.CellCenter(position, DirectionalArrowHeight), Quaternion.Euler(90f, 0f, 0f));
                 arrow.gameObject.SetActive(false);
@@ -102,7 +108,21 @@ public class HighlightRenderer : LoggableBehaviour
         HighlightsChanged?.Invoke();
     }
 
-    private void OnDestroy() => _gridPalette.Changed -= RefreshUnitEdges;
+    private void OnDestroy()
+    {
+        _gridPalette.Changed -= RefreshUnitEdges;
+        if (_runtimeArrowMaterial != null) Destroy(_runtimeArrowMaterial);
+    }
+
+    private Material DirectionalArrowMaterial()
+    {
+        if (_directionalArrowMaterial != null) return _directionalArrowMaterial;
+        if (_runtimeArrowMaterial != null) return _runtimeArrowMaterial;
+        var shader = Shader.Find("Grid3D/Sprite Overlay");
+        if (shader == null) return null;
+        _runtimeArrowMaterial = new Material(shader);
+        return _runtimeArrowMaterial;
+    }
 
     private void RefreshUnitEdges() => _gridRenderer.RefreshUnitEdges();
 
@@ -144,9 +164,15 @@ public class HighlightRenderer : LoggableBehaviour
         _projectiles.Show(points, _projectileWidth);
     }
 
-    public void DirectionChevrons(GridSteps steps)
+    public void DirectionChevrons(GridSteps steps, GridPosition? selected = null)
     {
-        foreach (var step in steps.GetSteps()) ShowDirectionalArrow(step, _directionChevronColor);
+        foreach (var step in steps.GetSteps())
+        {
+            var color = selected.HasValue && step.Position.Equals(selected.Value)
+                ? _selectedDirectionChevronColor
+                : _directionChevronColor;
+            ShowDirectionalArrow(step, color);
+        }
     }
 
     private void HighlightSteps(GridSteps gridSteps, HighlightType type)

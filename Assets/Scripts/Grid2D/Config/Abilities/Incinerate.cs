@@ -12,7 +12,7 @@ public static partial class AbilityConfigs
         {
             new DamageEffect { Relation = Occupant.Units & ~Occupant.Self, Amount = 5 - Var.Distance + Var.TargetStatus("Burn"), Area = true }
         },
-        Targeting = new DirectionTargeting
+        Targeting = new DirectionTargetingOld
         {
             Grouping = new[] {1, 0, 2, 0, 3, 0, 4, 0},
             EffectArea = new GridSelection

@@ -21,7 +21,7 @@ public static class Occupants
     public static Occupant Between(Entity source, Entity target)
     {
         if (source == null) return Occupant.Neutral;
-        if (ReferenceEquals(source, target)) return Occupant.Self;
+        if (ReferenceEquals(source, target) || (source.Uid > 0 && source.Uid == target.Uid)) return Occupant.Self;
         if (!source.TryGetComponent<ControlComponent>(out var sourceControl)
             || !target.TryGetComponent<ControlComponent>(out var targetControl)
             || sourceControl.PlayerController == 0
