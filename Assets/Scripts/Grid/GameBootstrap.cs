@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 
 public class GameBootstrap : LoggableBehaviour
@@ -68,6 +67,7 @@ public class GameBootstrap : LoggableBehaviour
         var hostTeam = saved.ForSeat(1, definition);
         var guestTeam = saved.ForSeat(2, definition);
         ValidateContent(definition, new[] { hostTeam, guestTeam });
+        _gridManager.StartAuditRecording("Online");
         gameObject.AddComponent<SteamMatchController>().Init(_gridManager, definition, hostTeam, guestTeam, request.TimeRange);
     }
 
@@ -90,6 +90,7 @@ public class GameBootstrap : LoggableBehaviour
             LogError($"Match setup invalid: {issue}");
             return;
         }
+        _gridManager.StartAuditRecording("Local");
         _gridManager.StartGame(definition, setup.SeedCommands(), 0, setup.StartingTimeMs);
     }
 
@@ -127,9 +128,8 @@ public class GameBootstrap : LoggableBehaviour
 
     private void ValidateEntityModels()
     {
-        foreach (var field in ContentRegistry.UnitConfigType.GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var config in IdRegistry<EntityConfig>.All)
         {
-            if (field.GetValue(null) is not EntityConfig config) continue;
             if (!IdRegistry<EntityAssets>.TryGet(config.Id, out var assets))
                 LogError($"Entity '{config.Id}' has no EntityAssets");
             else if (assets.Model3D == null)

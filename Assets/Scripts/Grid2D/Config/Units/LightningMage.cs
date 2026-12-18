@@ -20,20 +20,7 @@ public static partial class NewUnitConfigs
 
 public static partial class NewAbilityConfigs
 {
-    private static readonly GridSelection LightningSpreadStart = new()
-    {
-        MinDistance = 1,
-        Traversals = new List<GridTraversal>
-        {
-            new GridTraversal
-            {
-                Direction = GridDirection.Orthogonal,
-                Linear = true,
-                MaxDistance = 1,
-                Passthrough = Occupant.Any
-            }
-        }
-    };
+    private static readonly GridSelection LightningSpreadStart = GridSelection.Ray(GridDirection.Orthogonal, 1);
 
     public static readonly AbilityConfig LightningMageSummon = new()
     {

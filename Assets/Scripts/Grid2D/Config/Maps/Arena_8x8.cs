@@ -10,14 +10,6 @@ public static partial class NewMapConfigs
         Y = 8,
         MaxTeamCost = 16,
         RosterMode = true,
-        CaptureTurns = 3,
-        BonusActionPositions = new PositionConfig
-        {
-            PositionValues = new List<int>
-            {
-                25,
-                38
-            }
-        }
+        CaptureTurns = 3
     };
 }

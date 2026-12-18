@@ -101,7 +101,7 @@ public abstract class AbilityInputState : PlayerInputState
     }
 
     protected bool IsDuplicate(GridPosition position)
-        => Ability.Targeting is PositionTargetingOld { Distinct: true } && Targets.Contains(position);
+        => Ability.Targeting is { Distinct: true } && Targets.Contains(position);
 
     protected List<GridPosition> WithLast(GridPosition position)
     {
@@ -136,7 +136,7 @@ public abstract class AbilityInputState : PlayerInputState
 
     private static GridSteps AreaOf(Ability ability, GridSource source, IReadOnlyList<GridPosition> prior)
     {
-        if (ability.Targeting != null) return ability.Targeting.GetSelectableSteps(source, prior);
+        if (ability.Targeting != null) return ability.Targeting.GetSelectableSteps(source);
         return ability.Trigger?.Range?.GetGridSteps(source) ?? new GridSteps();
     }
 }

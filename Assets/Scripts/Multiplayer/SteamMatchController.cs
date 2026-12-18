@@ -34,9 +34,9 @@ public class SteamMatchController : LoggableBehaviour
         SteamNetworkingUtils.InitRelayNetworkAccess();
 
         _match = new SteamMatchService();
-        _match.LobbyReady += code => SetStatus($"Lobby {code}: waiting for opponent");
+        _match.LobbyReady += OnLobbyReady;
         _match.OpponentConnected += OnOpponentConnected;
-        _match.OpponentLeft += name => OnOpponentGone($"{name} left the lobby");
+        _match.OpponentLeft += OnOpponentLeft;
         _match.Error += SetStatus;
         SetStatus($"Signed in as {SteamFriends.GetPersonaName()}");
 
@@ -60,10 +60,16 @@ public class SteamMatchController : LoggableBehaviour
         _session = new LockstepSession(link, _match.LocalPlayerId, isHost, isHost ? _map.Id : null, FindMap,
                                        isHost ? _hostTeam : _guestTeam, _timeRange);
         _session.MatchStarted += OnMatchStarted;
-        _session.Failed += reason => SetStatus($"Match stopped: {reason}");
+        _session.Failed += OnSessionFailed;
         _session.Start();
         SetStatus("Connecting to opponent...");
     }
+
+    private void OnLobbyReady(string code) => SetStatus($"Lobby {code}: waiting for opponent");
+
+    private void OnOpponentLeft(string name) => OnOpponentGone($"{name} left the lobby");
+
+    private void OnSessionFailed(string reason) => SetStatus($"Match stopped: {reason}");
 
     private void OnOpponentGone(string reason)
     {
@@ -116,8 +122,24 @@ public class SteamMatchController : LoggableBehaviour
 
     private void OnDestroy()
     {
-        _link?.Dispose();
-        _match?.Dispose();
+        if (_session != null)
+        {
+            _session.MatchStarted -= OnMatchStarted;
+            _session.Failed -= OnSessionFailed;
+        }
+        if (_link != null)
+        {
+            _link.Disconnected -= OnOpponentGone;
+            _link.Dispose();
+        }
+        if (_match != null)
+        {
+            _match.LobbyReady -= OnLobbyReady;
+            _match.OpponentConnected -= OnOpponentConnected;
+            _match.OpponentLeft -= OnOpponentLeft;
+            _match.Error -= SetStatus;
+            _match.Dispose();
+        }
         if (_steamReady) SteamAPI.Shutdown();
     }
 }

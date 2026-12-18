@@ -25,7 +25,7 @@ public class SummonPreviewState : PlayerInputState
         UnitId = unitId;
         Target = target;
         var preferred = facing ?? ctx.Grid.Definition.FacingOf(ctx.Dispatcher.LocalSeat);
-        Facing = DirectionTargeting.DefaultFacing(target, preferred);
+        Facing = GridUtil.DefaultFacing(target, preferred);
         _aimFacing = Facing;
     }
 
@@ -138,7 +138,7 @@ public class SummonPreviewState : PlayerInputState
         var offset = ray.GetPoint(distance) - origin;
         if (offset.x * offset.x + offset.z * offset.z < 0.01f) return;
         var snapped = SnapOrthogonal(offset.x, offset.z);
-        if (!DirectionTargeting.IsValidFacing(Target, snapped) || snapped == _aimFacing) return;
+        if (!GridUtil.IsValidFacing(Target, snapped) || snapped == _aimFacing) return;
         _aimFacing = snapped;
         Ctx.Display.ShowSummonPreview(UnitId, Target, _aimFacing, _summonable);
     }

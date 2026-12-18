@@ -31,20 +31,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.All,
-                        Linear = true,
-                        MaxDistance = 1,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Ray(GridDirection.All, 1)
         },
         Effects = new List<AbilityEffect>
         {
@@ -73,21 +60,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.North,
-                        Linear = true,
-                        MaxDistance = 1,
-                        StartWidth = 1,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Ray(GridDirection.North, 1, startWidth: 1)
         },
         Effects = new List<AbilityEffect>
         {
@@ -118,20 +91,7 @@ public static partial class NewAbilityConfigs
                 Relation = Occupant.Self | Occupant.Ally,
                 EffectTarget = new ShapeTargeting
                 {
-                    Shape = new GridSelection
-                    {
-                        MinDistance = 0,
-                        Traversals = new List<GridTraversal>
-                        {
-                            new GridTraversal
-                            {
-                                Direction = GridDirection.All,
-                                Linear = false,
-                                MaxDistance = 1,
-                                Passthrough = Occupant.Any
-                            }
-                        }
-                    }
+                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0)
                 }
             }
         }

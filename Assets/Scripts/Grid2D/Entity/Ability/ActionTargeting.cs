@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 public abstract class ActionTargeting
 {
@@ -14,8 +15,14 @@ public abstract class ActionTargeting
 public sealed class PositionTargeting : ActionTargeting
 {
     public GridSelection SelectableArea { get; init; }
+    public GridSelection EffectArea { get; init; }
+    public Value DistanceBonus { get; init; }
+    public int Targets { get; init; } = 1;
+    public bool Distinct { get; init; } = true;
     public int? SummonPlayer { get; init; }
     public string SummonUnitId { get; init; }
+
+    public int PickCount => Targets;
 
     public static PositionTargeting Move(GridSelection selectableArea)
     {
@@ -36,7 +43,12 @@ public sealed class PositionTargeting : ActionTargeting
 
     public override GridSteps GetSelectableSteps(GridSource source)
     {
-        return GetSelectableSteps(source, 0);
+        var bonus = 0;
+        if (DistanceBonus != null && source.Entity != null)
+        {
+            bonus = DistanceBonus.Eval(new EffectContext(source, null));
+        }
+        return GetSelectableSteps(source, bonus);
     }
 
     public GridSteps GetSelectableSteps(GridSource source, int distanceBonus)
@@ -65,6 +77,39 @@ public sealed class PositionTargeting : ActionTargeting
             return source.Grid.CanSummon(SummonPlayer.Value, SummonUnitId, target);
         }
         return base.CanSelect(source, target);
+    }
+
+    public bool GetEffectSteps(GridSource source, GridPosition target, out GridSteps steps)
+    {
+        return GetEffectSteps(source, new List<GridPosition> { target }, out steps);
+    }
+
+    public bool GetEffectSteps(GridSource source, List<GridPosition> targets, out GridSteps steps)
+    {
+        steps = new GridSteps();
+        if (targets.Count != Targets) return false;
+        if (Distinct && targets.Distinct().Count() != targets.Count) return false;
+        var selectableSteps = GetSelectableSteps(source);
+        for (var i = 0; i < Targets; i++)
+        {
+            if (!selectableSteps.Contains(targets[i])) return false;
+            AddPickArea(steps, source, targets[i], i);
+        }
+        return true;
+    }
+
+    public bool GetPickSteps(GridSource source, GridPosition target, out GridSteps steps)
+    {
+        steps = new GridSteps();
+        if (!GetSelectableSteps(source).Contains(target)) return false;
+        AddPickArea(steps, source, target, 0);
+        return true;
+    }
+
+    private void AddPickArea(GridSteps steps, GridSource source, GridPosition target, int index)
+    {
+        if (EffectArea == null) steps.Add(new GridStep(target, GridDirection.All, 0), index);
+        else steps.Add(EffectArea.GetGridSteps(new GridSource(source.Grid, target, source.Entity)), index);
     }
 }
 
@@ -109,83 +154,7 @@ public sealed class DirectionTargeting : ActionTargeting
         {
             return CanStep(source, _stepArea, _moveSelectable, _movePath, target);
         }
-        return TryGetFacing(source.Position, target, out var facing) && IsValidFacing(source.Position, facing);
-    }
-
-    public static (int x, int y) OffsetOf(GridDirectionFacing facing)
-    {
-        switch (facing)
-        {
-            case GridDirectionFacing.North:
-                return (0, 1);
-            case GridDirectionFacing.East:
-                return (1, 0);
-            case GridDirectionFacing.South:
-                return (0, -1);
-            case GridDirectionFacing.West:
-                return (-1, 0);
-            default:
-                return (0, 1);
-        }
-    }
-
-    public static GridDirection ToDirection(GridDirectionFacing facing)
-    {
-        return (GridDirection)((int)facing * 2);
-    }
-
-    public static GridPosition AdjacentOf(GridPosition position, GridDirectionFacing facing)
-    {
-        return position.Add(OffsetOf(facing));
-    }
-
-    public static bool IsValidFacing(GridPosition position, GridDirectionFacing facing)
-    {
-        return position.IsValid() && AdjacentOf(position, facing).IsValid();
-    }
-
-    public static bool TryGetFacing(GridPosition from, GridPosition to, out GridDirectionFacing facing)
-    {
-        var dx = to.Dim2.x - from.Dim2.x;
-        var dy = to.Dim2.y - from.Dim2.y;
-        if (dx == 0 && dy == 1)
-        {
-            facing = GridDirectionFacing.North;
-            return true;
-        }
-        if (dx == 1 && dy == 0)
-        {
-            facing = GridDirectionFacing.East;
-            return true;
-        }
-        if (dx == 0 && dy == -1)
-        {
-            facing = GridDirectionFacing.South;
-            return true;
-        }
-        if (dx == -1 && dy == 0)
-        {
-            facing = GridDirectionFacing.West;
-            return true;
-        }
-        facing = GridDirectionFacing.North;
-        return false;
-    }
-
-    public static GridDirectionFacing DefaultFacing(GridPosition position, GridDirectionFacing preferred)
-    {
-        var order = new[]
-        {
-            preferred,
-            (GridDirectionFacing)(((int)preferred + 2) % 4),
-            (GridDirectionFacing)(((int)preferred + 1) % 4),
-            (GridDirectionFacing)(((int)preferred + 3) % 4)
-        };
-        foreach (var candidate in order)
-        {
-            if (IsValidFacing(position, candidate)) return candidate;
-        }
-        return preferred;
+        return GridUtil.TryGetFacing(source.Position, target, out var facing) && GridUtil.IsValidFacing(source.Position, facing);
     }
 
     public static GridSteps OrthogonalFacingSteps(GridPosition origin)
@@ -194,9 +163,9 @@ public sealed class DirectionTargeting : ActionTargeting
         for (var i = 0; i < 4; i++)
         {
             var facing = (GridDirectionFacing)i;
-            var adjacent = AdjacentOf(origin, facing);
+            var adjacent = GridUtil.AdjacentOf(origin, facing);
             if (!adjacent.IsValid()) continue;
-            steps.Add(new GridStep(adjacent, ToDirection(facing), 1));
+            steps.Add(new GridStep(adjacent, GridUtil.ToDirection(facing), 1));
         }
         return steps;
     }

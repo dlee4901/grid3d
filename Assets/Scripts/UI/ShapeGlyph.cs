@@ -78,10 +78,10 @@ public class ShapeGlyph : MonoBehaviour
         }
     }
 
-    private static Color32 ColorOf(GlyphCell kind)
+    private static Color ColorOf(GlyphCell kind)
     {
         var palette = UIPalette.Active;
-        if (palette == null) return new Color32(255, 255, 255, 255);
+        if (palette == null) return Color.white;
         return kind switch
         {
             GlyphCell.Caster => palette.GlyphCaster,

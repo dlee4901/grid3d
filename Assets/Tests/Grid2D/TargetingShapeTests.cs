@@ -5,45 +5,8 @@ public class TargetingShapeTests
     [SetUp]
     public void ResetCounters() => TestContent.ResetCounters();
 
-    private static GridSteps BoltStepsEast(TurnExecutor executor)
-    {
-        var state = executor.State;
-        var source = new GridSource(state, new GridPosition(state, TestGame.Player1Position), state.GetEntity(TestGame.Player1Position));
-        var ability = TestGame.FirstAbilityAt(state, TestGame.Player1Position);
-        Assert.IsTrue(ability.Targeting.GetEffectSteps(source, new GridPosition(state, 1), out var steps));
-        return steps;
-    }
-
     private static bool Contains(TurnExecutor executor, GridSteps steps, int position)
         => steps.Contains(new GridPosition(executor.State, position));
-
-    [Test]
-    public void Bolt_StopsOnFirstUnit()
-    {
-        var executor = TestGame.Start(TestContent.Bolt, TestContent.Cheap, player2Position: 2);
-        var steps = BoltStepsEast(executor);
-        Assert.IsTrue(Contains(executor, steps, 1));
-        Assert.IsTrue(Contains(executor, steps, 2));
-        Assert.IsFalse(Contains(executor, steps, 3));
-        Assert.IsFalse(Contains(executor, steps, 4));
-    }
-
-    [Test]
-    public void Bolt_HitsBlocker()
-    {
-        var executor = TestGame.Start(TestContent.Bolt, TestContent.Cheap, player2Position: 2);
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Bolt, TestGame.Player1Position, new[] { 1 })));
-        Assert.AreEqual(1, TestContent.Counter.Hits);
-    }
-
-    [Test]
-    public void Bolt_FarUnit_KeepsPath()
-    {
-        var executor = TestGame.Start(TestContent.Bolt, TestContent.Cheap);
-        var steps = BoltStepsEast(executor);
-        for (var position = 1; position <= 4; position++)
-            Assert.IsTrue(Contains(executor, steps, position), $"missing {position}");
-    }
 
     private static GridSteps AdjacentWalk(TurnExecutor executor, Occupant passthrough)
     {

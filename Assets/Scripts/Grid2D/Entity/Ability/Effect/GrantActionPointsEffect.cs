@@ -7,6 +7,7 @@ public sealed class GrantActionPointsEffect : AbilityEffect
     internal override void Apply(in EffectContext ctx)
     {
         if (ctx.Source == null || Amount <= 0) return;
+        if (!ctx.State.IsOwnedBy(ctx.Source, ctx.State.ActivePlayer)) return;
         ctx.State.GrantActionPoints(Amount);
     }
 }

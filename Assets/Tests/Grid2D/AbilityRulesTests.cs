@@ -5,7 +5,7 @@ public class AbilityRulesTests
     [SetUp]
     public void ResetCounters() => TestContent.ResetCounters();
 
-    private static AbilityCommand SwingEast() => new(1, TestContent.Axe, TestGame.Player1Position, new[] { 1 });
+    private static AbilityCommand SwingAt(int target) => new(1, TestContent.Axe, TestGame.Player1Position, new[] { target });
 
     private static int HealthAt(TurnExecutor executor, int position)
     {
@@ -19,7 +19,7 @@ public class AbilityRulesTests
     public void Axe_Adjacent_Deals5_DefaultCooldown1_ReadyNextTurn()
     {
         var executor = TestGame.Start(TestContent.Axe, TestContent.Tough, player2Position: 1);
-        Assert.IsTrue(executor.Apply(SwingEast()));
+        Assert.IsTrue(executor.Apply(SwingAt(1)));
         Assert.AreEqual(5, HealthAt(executor, 1));
         Assert.AreEqual(2, executor.State.ActivePlayer);
         Assert.AreEqual(0, AxeOf(executor).Cooldown);
@@ -29,7 +29,7 @@ public class AbilityRulesTests
     public void Axe_Far_Deals3_Cooldown2_TicksAtEndOfOwnTurn()
     {
         var executor = TestGame.Start(TestContent.Axe, TestContent.Tough, player2Position: 3);
-        Assert.IsTrue(executor.Apply(SwingEast()));
+        Assert.IsTrue(executor.Apply(SwingAt(3)));
         Assert.AreEqual(7, HealthAt(executor, 3));
         Assert.AreEqual(1, AxeOf(executor).Cooldown);
     }
@@ -39,7 +39,7 @@ public class AbilityRulesTests
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.Axe) },
                                         new[] { (3, TestContent.Cheap), (4, TestContent.Tough) });
-        Assert.IsTrue(executor.Apply(SwingEast()));
+        Assert.IsTrue(executor.Apply(SwingAt(3)));
         Assert.IsNull(executor.State.GetEntity(3));
         Assert.AreEqual(1, AxeOf(executor).Cooldown);
     }
@@ -48,13 +48,13 @@ public class AbilityRulesTests
     public void Axe_Cooldown_SkipsNextTurn()
     {
         var executor = TestGame.Start(TestContent.Axe, TestContent.Tough, player2Position: 3);
-        Assert.IsTrue(executor.Apply(SwingEast()));
+        Assert.IsTrue(executor.Apply(SwingAt(3)));
         Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
         Assert.AreEqual(2, executor.State.ActivePlayer);
         Assert.AreEqual(0, AxeOf(executor).Cooldown);
         Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
         Assert.AreEqual(1, executor.State.ActivePlayer);
-        Assert.IsTrue(executor.Apply(SwingEast()));
+        Assert.IsTrue(executor.Apply(SwingAt(3)));
     }
 
     [Test]
@@ -73,14 +73,5 @@ public class AbilityRulesTests
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Poke, TestGame.Player1Position, new[] { 1 })));
         Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Poke, TestGame.Player1Position, new[] { 1 })));
-    }
-
-    [TestCase(1, 0)]
-    [TestCase(3, 1)]
-    public void AxeThrow_AdjacentHit_ReducesCooldown(int enemyPosition, int expectedCooldown)
-    {
-        var executor = TestGame.Start(TestContent.AxeThrowKit, TestContent.Tough, player2Position: enemyPosition);
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, "Axe Throw", TestGame.Player1Position, new[] { 1 })));
-        Assert.AreEqual(expectedCooldown, AxeOf(executor).Cooldown);
     }
 }

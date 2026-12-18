@@ -12,15 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c4e9a21f3b84d609a1e5c82b0f4d371, type: 3}
   m_Name: SharedPalette
   m_EditorClassIdentifier: Assembly-CSharp::SharedPalette
-  _ally:
-    serializedVersion: 2
-    rgba: 4294938672
-  _neutral:
-    serializedVersion: 2
-    rgba: 4294926512
-  _enemy:
-    serializedVersion: 2
-    rgba: 4282135270
-  _capture:
-    serializedVersion: 2
-    rgba: 4288208952
+  _ally: {r: 0.1882353, g: 0.5647059, b: 1, a: 1}
+  _neutral: {r: 0.6901961, g: 0.3764706, b: 1, a: 1}
+  _enemy: {r: 0.9019608, g: 0.1960784, b: 0.2352941, a: 1}
+  _capture: {r: 0.2196078, g: 0.8784314, b: 0.5960784, a: 1}

@@ -4,29 +4,18 @@ public static partial class NewUnitConfigs { }
 
 public static partial class NewAbilityConfigs
 {
-    private static PositionTargetingOld MovePattern(
+    private static PositionTargeting MovePattern(
         GridDirection direction,
         int distance,
         bool linear,
         Occupant passthrough = Occupant.Empty)
     {
-        return new PositionTargetingOld
+        return new PositionTargeting
         {
             DistanceBonus = Var.SourceStatus("Speed") - Value.If(Is.SourceIgnoresFrost, 0, Var.SourceStatus("Frost")),
-            SelectableArea = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = direction,
-                        MaxDistance = distance,
-                        Linear = linear,
-                        Passthrough = passthrough
-                    }
-                }
-            }
+            SelectableArea = linear
+                ? GridSelection.Ray(direction, distance, passthrough: passthrough)
+                : GridSelection.Steps(direction, distance, passthrough: passthrough)
         };
     }
 
@@ -410,17 +399,7 @@ public static partial class NewStatusConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.Orthogonal,
-                        MaxDistance = 0
-                    }
-                }
-            }
+            Shape = GridSelection.Steps(GridDirection.Orthogonal, 0, minDistance: 0)
         },
         Effects = new List<AbilityEffect>
         {
@@ -441,20 +420,7 @@ public static partial class NewStatusConfigs
 
     private static readonly EffectTargeting BubbleBurstTarget = new ShapeTargeting
     {
-        Shape = new GridSelection
-        {
-            MinDistance = 0,
-            Traversals = new List<GridTraversal>
-            {
-                new GridTraversal
-                {
-                    Direction = GridDirection.All,
-                    Linear = false,
-                    MaxDistance = 1,
-                    Passthrough = Occupant.Any
-                }
-            }
-        }
+        Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0)
     };
 
     public static readonly StatusConfig BubbleBarrier = new()

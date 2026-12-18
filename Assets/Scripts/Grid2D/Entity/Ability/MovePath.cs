@@ -4,7 +4,7 @@ public static class MovePath
 {
     public static bool CanTrace(Ability ability)
     {
-        if (ability.Targeting is not PositionTargetingOld { Targets: 1 }) return false;
+        if (ability.Targeting is not { Targets: 1 }) return false;
         foreach (var effect in ability.Effects)
         {
             if (effect is MoveEffect { Teleport: false }) return true;

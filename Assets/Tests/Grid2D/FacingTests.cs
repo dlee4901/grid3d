@@ -86,50 +86,6 @@ public class FacingTests
         Assert.AreEqual(7, Health(executor, 2));
     }
 
-    [TestCase(GridDirectionFacing.East)]
-    [TestCase(GridDirectionFacing.West)]
-    public void SwordSlash_AimedNorth_HitsNorthRow(GridDirectionFacing facing)
-    {
-        var executor = TestGame.StartOn(3, 3,
-            new[] { (4, TestContent.SwordSlash) },
-            new[] { (6, TestContent.Tough), (7, TestContent.Tough), (8, TestContent.Tough), (2, TestContent.Tough) });
-        Face(executor, 4, facing);
-        Assert.IsTrue(Cast(executor, 1, TestContent.SwordSlash, 4, 7));
-        Assert.AreEqual(6, Health(executor, 6));
-        Assert.AreEqual(6, Health(executor, 7));
-        Assert.AreEqual(6, Health(executor, 8));
-        Assert.AreEqual(10, Health(executor, 2));
-    }
-
-    [TestCase(GridDirectionFacing.East)]
-    [TestCase(GridDirectionFacing.West)]
-    public void SwordSlash_AimedEast_HitsEastColumn(GridDirectionFacing facing)
-    {
-        var executor = TestGame.StartOn(3, 3,
-            new[] { (4, TestContent.SwordSlash) },
-            new[] { (2, TestContent.Tough), (5, TestContent.Tough), (8, TestContent.Tough), (6, TestContent.Tough) });
-        Face(executor, 4, facing);
-        Assert.IsTrue(Cast(executor, 1, TestContent.SwordSlash, 4, 5));
-        Assert.AreEqual(6, Health(executor, 2));
-        Assert.AreEqual(6, Health(executor, 5));
-        Assert.AreEqual(6, Health(executor, 8));
-        Assert.AreEqual(10, Health(executor, 6));
-    }
-
-    [TestCase(GridDirectionFacing.East)]
-    [TestCase(GridDirectionFacing.West)]
-    public void Incinerate_AimedEast_ConeFallsOffEastward(GridDirectionFacing facing)
-    {
-        var executor = TestGame.StartOn(5, 5,
-            new[] { (12, TestContent.IncinerateKit) },
-            new[] { (13, TestContent.Tough), (19, TestContent.Tough), (11, TestContent.Tough) });
-        Face(executor, 12, facing);
-        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.Incinerate.Id, 12, 13));
-        Assert.AreEqual(6, Health(executor, 13));
-        Assert.AreEqual(7, Health(executor, 19));
-        Assert.AreEqual(10, Health(executor, 11));
-    }
-
     [Test]
     public void AbsoluteDirection_IgnoresFacing()
     {
@@ -144,7 +100,8 @@ public class FacingTests
     [Test]
     public void TriggeredAbilityDamage_CountsAsAbilityDamage()
     {
-        var executor = StartUnits(2, 6, new[] { (0, Kit(TestContent.Sentry)), (1, Kit(TestContent.Tough)) }, new[] { (4, Kit(TestContent.Armored)) });
+        var executor = StartUnits(2, 6, new[] { (0, Kit(TestContent.Sentry)), (1, Kit(TestContent.Tough)) }, new[] { (4, Kit(TestContent.Tough)) });
+        executor.State.ApplyStatus(At(executor, 4), NewStatusConfigs.Defense, 1);
         Pass(executor, 1);
         Assert.AreEqual(8, Health(executor, 4));
     }

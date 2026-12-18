@@ -21,6 +21,7 @@ public class GridManager : LoggableBehaviour
     private CommandDispatcher _dispatcher;
     private GridState _preview;
     private Func<int, Command> _previewBuild;
+    private string _pendingAuditMode;
 
     public GridState GridState => _executor.State;
     public GridState DisplayedState => _preview ?? GridState;
@@ -39,6 +40,8 @@ public class GridManager : LoggableBehaviour
     public bool IsNetworked => _seatMode == SeatMode.Fixed;
     public bool CanUndo => IsGameStarted && !IsNetworked && _executor != null && _executor.CanUndo;
     public string StopReason { get; private set; }
+    public ulong StateHash => _executor != null ? _executor.StateHash : 0;
+    public MatchCommandRecorder AuditRecorder { get; private set; }
 
     public bool BoardPreview
     {
@@ -90,6 +93,20 @@ public class GridManager : LoggableBehaviour
         DisplayChanged?.Invoke();
     }
 
+    public void StartAuditRecording(string mode)
+    {
+        _pendingAuditMode = mode;
+        if (!IsGameStarted || _executor == null) return;
+        AuditRecorder = new MatchCommandRecorder(
+            GridState.Definition,
+            mode,
+            GridState.StartingTimeMs,
+            _executor.Log,
+            GridState,
+            _executor.StateHash);
+        _pendingAuditMode = null;
+    }
+
     private void Awake()
     {
         GridLog.Info    = Debug.Log;
@@ -118,6 +135,17 @@ public class GridManager : LoggableBehaviour
         _dispatcher = new CommandDispatcher(_executor, () => LocalSeat) { Enabled = _castingEnabled };
         if (seedCommands != null) foreach (var command in seedCommands) _executor.Apply(command);
         _executor.MarkSeedBoundary();
+        if (!string.IsNullOrEmpty(_pendingAuditMode))
+        {
+            AuditRecorder = new MatchCommandRecorder(
+                definition,
+                _pendingAuditMode,
+                startingTimeMs,
+                seedCommands,
+                GridState,
+                _executor.StateHash);
+            _pendingAuditMode = null;
+        }
 
         _lastActivePlayer = GridState.ActivePlayer;
         _lastTurn = GridState.Turn;
@@ -164,6 +192,7 @@ public class GridManager : LoggableBehaviour
     {
         if (!CanUndo) return false;
         if (!_executor.UndoTurn()) return false;
+        AuditRecorder?.RecordUndo(GridState, _executor.StateHash);
         _preview = null;
         PreviewCommand = null;
         _previewBuild = null;
@@ -196,6 +225,7 @@ public class GridManager : LoggableBehaviour
     private void OnSessionFailed(string reason)
     {
         StopReason = reason;
+        AuditRecorder?.RecordStopped(reason, _executor?.State, StateHash);
         _dispatcher.Enabled = false;
         StateChanged?.Invoke();
         DisplayChanged?.Invoke();
@@ -206,6 +236,7 @@ public class GridManager : LoggableBehaviour
 
     private void OnCommandApplied(Command command)
     {
+        AuditRecorder?.RecordCommand(command, GridState, _executor.StateHash);
         LastCommand = command;
         _preview = null;
         PreviewCommand = null;

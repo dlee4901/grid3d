@@ -35,20 +35,7 @@ public static partial class NewAbilityConfigs
             {
                 Target = new ShapeTargeting
                 {
-                    Shape = new GridSelection
-                    {
-                        MinDistance = 2,
-                        Traversals = new List<GridTraversal>
-                        {
-                            new GridTraversal
-                            {
-                                Direction = GridDirection.North,
-                                Linear = true,
-                                MaxDistance = 2,
-                                Passthrough = Occupant.Any
-                            }
-                        }
-                    }
+                    Shape = GridSelection.Ray(GridDirection.North, 2, minDistance: 2)
                 }
             },
             new EffectStep
@@ -56,20 +43,7 @@ public static partial class NewAbilityConfigs
                 FromPrevious = true,
                 Target = new ShapeTargeting
                 {
-                    Shape = new GridSelection
-                    {
-                        MinDistance = 0,
-                        Traversals = new List<GridTraversal>
-                        {
-                            new GridTraversal
-                            {
-                                Direction = GridDirection.All,
-                                Linear = false,
-                                MaxDistance = 1,
-                                Passthrough = Occupant.Any
-                            }
-                        }
-                    }
+                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0)
                 },
                 Effects = new List<AbilityEffect>
                 {
@@ -95,20 +69,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new SeekTargeting
         {
-            Range = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.Orthogonal,
-                        Linear = false,
-                        MaxDistance = 2,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            },
+            Range = GridSelection.Steps(GridDirection.Orthogonal, 2),
             Filter = Occupant.Enemy,
             Rule = SeekTargeting.SeekRule.LowestHealth
         },
@@ -134,20 +95,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.North,
-                        Linear = true,
-                        MaxDistance = 1,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Ray(GridDirection.North, 1)
         },
         Effects = new List<AbilityEffect>
         {

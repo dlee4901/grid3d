@@ -32,7 +32,7 @@ public static class FontShowcaseBuilder
         var headerFont = GetOrCreateFontAsset($"{FontsFolder}/Oswald/Oswald-Regular.ttf") ?? TMP_Settings.defaultFontAsset;
 
         var root = new GameObject("FontShowcase", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter), typeof(FontShowcase));
-        root.GetComponent<Image>().color = new Color32(30, 34, 42, 255);
+        root.GetComponent<Image>().color = new Color(30f / 255f, 34f / 255f, 42f / 255f, 1f);
         var column = root.GetComponent<VerticalLayoutGroup>();
         column.padding = new RectOffset(24, 24, 24, 24);
         column.spacing = 16;

@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 
 public static class GridUtil
 {
@@ -16,10 +14,14 @@ public static class GridUtil
     {
         switch (facing)
         {
-            case GridDirectionFacing.North: return (0, 1);
-            case GridDirectionFacing.East: return (1, 0);
-            case GridDirectionFacing.South: return (0, -1);
-            default: return (-1, 0);
+            case GridDirectionFacing.North:
+                return (0, 1);
+            case GridDirectionFacing.East:
+                return (1, 0);
+            case GridDirectionFacing.South:
+                return (0, -1);
+            default:
+                return (-1, 0);
         }
     }
 
@@ -27,22 +29,116 @@ public static class GridUtil
     {
         switch (direction)
         {
-            case GridDirection.North: return (0, 1);
-            case GridDirection.NorthEast: return (1, 1);
-            case GridDirection.East: return (1, 0);
-            case GridDirection.SouthEast: return (1, -1);
-            case GridDirection.South: return (0, -1);
-            case GridDirection.SouthWest: return (-1, -1);
-            case GridDirection.West: return (-1, 0);
-            case GridDirection.NorthWest: return (-1, 1);
-            default: return (0, 0);
+            case GridDirection.North:
+                return (0, 1);
+            case GridDirection.NorthEast:
+                return (1, 1);
+            case GridDirection.East:
+                return (1, 0);
+            case GridDirection.SouthEast:
+                return (1, -1);
+            case GridDirection.South:
+                return (0, -1);
+            case GridDirection.SouthWest:
+                return (-1, -1);
+            case GridDirection.West:
+                return (-1, 0);
+            case GridDirection.NorthWest:
+                return (-1, 1);
+            default:
+                return (0, 0);
         }
+    }
+
+    public static GridDirection ToDirection(GridDirectionFacing facing)
+    {
+        return (GridDirection)((int)facing * 2);
+    }
+
+    public static GridPosition AdjacentOf(GridPosition position, GridDirectionFacing facing)
+    {
+        return position.Add(OffsetOf(facing));
+    }
+
+    public static bool IsValidFacing(GridPosition position, GridDirectionFacing facing)
+    {
+        return position.IsValid() && AdjacentOf(position, facing).IsValid();
+    }
+
+    public static bool TryGetFacing(GridPosition from, GridPosition to, out GridDirectionFacing facing)
+    {
+        var dx = to.Dim2.x - from.Dim2.x;
+        var dy = to.Dim2.y - from.Dim2.y;
+        if (dx == 0 && dy == 1)
+        {
+            facing = GridDirectionFacing.North;
+            return true;
+        }
+        if (dx == 1 && dy == 0)
+        {
+            facing = GridDirectionFacing.East;
+            return true;
+        }
+        if (dx == 0 && dy == -1)
+        {
+            facing = GridDirectionFacing.South;
+            return true;
+        }
+        if (dx == -1 && dy == 0)
+        {
+            facing = GridDirectionFacing.West;
+            return true;
+        }
+        facing = GridDirectionFacing.North;
+        return false;
+    }
+
+    public static GridDirectionFacing DefaultFacing(GridPosition position, GridDirectionFacing preferred)
+    {
+        var order = new[]
+        {
+            preferred,
+            (GridDirectionFacing)(((int)preferred + 2) % 4),
+            (GridDirectionFacing)(((int)preferred + 1) % 4),
+            (GridDirectionFacing)(((int)preferred + 3) % 4)
+        };
+        foreach (var candidate in order)
+        {
+            if (IsValidFacing(position, candidate)) return candidate;
+        }
+        return preferred;
+    }
+
+    public static GridDirectionFacing ClosestOrthogonalFacing(GridPosition from, GridPosition to, GridDirectionFacing current)
+    {
+        var dx = to.Dim2.x - from.Dim2.x;
+        var dy = to.Dim2.y - from.Dim2.y;
+        if (dx == 0 && dy == 0) return current;
+        var ax = Math.Abs(dx);
+        var ay = Math.Abs(dy);
+        if (ax > ay)
+        {
+            return dx > 0 ? GridDirectionFacing.East : GridDirectionFacing.West;
+        }
+        if (ay > ax)
+        {
+            return dy > 0 ? GridDirectionFacing.North : GridDirectionFacing.South;
+        }
+        var horiz = dx > 0 ? GridDirectionFacing.East : GridDirectionFacing.West;
+        var vert = dy > 0 ? GridDirectionFacing.North : GridDirectionFacing.South;
+        return TurnSteps(current, vert) <= TurnSteps(current, horiz) ? vert : horiz;
+    }
+
+    private static int TurnSteps(GridDirectionFacing a, GridDirectionFacing b)
+    {
+        var diff = Math.Abs((int)a - (int)b);
+        return diff > 2 ? 4 - diff : diff;
     }
 
     public static GridDirection? DirectionOf(int dx, int dy)
     {
-        var sx = System.Math.Sign(dx);
-        var sy = System.Math.Sign(dy);
+        var sx = Math.Sign(dx);
+        var sy = Math.Sign(dy);
         if (sx == 0 && sy == 0) return null;
         return (sx, sy) switch
         {
@@ -59,8 +155,8 @@ public static class GridUtil
 
     public static GridDirection DirectionBetween(GridPosition from, GridPosition to)
     {
-        var dx = System.Math.Sign(to.Dim2.x - from.Dim2.x);
-        var dy = System.Math.Sign(to.Dim2.y - from.Dim2.y);
+        var dx = Math.Sign(to.Dim2.x - from.Dim2.x);
+        var dy = Math.Sign(to.Dim2.y - from.Dim2.y);
         return (dx, dy) switch
         {
             (0, 1) => GridDirection.North,
@@ -72,107 +168,5 @@ public static class GridUtil
             (-1, 0) => GridDirection.West,
             _ => GridDirection.NorthWest
         };
-    }
-
-    public enum ArithmeticOperation { Add, Subtract, Multiply, Divide }
-
-    public static bool BinaryStringContainsEnum(string binaryString, int enumValue)
-    {
-        return binaryString[enumValue] == '1';
-    }
-
-    public static HashSet<T> ListToHashSet<T>(List<T> list)
-    {
-        return new HashSet<T>(list);
-    }
-
-    public static T[] ListToFixedSizeArray<T>(List<T> list, int size)
-    {
-        var array = new T[size];
-        for (var i = 0; i < size; i++)
-        {
-            if (i > list.Count - 1 || list[i] == null) array[i] = default(T);
-            else                                       array[i] = list[i];
-        }
-        return array;
-    }
-    
-    public static Dictionary<TKey, TValue> ToDictionaryBy<TSource, TKey, TValue>(
-        IEnumerable<TSource> source,
-        Func<TSource, TKey> keySelector,
-        Func<TSource, TValue> valueSelector)
-    {
-        return source.ToDictionary(keySelector, valueSelector);
-    }
-    
-    public static (int, int)? TupleArithmetic((int, int) a, (int, int) b, ArithmeticOperation arithmeticOperation)
-    {
-        (int, int) result;
-        switch (arithmeticOperation)
-        {
-            case ArithmeticOperation.Add:
-                result = (a.Item1 + b.Item1, a.Item2 + b.Item2);
-                break;
-            case ArithmeticOperation.Subtract:
-                result = (a.Item1 - b.Item1, a.Item2 - b.Item2);
-                break;
-            case ArithmeticOperation.Multiply:
-                result = (a.Item1 * b.Item1, a.Item2 * b.Item2);
-                break;
-            case ArithmeticOperation.Divide:
-                result = (a.Item1 / b.Item1, a.Item2 / b.Item2);
-                break;
-            default:
-                return null;
-        }
-        return result;
-    }
-    
-    public static (int, int)? TupleArithmetic((int, int) a, int b, ArithmeticOperation arithmeticOperation, bool flip=false)
-    {
-        (int, int) result;
-        switch (arithmeticOperation)
-        {
-            case ArithmeticOperation.Add:
-                result = (a.Item1 + b, a.Item2 + b);
-                break;
-            case ArithmeticOperation.Subtract:
-                result = flip ? (b - a.Item1, b - a.Item2) : (a.Item1 - b, a.Item2 - b);
-                break;
-            case ArithmeticOperation.Multiply:
-                result = (a.Item1 * b, a.Item2 * b);
-                break;
-            case ArithmeticOperation.Divide:
-                result = flip ? (b / a.Item1, b / a.Item2) : (a.Item1 / b, a.Item2 / b);
-                break;
-            default:
-                return null;
-        }
-        return result;
-    }
-
-    public static Tuple<int, int> IntToTuple(int index, int x)
-    {
-        return new Tuple<int, int>(index % x, index / x);
-    }
-
-    public static List<TOut> ListAddFunc<TIn, TOut>(List<TIn> list, Func<TIn, TOut> func)
-    {
-        List<TOut> output = new List<TOut>();
-        foreach (TIn element in list)
-        {
-            output.Add(func(element));
-        }
-        return output;
-    }
-
-    public static List<TOut> ListAddRangeFunc<TIn, TOut>(List<TIn> list, Func<TIn, List<TOut>> func)
-    {
-        List<TOut> output = new List<TOut>();
-        foreach (TIn element in list)
-        {
-            output.AddRange(func(element));
-        }
-        return output;
     }
 }

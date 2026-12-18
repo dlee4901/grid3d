@@ -17,7 +17,7 @@ public class NewMechanicsTests
     public void Fly_PassesOverUnit()
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.FlyKit) }, new[] { (1, TestContent.Tough) });
-        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.MoveFly.Id, 0, 2));
+        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveFlyOrthogonal3.Id, 0, 2));
         Assert.IsNull(executor.State.GetEntity(0));
         Assert.IsNotNull(executor.State.GetEntity(1));
         Assert.IsNotNull(executor.State.GetEntity(2));
@@ -27,14 +27,14 @@ public class NewMechanicsTests
     public void Fly_CannotLandOnUnit()
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.FlyKit) }, new[] { (1, TestContent.Tough) });
-        Assert.IsFalse(Cast(executor, 1, AbilityConfigs.MoveFly.Id, 0, 1));
+        Assert.IsFalse(Cast(executor, 1, NewAbilityConfigs.MoveFlyOrthogonal3.Id, 0, 1));
     }
 
     [Test]
     public void Walk_CannotPassUnit()
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.GroundedKit) }, new[] { (1, TestContent.Tough) });
-        Assert.IsFalse(Cast(executor, 1, AbilityConfigs.MoveStraight3Step.Id, 0, 2));
+        Assert.IsFalse(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 2));
     }
 
     [Test]
@@ -71,15 +71,6 @@ public class NewMechanicsTests
     }
 
     [Test]
-    public void Incinerate_DamageFallsWithDistance()
-    {
-        var executor = TestGame.StartOn(5, 5, new[] { (12, TestContent.IncinerateKit) }, new[] { (17, TestContent.Tough), (21, TestContent.Tough) });
-        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.Incinerate.Id, 12, 17));
-        Assert.AreEqual(6, Health(executor, 17));
-        Assert.AreEqual(7, Health(executor, 21));
-    }
-
-    [Test]
     public void Thorns_PlacedUnderUnit_DoesNotDamage()
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.ThornsKit) }, new[] { (1, TestContent.Tough) });
@@ -94,7 +85,7 @@ public class NewMechanicsTests
         var health = Health(executor, 0);
         Assert.IsTrue(Cast(executor, 1, TestContent.PlantThorns, 0, 1));
         Pass(executor, 2);
-        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.MoveStraight3Step.Id, 0, 1));
+        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 1));
         Assert.AreEqual(health, Health(executor, 1));
     }
 
@@ -105,9 +96,9 @@ public class NewMechanicsTests
         var health = Health(executor, 0);
         Assert.IsTrue(Cast(executor, 1, TestContent.PlantThorns, 0, 1));
         Pass(executor, 2);
-        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.MoveStraight3Step.Id, 0, 1));
+        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 1));
         Pass(executor, 2);
-        Assert.IsTrue(Cast(executor, 1, AbilityConfigs.MoveStraight3Step.Id, 1, 2));
+        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 1, 2));
         Assert.AreEqual(health - 1, Health(executor, 2));
     }
 }

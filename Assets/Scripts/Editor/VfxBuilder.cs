@@ -470,7 +470,7 @@ public static class VfxBuilder
     private static Dictionary<string, AbilityConfig> LoadAbilityConfigsByKey()
     {
         var result = new Dictionary<string, AbilityConfig>(StringComparer.OrdinalIgnoreCase);
-        foreach (var field in typeof(AbilityConfigs).GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var field in ContentRegistry.AbilityConfigType.GetFields(BindingFlags.Public | BindingFlags.Static))
         {
             if (field.GetValue(null) is not AbilityConfig config || string.IsNullOrEmpty(config.Id)) continue;
             result[EntityModel.NormalizeAbilityKey(config.Id)] = config;
@@ -481,7 +481,6 @@ public static class VfxBuilder
     private static VfxAnchor AnchorFor(string key, Dictionary<string, AbilityConfig> configsByKey)
     {
         if (!configsByKey.TryGetValue(key, out var config) || config.Targeting == null) return VfxAnchor.Caster;
-        if (config.Targeting is FillTargetingOld) return VfxAnchor.Caster;
         return VfxAnchor.Target;
     }
 

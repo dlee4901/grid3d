@@ -19,10 +19,10 @@ public static class ContentVisualsSync
     public static void Sync(bool generateMissingPortraits)
     {
         var created = new List<string>();
-        var entities = SyncAssets<EntityConfig, EntityAssets>(typeof(UnitConfigs), "Assets/ScriptableObjects/Entity Assets", created, AssignModel);
-        var abilities = SyncAssets<AbilityConfig, AbilityVisuals>(typeof(AbilityConfigs), "Assets/ScriptableObjects/Ability Visuals", created);
-        var statuses = SyncAssets<StatusConfig, StatusAssets>(typeof(StatusConfigs), "Assets/ScriptableObjects/Status Assets", created, skip: status => !string.IsNullOrEmpty(status.SourceAbility));
-        var terrain = SyncAssets<TerrainConfig, TerrainAssets>(typeof(TerrainConfigs), "Assets/ScriptableObjects/Terrain Assets", created);
+        var entities = SyncAssets<EntityConfig, EntityAssets>(ContentRegistry.UnitConfigType, "Assets/ScriptableObjects/Entity Assets", created, AssignModel);
+        var abilities = SyncAssets<AbilityConfig, AbilityVisuals>(ContentRegistry.AbilityConfigType, "Assets/ScriptableObjects/Ability Visuals", created);
+        var statuses = SyncAssets<StatusConfig, StatusAssets>(ContentRegistry.StatusConfigType, "Assets/ScriptableObjects/Status Assets", created, skip: status => !string.IsNullOrEmpty(status.SourceAbility));
+        var terrain = SyncAssets<TerrainConfig, TerrainAssets>(ContentRegistry.TerrainConfigType, "Assets/ScriptableObjects/Terrain Assets", created);
         AssetDatabase.SaveAssets();
 
         var scenes = RegisterInScenes(new Dictionary<string, IReadOnlyList<UnityEngine.Object>>

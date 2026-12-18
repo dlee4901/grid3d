@@ -5,24 +5,24 @@ using UnityEngine;
 public class SharedPalette : ScriptableObject
 {
     [Header("Team Ownership Colors")]
-    [SerializeField] private Color32 _ally = new(48, 144, 255, 255);
-    [SerializeField] private Color32 _neutral = new(176, 96, 255, 255);
-    [SerializeField] private Color32 _enemy = new(230, 50, 60, 255);
+    [SerializeField] private Color _ally = new(48f / 255f, 144f / 255f, 1f, 1f);
+    [SerializeField] private Color _neutral = new(176f / 255f, 96f / 255f, 1f, 1f);
+    [SerializeField] private Color _enemy = new(230f / 255f, 50f / 255f, 60f / 255f, 1f);
 
     [Header("Objective Colors")]
-    [SerializeField] private Color32 _capture = new(56, 224, 152, 255);
+    [SerializeField] private Color _capture = new(56f / 255f, 224f / 255f, 152f / 255f, 1f);
 
     public event Action Changed;
 
-    public Color32 Ally => _ally;
-    public Color32 Neutral => _neutral;
-    public Color32 Enemy => _enemy;
-    public Color32 Capture => _capture;
+    public Color Ally => _ally;
+    public Color Neutral => _neutral;
+    public Color Enemy => _enemy;
+    public Color Capture => _capture;
 
-    public Color32 TeamColorForSide(int side, int viewerSide)
+    public Color TeamColorForSide(int side, int viewerSide)
         => side == 0 ? _neutral : side == viewerSide ? _ally : _enemy;
 
-    public Color32 TeamColorFor(Entity entity, int viewerSide)
+    public Color TeamColorFor(Entity entity, int viewerSide)
         => entity.TryGetComponent<ControlComponent>(out var control) && control.PlayerController != 0
             ? TeamColorForSide(control.Side, viewerSide)
             : _neutral;

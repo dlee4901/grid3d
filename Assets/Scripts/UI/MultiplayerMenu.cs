@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class MultiplayerMenu : LoggableBehaviour
 {
@@ -10,12 +11,22 @@ public class MultiplayerMenu : LoggableBehaviour
     private struct TeamRow
     {
         public GameObject Root;
+        public Image ColorMark;
         public TMP_Text Label;
         public TMP_Dropdown Dropdown;
     }
 
-    private const string GameScene = "GameScene";
-    private const string MainMenuScene = "MainMenuScene";
+    [Serializable]
+    private struct TeamListSlot
+    {
+        public GameObject Root;
+        public LayoutGroup Container;
+        public LayoutGroup OverflowContainer;
+        public GameObject OverflowPanel;
+        public InteractableUI ExpandButton;
+        public RectTransform ExpandArrow;
+    }
+
     private const int MinutesPerStep = 5;
     private const int MsPerMinute = 60_000;
     private const int SideCount = 2;
@@ -32,6 +43,10 @@ public class MultiplayerMenu : LoggableBehaviour
     [SerializeField] private TeamRow[] _teamRows;
     [SerializeField] private InteractableUI _startButton;
     [SerializeField] private UIPalette _uiPalette;
+    [SerializeField] private GameObject _teamListsPanel;
+    [SerializeField] private TeamListSlot[] _teamListSlots;
+    [SerializeField] private int _teamListColumnCapacity = 3;
+    [SerializeField] private SquarePortrait _unitCardPrefab;
 
     private static bool _online;
     private static string _mapId;
@@ -42,6 +57,8 @@ public class MultiplayerMenu : LoggableBehaviour
 
     private readonly List<GridDefinition> _maps = new();
     private readonly List<SavedTeam> _validTeams = new();
+    private readonly List<SavedUnit> _emptyUnits = new();
+    private TeamListRail<SavedUnit>[] _teamRails;
     private bool _startReady;
 
     private GridDefinition Map => _mapId != null && IdRegistry<GridDefinition>.TryGet(_mapId, out var map) ? map : null;
@@ -50,7 +67,7 @@ public class MultiplayerMenu : LoggableBehaviour
     private void Start()
     {
         _bootstrap.RegisterContent();
-        _back.OnClickCompleted += () => SceneManager.LoadScene(MainMenuScene);
+        _back.OnClickCompleted += () => SceneManager.LoadScene(SceneNames.MainMenu);
         _onlineButton.OnClickCompleted += () => SetOnline(true);
         _localButton.OnClickCompleted += () => SetOnline(false);
         _mapDropdown.onValueChanged.AddListener(SelectMap);
@@ -60,9 +77,40 @@ public class MultiplayerMenu : LoggableBehaviour
             var seat = i;
             _teamRows[i].Dropdown.onValueChanged.AddListener(index => SelectTeam(seat, index));
         }
+        if (_teamListSlots != null)
+        {
+            _teamRails = new TeamListRail<SavedUnit>[_teamListSlots.Length];
+            for (var i = 0; i < _teamListSlots.Length; i++)
+            {
+                var slot = _teamListSlots[i];
+                var rail = new TeamListRail<SavedUnit>(
+                    slot.Container,
+                    slot.OverflowContainer,
+                    slot.OverflowPanel,
+                    slot.ExpandButton,
+                    slot.ExpandArrow,
+                    _unitCardPrefab,
+                    _teamListColumnCapacity,
+                    0f,
+                    0f,
+                    unit => unit.UnitId,
+                    null);
+                rail.Initialize();
+                _teamRails[i] = rail;
+            }
+        }
         _startButton.OnClickCompleted += StartMatch;
         ApplyTimeMode();
         RefreshMaps();
+    }
+
+    private void OnDestroy()
+    {
+        if (_teamRails == null) return;
+        for (var i = 0; i < _teamRails.Length; i++)
+        {
+            _teamRails[i]?.Dispose();
+        }
     }
 
     private void SetOnline(bool online)
@@ -121,8 +169,29 @@ public class MultiplayerMenu : LoggableBehaviour
             return;
         }
         _teamIds[seat] = index >= 0 && index < _validTeams.Count ? _validTeams[index].Id : null;
+        ResetTeamRail(seat);
+        RefreshTeamLists();
         RefreshStart();
         ShowBoard();
+    }
+
+    private void ResetTeamRail(int seat)
+    {
+        if (_teamRails == null || seat < 0 || seat >= _teamRails.Length || _teamRails[seat] == null) return;
+        var team = seat < _teamIds.Length
+            ? _validTeams.Find(saved => saved.Id == _teamIds[seat])
+            : null;
+        var count = team != null && team.Units != null ? team.Units.Count : 0;
+        _teamRails[seat].ResetForTeam(count);
+    }
+
+    private void ResetAllTeamRails()
+    {
+        if (_teamRails == null) return;
+        for (var i = 0; i < _teamRails.Length; i++)
+        {
+            ResetTeamRail(i);
+        }
     }
 
     private void RefreshMaps()
@@ -130,7 +199,7 @@ public class MultiplayerMenu : LoggableBehaviour
         Tint(_onlineButton, _online);
         Tint(_localButton, !_online);
         _maps.Clear();
-        foreach (var map in MapConfigs.All())
+        foreach (var map in IdRegistry<GridDefinition>.All)
             if (!_online || map.Format == MatchFormat.OneVsOne) _maps.Add(map);
         _maps.Sort(CompareMaps);
         if (_maps.FindIndex(map => map.Id == _mapId) < 0) _mapId = _maps.Count > 0 ? _maps[0].Id : null;
@@ -151,6 +220,8 @@ public class MultiplayerMenu : LoggableBehaviour
     {
         LoadValidTeams();
         RefreshTeamRows();
+        ResetAllTeamRails();
+        RefreshTeamLists();
         RefreshStart();
         ShowBoard();
     }
@@ -206,14 +277,42 @@ public class MultiplayerMenu : LoggableBehaviour
             var shown = i < ShownRows;
             row.Root.SetActive(shown);
             if (!shown) continue;
-            row.Label.text = _online ? "Your team" : $"Player {i + 1}";
-            row.Label.color = _online ? Color.white : _uiPalette.TeamColorForSide(i + 1, 1);
+            row.Label.text = _online ? "Team" : $"Player {i + 1}";
+            row.Label.color = Color.white;
+            if (row.ColorMark != null) row.ColorMark.color = SideColor(i);
             row.Dropdown.ClearOptions();
             row.Dropdown.AddOptions(options);
             var index = _validTeams.FindIndex(team => team.Id == _teamIds[i]);
             if (index < 0) _teamIds[i] = null;
             row.Dropdown.SetValueWithoutNotify(index);
         }
+    }
+
+    private void RefreshTeamLists()
+    {
+        if (_teamListsPanel == null || _teamListSlots == null || _teamRails == null) return;
+        var map = Map;
+        var shownRows = ShownRows;
+        var activeCap = map != null && map.ActiveRosterSize > 0 ? map.ActiveRosterSize : _teamListColumnCapacity;
+        var anyShown = false;
+        for (var i = 0; i < _teamListSlots.Length; i++)
+        {
+            var slot = _teamListSlots[i];
+            var team = i < shownRows ? _validTeams.Find(saved => saved.Id == _teamIds[i]) : null;
+            var shown = team != null;
+            if (slot.Root != null) slot.Root.SetActive(shown);
+            if (!shown || _teamRails[i] == null) continue;
+            anyShown = true;
+            var units = team.Units != null ? (IReadOnlyList<SavedUnit>)team.Units : _emptyUnits;
+            _teamRails[i].Refresh(units, activeCap, null, SideColor(i));
+        }
+        _teamListsPanel.SetActive(anyShown);
+    }
+
+    private Color SideColor(int seatIndex)
+    {
+        if (_uiPalette == null) return Color.white;
+        return _uiPalette.TeamColorForSide(seatIndex + 1, 1);
     }
 
     private void RefreshStart()
@@ -247,6 +346,6 @@ public class MultiplayerMenu : LoggableBehaviour
         MatchRequest.Current = new MatchRequest(_mapId, teamIds, range, _online);
         MatchRequest.Current.Remember();
         _cameraRig.HandOff();
-        SceneManager.LoadScene(GameScene);
+        SceneManager.LoadScene(SceneNames.Game);
     }
 }

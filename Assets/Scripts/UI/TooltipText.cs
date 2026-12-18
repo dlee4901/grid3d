@@ -14,10 +14,10 @@ public sealed class TooltipContent
 
 public static class TooltipText
 {
-    private static string BuffedColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipBuffed : new Color32(128, 232, 128, 255));
-    private static string NerfedColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipNerfed : new Color32(255, 128, 112, 255));
-    private static string LinkColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipLink : new Color32(176, 216, 255, 255));
-    private static string KindColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipKind : new Color32(160, 160, 168, 255));
+    private static string BuffedColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipBuffed : new Color(128f / 255f, 232f / 255f, 128f / 255f, 1f));
+    private static string NerfedColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipNerfed : new Color(1f, 128f / 255f, 112f / 255f, 1f));
+    private static string LinkColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipLink : new Color(176f / 255f, 216f / 255f, 1f, 1f));
+    private static string KindColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipKind : new Color(160f / 255f, 160f / 255f, 168f / 255f, 1f));
     private const string Separator = "  ·  ";
 
     public static TooltipContent ForAbility(Ability ability, GridState state, Entity caster)

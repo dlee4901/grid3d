@@ -31,20 +31,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.All,
-                        Linear = false,
-                        MaxDistance = 1,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Steps(GridDirection.All, 1)
         },
         Effects = new List<AbilityEffect>
         {
@@ -68,20 +55,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.NorthCone,
-                        Linear = false,
-                        MaxDistance = 1,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Steps(GridDirection.NorthCone, 1)
         },
         Effects = new List<AbilityEffect>
         {

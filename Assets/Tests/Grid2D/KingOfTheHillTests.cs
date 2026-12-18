@@ -42,16 +42,14 @@ public class KingOfTheHillTests
     [Test]
     public void EvenMap_ZoneIsCenterTwoByTwo()
     {
-        var map = MapConfigs.KOTH_8x8;
-        map.Init();
+        var map = Map(8, 8, 0, 63);
         CollectionAssert.AreEquivalent(new[] { 27, 28, 35, 36 }, map.CaptureZone);
     }
 
     [Test]
     public void OddMap_ZoneIsCenterPlus()
     {
-        var map = MapConfigs.KOTH_9x9;
-        map.Init();
+        var map = Map(9, 9, 0, 80);
         CollectionAssert.AreEquivalent(new[] { 31, 39, 40, 41, 49 }, map.CaptureZone);
     }
 

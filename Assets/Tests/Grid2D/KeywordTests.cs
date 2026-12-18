@@ -26,7 +26,7 @@ public class KeywordTests
     public void PlainMove_EndsTurn()
     {
         var executor = Start(TestContent.GroundedKit);
-        Assert.IsTrue(Cast(executor, AbilityConfigs.MoveStraight3Step.Id, 4, 3));
+        Assert.IsTrue(Cast(executor, NewAbilityConfigs.MoveOrthogonal3.Id, 4, 3));
         Assert.AreEqual(2, executor.State.ActivePlayer);
         Assert.IsFalse(Cast(executor, TestContent.Hit3, 3, 0));
     }
@@ -58,7 +58,7 @@ public class KeywordTests
     {
         var executor = TestGame.StartOn(3, 3, new[] { (4, TestContent.LeadKit), (0, TestContent.GroundedKit) },
                                         new[] { (8, TestContent.Tough) });
-        Assert.IsTrue(Cast(executor, AbilityConfigs.MoveStraight3Step.Id, 0, 3));
+        Assert.IsTrue(Cast(executor, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 3));
         Assert.IsTrue(Cast(executor, TestContent.Lead, 4, 5));
         Assert.AreEqual(2, executor.State.ActivePlayer);
     }
@@ -95,6 +95,6 @@ public class KeywordTests
         var executor = Start(TestContent.GroundedKit);
         Assert.IsTrue(Cast(executor, TestContent.Hit3, 4, 5));
         Assert.AreEqual(0, CooldownOf(executor, 4, TestContent.Hit3));
-        Assert.AreEqual(0, CooldownOf(executor, 4, AbilityConfigs.MoveStraight3Step.Id));
+        Assert.AreEqual(0, CooldownOf(executor, 4, NewAbilityConfigs.MoveOrthogonal3.Id));
     }
 }

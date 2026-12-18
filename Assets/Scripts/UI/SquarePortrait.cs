@@ -62,6 +62,42 @@ public class SquarePortrait : LoggableBehaviour
         SetCooldown(null);
     }
 
+    public void BindUnit(string unitId, Color teamColor, bool hideZeroCost = false)
+    {
+        Sprite sprite = null;
+        if (IdRegistry<EntityAssets>.TryGet(unitId, out var assets)) sprite = assets.Model2D;
+        Init(sprite);
+        if (!IdRegistry<EntityConfig>.TryGet(unitId, out var config)) return;
+        if (Shows(PortraitElements.Cost))
+        {
+            int? cost = hideZeroCost && config.Cost <= 0 ? null : config.Cost;
+            SetCost(cost);
+        }
+        var hasHealth = config.Health > 0;
+        SetHealthVisible(hasHealth);
+        if (hasHealth)
+        {
+            _health.SetHealthCount(config.Health);
+            _health.SetTeamColor(teamColor);
+        }
+    }
+
+    public void SetVisible(bool visible, bool toggleRaycasts = true)
+    {
+        var group = GetComponent<CanvasGroup>();
+        if (group == null)
+        {
+            if (visible) return;
+            group = gameObject.AddComponent<CanvasGroup>();
+        }
+        group.alpha = visible ? 1f : 0f;
+        if (toggleRaycasts)
+        {
+            group.blocksRaycasts = visible;
+            group.interactable = visible;
+        }
+    }
+
     public void SetImage(Sprite sprite) => _portrait.sprite = sprite;
 
     public void SetImageColor(Color color) => _portrait.color = color;

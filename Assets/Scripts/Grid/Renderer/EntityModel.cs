@@ -191,7 +191,7 @@ public class EntityModel : LoggableBehaviour
     public void PlayStagger(HitDirection direction = HitDirection.Back)
     {
         if (!isActiveAndEnabled || _dead) return;
-        PlayState(StaggerStateOf(direction));
+        PlayState(ResolveStaggerState(direction));
     }
 
     public float PlayDeath(HitDirection direction = HitDirection.Back)
@@ -205,7 +205,7 @@ public class EntityModel : LoggableBehaviour
         _animator.SetBool(FlyingHash, false);
         _animator.SetBool(PassingHash, false);
         _animator.SetBool(CastingHash, false);
-        var state = DeathStateOf(direction);
+        var state = ResolveDeathState(direction);
         _animator.CrossFadeInFixedTime(state, ActionBlendSeconds);
         return ClipSecondsFor(state, DefaultDeathSeconds);
     }
@@ -222,34 +222,42 @@ public class EntityModel : LoggableBehaviour
         }
     }
 
-    private static string StaggerStateOf(HitDirection direction)
+    private string ResolveStaggerState(HitDirection direction)
     {
         switch (direction)
         {
-            case HitDirection.Forward: return StaggerForwardState;
-            case HitDirection.Left: return StaggerLeftState;
-            case HitDirection.Right: return StaggerRightState;
-            case HitDirection.ForwardLeft: return StaggerForwardLeftState;
-            case HitDirection.ForwardRight: return StaggerForwardRightState;
-            case HitDirection.BackLeft: return StaggerBackLeftState;
-            case HitDirection.BackRight: return StaggerBackRightState;
+            case HitDirection.Forward: return ResolveState(StaggerForwardState, null, StaggerState);
+            case HitDirection.Left: return ResolveState(StaggerLeftState, null, StaggerState);
+            case HitDirection.Right: return ResolveState(StaggerRightState, null, StaggerState);
+            case HitDirection.ForwardLeft: return ResolveState(StaggerForwardLeftState, StaggerForwardState, StaggerState);
+            case HitDirection.ForwardRight: return ResolveState(StaggerForwardRightState, StaggerForwardState, StaggerState);
+            case HitDirection.BackLeft: return ResolveState(StaggerBackLeftState, null, StaggerState);
+            case HitDirection.BackRight: return ResolveState(StaggerBackRightState, null, StaggerState);
             default: return StaggerState;
         }
     }
 
-    private static string DeathStateOf(HitDirection direction)
+    private string ResolveDeathState(HitDirection direction)
     {
         switch (direction)
         {
-            case HitDirection.Forward: return DeathForwardState;
-            case HitDirection.Left: return DeathLeftState;
-            case HitDirection.Right: return DeathRightState;
-            case HitDirection.ForwardLeft: return DeathForwardLeftState;
-            case HitDirection.ForwardRight: return DeathForwardRightState;
-            case HitDirection.BackLeft: return DeathBackLeftState;
-            case HitDirection.BackRight: return DeathBackRightState;
+            case HitDirection.Forward: return ResolveState(DeathForwardState, null, DeathState);
+            case HitDirection.Left: return ResolveState(DeathLeftState, null, DeathState);
+            case HitDirection.Right: return ResolveState(DeathRightState, null, DeathState);
+            case HitDirection.ForwardLeft: return ResolveState(DeathForwardLeftState, DeathForwardState, DeathState);
+            case HitDirection.ForwardRight: return ResolveState(DeathForwardRightState, DeathForwardState, DeathState);
+            case HitDirection.BackLeft: return ResolveState(DeathBackLeftState, null, DeathState);
+            case HitDirection.BackRight: return ResolveState(DeathBackRightState, null, DeathState);
             default: return DeathState;
         }
+    }
+
+    private string ResolveState(string preferred, string fallback, string defaultState)
+    {
+        if (_animator == null) return defaultState;
+        if (!string.IsNullOrEmpty(preferred) && _animator.HasState(0, Animator.StringToHash(preferred))) return preferred;
+        if (!string.IsNullOrEmpty(fallback) && _animator.HasState(0, Animator.StringToHash(fallback))) return fallback;
+        return defaultState;
     }
 
     private void PlayState(string state)

@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 public class TracedPathTests
 {
-    private static string Move => AbilityConfigs.MoveStraight3Step.Id;
+    private static string Move => NewAbilityConfigs.MoveOrthogonal3.Id;
 
     private static TurnExecutor Start()
         => TestGame.StartOn(5, 3, new[] { (0, TestContent.GroundedKit) }, new[] { (14, TestContent.Tough) });
@@ -26,7 +26,7 @@ public class TracedPathTests
     public void TracedPath_RecordsSquaresPassedThrough()
     {
         var executor = TestGame.StartOn(3, 3, new[] { (0, TestContent.FlyKit) }, new[] { (1, TestContent.Tough) });
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, AbilityConfigs.MoveFly.Id, 0, new[] { 4 }, new[] { 1, 4 })));
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveFlyOrthogonal3.Id, 0, new[] { 4 }, new[] { 1, 4 })));
         var moves = executor.State.Moves;
         Assert.AreEqual(2, moves.Count);
         Assert.AreEqual(0, moves[0].From.Dim1);

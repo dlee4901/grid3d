@@ -12,115 +12,115 @@ public class UIPalette : ScriptableObject
     [SerializeField] private SharedPalette _shared;
 
     [Header("Panel & Tooltip Backgrounds")]
-    [SerializeField] private Color32 _panelFace = new(128, 128, 128, 128);
-    [SerializeField] private Color32 _tooltipFace = new(128, 128, 128, 255);
+    [SerializeField] private Color _panelFace = new(128f / 255f, 128f / 255f, 128f / 255f, 128f / 255f);
+    [SerializeField] private Color _tooltipFace = new(128f / 255f, 128f / 255f, 128f / 255f, 1f);
 
     [Header("Button Frames & Active Highlights")]
-    [SerializeField] private Color32 _buttonFill = new(64, 64, 64, 255);
-    [SerializeField] private Color32 _buttonBorder = new(160, 160, 160, 255);
-    [SerializeField] private Color32 _lit = new(255, 255, 255, 255);
-    [SerializeField] private Color32 _controlsLit = new(255, 255, 255, 255);
+    [SerializeField] private Color _buttonFill = new(64f / 255f, 64f / 255f, 64f / 255f, 1f);
+    [SerializeField] private Color _buttonBorder = new(160f / 255f, 160f / 255f, 160f / 255f, 1f);
+    [SerializeField] private Color _lit = Color.white;
+    [SerializeField] private Color _controlsLit = Color.white;
 
     [Header("Portrait & Resource Counters")]
-    [SerializeField] private Color32 _capturePipEmpty = new(255, 255, 255, 64);
-    [SerializeField] private Color32 _counterDefault = new(128, 128, 128, 255);
-    [SerializeField] private Color32 _counterCost = new(192, 144, 0, 255);
-    [SerializeField] private Color32 _counterCooldown = new(255, 255, 255, 255);
-    [SerializeField] private Color32 _counterDimmed = new(128, 128, 128, 255);
+    [SerializeField] private Color _capturePipEmpty = new(1f, 1f, 1f, 64f / 255f);
+    [SerializeField] private Color _counterDefault = new(128f / 255f, 128f / 255f, 128f / 255f, 1f);
+    [SerializeField] private Color _counterCost = new(192f / 255f, 144f / 255f, 0f, 1f);
+    [SerializeField] private Color _counterCooldown = Color.white;
+    [SerializeField] private Color _counterDimmed = new(128f / 255f, 128f / 255f, 128f / 255f, 1f);
 
     [Header("Status & Cooldown Badges")]
-    [SerializeField] private Color32 _buffBadge = new(40, 112, 64, 255);
-    [SerializeField] private Color32 _debuffBadge = new(144, 40, 48, 255);
-    [SerializeField] private Color32 _neutralBadge = new(48, 64, 80, 255);
-    [SerializeField] private Color32 _cooldownBadge = new(176, 96, 24, 255);
+    [SerializeField] private Color _buffBadge = new(40f / 255f, 112f / 255f, 64f / 255f, 1f);
+    [SerializeField] private Color _debuffBadge = new(144f / 255f, 40f / 255f, 48f / 255f, 1f);
+    [SerializeField] private Color _neutralBadge = new(48f / 255f, 64f / 255f, 80f / 255f, 1f);
+    [SerializeField] private Color _cooldownBadge = new(176f / 255f, 96f / 255f, 24f / 255f, 1f);
 
     [Header("Player Header & Action Indicators")]
-    [SerializeField] private Color32 _activeText = new(255, 255, 255, 255);
-    [SerializeField] private Color32 _inactiveText = new(255, 255, 255, 128);
-    [SerializeField] private Color32 _actionActive = new(255, 212, 64, 255);
-    [SerializeField] private Color32 _actionInactive = new(160, 160, 160, 128);
+    [SerializeField] private Color _activeText = Color.white;
+    [SerializeField] private Color _inactiveText = new(1f, 1f, 1f, 128f / 255f);
+    [SerializeField] private Color _actionActive = new(1f, 212f / 255f, 64f / 255f, 1f);
+    [SerializeField] private Color _actionInactive = new(160f / 255f, 160f / 255f, 160f / 255f, 128f / 255f);
 
     [Header("Interactive & Disabled States")]
-    [SerializeField] private Color32 _disabledTint = new(255, 255, 255, 128);
-    [SerializeField] private Color32 _emptySlotTint = new(255, 255, 255, 32);
-    [SerializeField] private Color32 _placedTint = new(96, 96, 96, 255);
-    [SerializeField] private Color32 _unavailableText = new(255, 255, 255, 64);
-    [SerializeField] private Color32 _selectedText = new(255, 255, 255, 255);
-    [SerializeField] private Color32 _unselectedText = new(255, 255, 255, 64);
+    [SerializeField] private Color _disabledTint = new(1f, 1f, 1f, 128f / 255f);
+    [SerializeField] private Color _emptySlotTint = new(1f, 1f, 1f, 32f / 255f);
+    [SerializeField] private Color _placedTint = new(96f / 255f, 96f / 255f, 96f / 255f, 1f);
+    [SerializeField] private Color _unavailableText = new(1f, 1f, 1f, 64f / 255f);
+    [SerializeField] private Color _selectedText = Color.white;
+    [SerializeField] private Color _unselectedText = new(1f, 1f, 1f, 64f / 255f);
 
     [Header("Tooltip Rich-Text Accents")]
-    [SerializeField] private Color32 _tooltipBuffed = new(128, 232, 128, 255);
-    [SerializeField] private Color32 _tooltipNerfed = new(255, 128, 112, 255);
-    [SerializeField] private Color32 _tooltipLink = new(176, 216, 255, 255);
-    [SerializeField] private Color32 _tooltipKind = new(160, 160, 168, 255);
+    [SerializeField] private Color _tooltipBuffed = new(128f / 255f, 232f / 255f, 128f / 255f, 1f);
+    [SerializeField] private Color _tooltipNerfed = new(1f, 128f / 255f, 112f / 255f, 1f);
+    [SerializeField] private Color _tooltipLink = new(176f / 255f, 216f / 255f, 1f, 1f);
+    [SerializeField] private Color _tooltipKind = new(160f / 255f, 160f / 255f, 168f / 255f, 1f);
 
     [Header("Ability Shape Preview Glyphs")]
-    [SerializeField] private Color32 _glyphEmpty = new(255, 255, 255, 32);
-    [SerializeField] private Color32 _glyphCaster = new(255, 192, 64, 255);
-    [SerializeField] private Color32 _glyphDirection = new(255, 255, 255, 255);
-    [SerializeField] private Color32 _glyphArea = new(255, 128, 96, 255);
+    [SerializeField] private Color _glyphEmpty = new(1f, 1f, 1f, 32f / 255f);
+    [SerializeField] private Color _glyphCaster = new(1f, 192f / 255f, 64f / 255f, 1f);
+    [SerializeField] private Color _glyphDirection = Color.white;
+    [SerializeField] private Color _glyphArea = new(1f, 128f / 255f, 96f / 255f, 1f);
 
     [Header("Team Builder Filter Chips")]
-    [SerializeField] private Color32 _filterOn = new(255, 192, 64, 255);
-    [SerializeField] private Color32 _filterOff = new(0, 0, 0, 64);
-    [SerializeField] private Color32 _filterOnText = new(32, 32, 48, 255);
-    [SerializeField] private Color32 _filterOffText = new(255, 255, 255, 255);
+    [SerializeField] private Color _filterOn = new(1f, 192f / 255f, 64f / 255f, 1f);
+    [SerializeField] private Color _filterOff = new(0f, 0f, 0f, 64f / 255f);
+    [SerializeField] private Color _filterOnText = new(32f / 255f, 32f / 255f, 48f / 255f, 1f);
+    [SerializeField] private Color _filterOffText = Color.white;
 
     public event Action Changed;
 
     public SharedPalette Shared => _shared;
-    public Color32 ButtonFill => _buttonFill;
-    public Color32 ButtonBorder => _buttonBorder;
-    public Color32 Lit => _lit;
-    public Color32 ControlsLit => _controlsLit;
-    public Color32 CaptureCounter => _shared.Capture;
-    public Color32 CapturePipEmpty => _capturePipEmpty;
-    public Color32 CounterDefault => _counterDefault;
-    public Color32 CounterCost => _counterCost;
-    public Color32 CounterCooldown => _counterCooldown;
-    public Color32 CounterDimmed => _counterDimmed;
-    public Color32 CooldownBadge => _cooldownBadge;
-    public Color32 ActiveText => _activeText;
-    public Color32 InactiveText => _inactiveText;
-    public Color32 ActionActive => _actionActive;
-    public Color32 ActionInactive => _actionInactive;
-    public Color32 DisabledTint => _disabledTint;
-    public Color32 EmptySlotTint => _emptySlotTint;
-    public Color32 PlacedTint => _placedTint;
-    public Color32 UnavailableText => _unavailableText;
-    public Color32 SelectedText => _selectedText;
-    public Color32 UnselectedText => _unselectedText;
-    public Color32 TooltipBuffed => _tooltipBuffed;
-    public Color32 TooltipNerfed => _tooltipNerfed;
-    public Color32 TooltipLink => _tooltipLink;
-    public Color32 TooltipKind => _tooltipKind;
-    public Color32 GlyphEmpty => _glyphEmpty;
-    public Color32 GlyphCaster => _glyphCaster;
-    public Color32 GlyphDirection => _glyphDirection;
-    public Color32 GlyphArea => _glyphArea;
-    public Color32 FilterOn => _filterOn;
-    public Color32 FilterOff => _filterOff;
-    public Color32 FilterOnText => _filterOnText;
-    public Color32 FilterOffText => _filterOffText;
+    public Color ButtonFill => _buttonFill;
+    public Color ButtonBorder => _buttonBorder;
+    public Color Lit => _lit;
+    public Color ControlsLit => _controlsLit;
+    public Color CaptureCounter => _shared.Capture;
+    public Color CapturePipEmpty => _capturePipEmpty;
+    public Color CounterDefault => _counterDefault;
+    public Color CounterCost => _counterCost;
+    public Color CounterCooldown => _counterCooldown;
+    public Color CounterDimmed => _counterDimmed;
+    public Color CooldownBadge => _cooldownBadge;
+    public Color ActiveText => _activeText;
+    public Color InactiveText => _inactiveText;
+    public Color ActionActive => _actionActive;
+    public Color ActionInactive => _actionInactive;
+    public Color DisabledTint => _disabledTint;
+    public Color EmptySlotTint => _emptySlotTint;
+    public Color PlacedTint => _placedTint;
+    public Color UnavailableText => _unavailableText;
+    public Color SelectedText => _selectedText;
+    public Color UnselectedText => _unselectedText;
+    public Color TooltipBuffed => _tooltipBuffed;
+    public Color TooltipNerfed => _tooltipNerfed;
+    public Color TooltipLink => _tooltipLink;
+    public Color TooltipKind => _tooltipKind;
+    public Color GlyphEmpty => _glyphEmpty;
+    public Color GlyphCaster => _glyphCaster;
+    public Color GlyphDirection => _glyphDirection;
+    public Color GlyphArea => _glyphArea;
+    public Color FilterOn => _filterOn;
+    public Color FilterOff => _filterOff;
+    public Color FilterOnText => _filterOnText;
+    public Color FilterOffText => _filterOffText;
 
-    public Color32 StatusBadgeColor(StatusPolarity polarity) => polarity switch
+    public Color StatusBadgeColor(StatusPolarity polarity) => polarity switch
     {
         StatusPolarity.Buff => _buffBadge,
         StatusPolarity.Debuff => _debuffBadge,
         _ => _neutralBadge
     };
 
-    public Color32 ColorFor(UIColorRole role) => role switch
+    public Color ColorFor(UIColorRole role) => role switch
     {
         UIColorRole.PanelFace => _panelFace,
         UIColorRole.TooltipFace => _tooltipFace,
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, null)
     };
 
-    public Color32 TeamColorFor(Entity entity, int viewerSide)
+    public Color TeamColorFor(Entity entity, int viewerSide)
         => _shared.TeamColorFor(entity, viewerSide);
 
-    public Color32 TeamColorForSide(int side, int viewerSide)
+    public Color TeamColorForSide(int side, int viewerSide)
         => _shared.TeamColorForSide(side, viewerSide);
 
     private void OnEnable()

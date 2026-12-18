@@ -97,3 +97,6 @@ mono_crash.*.json
 
 # Unity Test Runner command-line results
 /TestResults*.xml
+
+# Local match command audit logs
+/MatchLogs/

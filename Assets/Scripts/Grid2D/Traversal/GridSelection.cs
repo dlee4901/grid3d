@@ -13,6 +13,56 @@ public class GridSelection
     public Occupant Selectable { get; init; } = Occupant.Any;
     public TerrainType[] Terrain { get; init; }
 
+    public static GridSelection Steps(
+        GridDirection direction,
+        int maxDistance,
+        int minDistance = 1,
+        Occupant passthrough = Occupant.Any,
+        Occupant selectable = Occupant.Any)
+    {
+        return new GridSelection
+        {
+            MinDistance = minDistance,
+            Selectable = selectable,
+            Traversals = new List<GridTraversal>
+            {
+                new GridTraversal
+                {
+                    Direction = direction,
+                    Linear = false,
+                    MaxDistance = maxDistance,
+                    Passthrough = passthrough
+                }
+            }
+        };
+    }
+
+    public static GridSelection Ray(
+        GridDirection direction,
+        int maxDistance,
+        int minDistance = 1,
+        Occupant passthrough = Occupant.Any,
+        Occupant selectable = Occupant.Any,
+        int startWidth = 0)
+    {
+        return new GridSelection
+        {
+            MinDistance = minDistance,
+            Selectable = selectable,
+            Traversals = new List<GridTraversal>
+            {
+                new GridTraversal
+                {
+                    Direction = direction,
+                    Linear = true,
+                    MaxDistance = maxDistance,
+                    StartWidth = startWidth,
+                    Passthrough = passthrough
+                }
+            }
+        };
+    }
+
     public GridSteps GetGridSteps(GridSource source, int distanceBonus = 0)
     {
         var gridSteps = new GridSteps(Traversals.Count);

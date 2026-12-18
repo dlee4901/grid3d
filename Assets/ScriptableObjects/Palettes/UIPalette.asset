@@ -13,21 +13,9 @@ MonoBehaviour:
   m_Name: UIPalette
   m_EditorClassIdentifier: Assembly-CSharp::UIPalette
   _shared: {fileID: 11400000, guid: 4f8a2d93e1c64b7582a9d0e3c7f1b564, type: 2}
-  _panelFace:
-    serializedVersion: 2
-    rgba: 2155905152
-  _tooltipFace:
-    serializedVersion: 2
-    rgba: 4286611584
-  _buttonFill:
-    serializedVersion: 2
-    rgba: 4282400832
-  _buttonBorder:
-    serializedVersion: 2
-    rgba: 4288716960
-  _lit:
-    serializedVersion: 2
-    rgba: 4294967295
-  _controlsLit:
-    serializedVersion: 2
-    rgba: 4278239487
+  _panelFace: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 0.5019608}
+  _tooltipFace: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 1}
+  _buttonFill: {r: 0.2509804, g: 0.2509804, b: 0.2509804, a: 1}
+  _buttonBorder: {r: 0.627451, g: 0.627451, b: 0.627451, a: 1}
+  _lit: {r: 1, g: 1, b: 1, a: 1}
+  _controlsLit: {r: 1, g: 0.7529412, b: 0, a: 1}

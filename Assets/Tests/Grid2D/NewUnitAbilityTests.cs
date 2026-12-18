@@ -94,11 +94,11 @@ public class NewUnitAbilityTests
     [Test]
     public void FireMage_SummonFirebreath_MoveFireball_AndPassiveBlaze()
     {
-        var executor = StartMatch(new[] { "Fire Mage", "Knight" }, new[] { "Knight", "Knight" });
+        var executor = StartMatch(new[] { "FireMage", "Knight" }, new[] { "Knight", "Knight" });
 
         Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", Pos(0, 0), GridDirectionFacing.North)));
         Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Knight", Pos(3, 4), GridDirectionFacing.South)));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Fire Mage", Pos(3, 2), GridDirectionFacing.North)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "FireMage", Pos(3, 2), GridDirectionFacing.North)));
 
         Assert.AreEqual(1, HealthOf(executor.State, Pos(3, 4)));
         Assert.AreEqual(TerrainType.Burning, TerrainAt(executor.State, Pos(3, 3)));
@@ -289,10 +289,10 @@ public class NewUnitAbilityTests
     [Test]
     public void ReorderRosterCommand_ReordersUnits_AndRoundTripsThroughCodec()
     {
-        var executor = StartMatch(new[] { "Knight", "Fire Mage", "WindMage", "IceMage" }, new[] { "Knight" });
+        var executor = StartMatch(new[] { "Knight", "FireMage", "WindMage", "IceMage" }, new[] { "Knight" });
 
         Assert.IsTrue(executor.Apply(new ReorderRosterCommand(1, 3, 0)));
-        CollectionAssert.AreEqual(new[] { "IceMage", "Knight", "Fire Mage", "WindMage" }, executor.State.GetRoster(1));
+        CollectionAssert.AreEqual(new[] { "IceMage", "Knight", "FireMage", "WindMage" }, executor.State.GetRoster(1));
 
         var encoded = CommandCodec.Encode(new ReorderRosterCommand(1, 3, 0));
         Assert.IsTrue(CommandCodec.TryDecode(encoded, 1, out var decoded));

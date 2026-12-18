@@ -21,6 +21,10 @@ Knight 2/3
 - ON MOVE (north cone 1 nonlinear) DMG:1
 - ON TURN END (self) SHIELD
 
+Archer 2/3
+- MOVE (orthogonal 3 nonlinear passthru:none)
+
+
 Fire Mage 3/3
 - MOVE (orthogonal 3 nonlinear passthru:none)
 - ON SUMMON (north 1 linear chain:(north cone 1 nonlinear)) DMG:2 FIRE:2

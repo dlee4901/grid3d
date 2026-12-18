@@ -31,21 +31,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.North,
-                        Linear = true,
-                        MaxDistance = 1,
-                        StartWidth = 2,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Ray(GridDirection.North, 1, startWidth: 2)
         },
         Effects = new List<AbilityEffect>
         {

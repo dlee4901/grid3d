@@ -151,27 +151,7 @@ public sealed class SeekTargeting : EffectTargeting
         if (!origin.Grid.IsOnBoard(origin.Entity)) return;
         var picked = Pick(origin);
         if (picked == null) return;
-        origin.Entity.SetFacing(ClosestOrthogonalFacing(origin.Position, picked.Position, origin.Entity.Facing));
-    }
-
-    public static GridDirectionFacing ClosestOrthogonalFacing(GridPosition from, GridPosition to, GridDirectionFacing current)
-    {
-        var dx = to.Dim2.x - from.Dim2.x;
-        var dy = to.Dim2.y - from.Dim2.y;
-        if (dx == 0 && dy == 0) return current;
-        var ax = System.Math.Abs(dx);
-        var ay = System.Math.Abs(dy);
-        if (ax > ay) return dx > 0 ? GridDirectionFacing.East : GridDirectionFacing.West;
-        if (ay > ax) return dy > 0 ? GridDirectionFacing.North : GridDirectionFacing.South;
-        var horiz = dx > 0 ? GridDirectionFacing.East : GridDirectionFacing.West;
-        var vert = dy > 0 ? GridDirectionFacing.North : GridDirectionFacing.South;
-        return TurnSteps(current, vert) <= TurnSteps(current, horiz) ? vert : horiz;
-    }
-
-    private static int TurnSteps(GridDirectionFacing a, GridDirectionFacing b)
-    {
-        var diff = System.Math.Abs((int)a - (int)b);
-        return diff > 2 ? 4 - diff : diff;
+        origin.Entity.SetFacing(GridUtil.ClosestOrthogonalFacing(origin.Position, picked.Position, origin.Entity.Facing));
     }
 
     public Entity Pick(GridSource origin)

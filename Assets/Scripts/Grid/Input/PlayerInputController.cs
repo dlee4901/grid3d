@@ -32,12 +32,28 @@ public class PlayerInputController : LoggableBehaviour
         State = new IdleState(_ctx);
         State.OnEnter();
 
-        input.OnPositionPressed += pressed => State.OnPress(pressed);
-        input.OnPositionSelected += clicked => State.OnPositionSelected(clicked);
-        input.OnPositionDragged += dragged => State.OnDrag(dragged);
-        input.OnReleasedOffGrid += () => State.OnReleasedOffGrid();
-        input.OnCancelClicked += () => State.OnCancel();
+        input.OnPositionPressed += OnInputPressed;
+        input.OnPositionSelected += OnInputSelected;
+        input.OnPositionDragged += OnInputDragged;
+        input.OnReleasedOffGrid += OnInputReleasedOffGrid;
+        input.OnCancelClicked += OnInputCancel;
     }
+
+    private void OnDestroy()
+    {
+        if (_ctx?.Input == null) return;
+        _ctx.Input.OnPositionPressed -= OnInputPressed;
+        _ctx.Input.OnPositionSelected -= OnInputSelected;
+        _ctx.Input.OnPositionDragged -= OnInputDragged;
+        _ctx.Input.OnReleasedOffGrid -= OnInputReleasedOffGrid;
+        _ctx.Input.OnCancelClicked -= OnInputCancel;
+    }
+
+    private void OnInputPressed(GridSource pressed) => State.OnPress(pressed);
+    private void OnInputSelected(GridSource clicked) => State.OnPositionSelected(clicked);
+    private void OnInputDragged(GridSource dragged) => State.OnDrag(dragged);
+    private void OnInputReleasedOffGrid() => State.OnReleasedOffGrid();
+    private void OnInputCancel() => State.OnCancel();
 
     public void SetDisplayEnabled(bool enabled)
     {

@@ -28,7 +28,7 @@ public class GameView : StateView
     [SerializeField] private UIPalette _uiPalette;
     [SerializeField] private InteractableUI _undo;
     [SerializeField] private InteractableUI _back;
-    [SerializeField] private string _backScene = "MainMenuScene";
+    [SerializeField] private string _backScene = SceneNames.MainMenu;
 
     public static string ReturnScene { get; set; }
     public bool ShowTurnEndTelegraphs => _showTurnEndTelegraphs;

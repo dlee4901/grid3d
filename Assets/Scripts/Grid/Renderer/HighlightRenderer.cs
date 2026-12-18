@@ -156,7 +156,7 @@ public class HighlightRenderer : LoggableBehaviour
             1, 0, 3, 1, 3, 4
         };
         var outline = _gridPalette.FacingOutline;
-        mesh.colors32 = new[] { outline, outline, outline, outline, outline, outline };
+        mesh.colors = new[] { outline, outline, outline, outline, outline, outline };
         mesh.RecalculateBounds();
         _hollowTriangleMesh = mesh;
         return _hollowTriangleMesh;
@@ -182,7 +182,7 @@ public class HighlightRenderer : LoggableBehaviour
             1, 0, 3, 1, 3, 4
         };
         var outline = _gridPalette.FacingOutline;
-        mesh.colors32 = new[] { outline, outline, outline, outline, outline, outline };
+        mesh.colors = new[] { outline, outline, outline, outline, outline, outline };
         mesh.RecalculateBounds();
         _diagonalChevronMesh = mesh;
         return _diagonalChevronMesh;
@@ -201,7 +201,7 @@ public class HighlightRenderer : LoggableBehaviour
         };
         mesh.triangles = new[] { 0, 2, 1 };
         var outline = _gridPalette.FacingOutline;
-        mesh.colors32 = new[] { outline, outline, outline };
+        mesh.colors = new[] { outline, outline, outline };
         mesh.RecalculateBounds();
         _filledOutlineMesh = mesh;
         return _filledOutlineMesh;
@@ -219,8 +219,7 @@ public class HighlightRenderer : LoggableBehaviour
             new Vector3(0.131f, 0.060f, 0.335f)
         };
         mesh.triangles = new[] { 0, 2, 1 };
-        var white = new Color32(255, 255, 255, 255);
-        mesh.colors32 = new[] { white, white, white };
+        mesh.colors = new[] { Color.white, Color.white, Color.white };
         mesh.RecalculateBounds();
         _filledInnerMesh = mesh;
         return _filledInnerMesh;

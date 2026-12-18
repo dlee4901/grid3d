@@ -52,10 +52,10 @@ public class PassiveAbilityTests
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.BlazeHitKit) }, new[] { (1, TestContent.Tough) });
         var holder = executor.State.GetEntity(0);
         holder.TryGetComponent<AbilityComponent>(out var abilities);
-        var blaze = abilities.Dictionary[AbilityConfigs.Blaze.Id];
+        var blaze = abilities.Dictionary[NewAbilityConfigs.FireMagePassive.Id];
         Assert.IsTrue(blaze.HasCounter);
         Assert.AreEqual(0, blaze.CounterFor(holder));
-        executor.State.ApplyStatus(holder, StatusConfigs.Burn, 3);
+        executor.State.ApplyStatus(holder, NewStatusConfigs.Burn, 3);
         Assert.AreEqual(3, blaze.CounterFor(holder));
     }
 
@@ -63,26 +63,9 @@ public class PassiveAbilityTests
     public void Blaze_AddsAbilityDamagePerBurnStack()
     {
         var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.BlazeHitKit) }, new[] { (1, TestContent.Tough) });
-        executor.State.ApplyStatus(executor.State.GetEntity(0), StatusConfigs.Burn, 2);
+        executor.State.ApplyStatus(executor.State.GetEntity(0), NewStatusConfigs.Burn, 2);
         Cast(executor, 1, TestContent.Hit3, 0, 1);
         Assert.AreEqual(5, Health(executor, 1));
-    }
-
-    [Test]
-    public void Armored_ReducesEachHitByOne()
-    {
-        var executor = TestGame.Start(TestContent.Hit3, TestContent.Armored, player2Position: 1);
-        Cast(executor, 1, TestContent.Hit3, 0, 1);
-        Assert.AreEqual(8, Health(executor, 1));
-    }
-
-    [Test]
-    public void Armored_DoesNotReduceBurn()
-    {
-        var executor = TestGame.Start(TestContent.BurnTouch, TestContent.Armored, player2Position: 1);
-        Cast(executor, 1, TestContent.BurnTouch, 0, 1);
-        EndTurn(executor, 2);
-        Assert.AreEqual(9, Health(executor, 1));
     }
 
     [Test]
@@ -110,15 +93,6 @@ public class PassiveAbilityTests
     }
 
     [Test]
-    public void ShieldBash_PushesTwo_ThenDamages()
-    {
-        var executor = TestGame.Start(TestContent.ShieldBash, TestContent.Tough, player2Position: 1);
-        Cast(executor, 1, TestContent.ShieldBash, 0, 1);
-        Assert.IsNull(At(executor, 1));
-        Assert.AreEqual(9, Health(executor, 3));
-    }
-
-    [Test]
     public void Push_StopsAtBorder()
     {
         var executor = TestGame.Start(TestContent.Shove, TestContent.Tough, player2Position: 1);
@@ -136,19 +110,6 @@ public class PassiveAbilityTests
         Assert.IsNull(At(executor, 1));
         Assert.IsNotNull(At(executor, 2));
         Assert.IsNotNull(At(executor, 3));
-    }
-
-    [Test]
-    public void SwordSlash_HitsSideSquareAndBothDiagonals()
-    {
-        var executor = TestGame.StartOn(3, 3,
-            new[] { (3, TestContent.SwordSlash) },
-            new[] { (1, TestContent.Tough), (4, TestContent.Tough), (7, TestContent.Tough), (5, TestContent.Tough) });
-        Cast(executor, 1, TestContent.SwordSlash, 3, 4);
-        Assert.AreEqual(6, Health(executor, 1));
-        Assert.AreEqual(6, Health(executor, 4));
-        Assert.AreEqual(6, Health(executor, 7));
-        Assert.AreEqual(10, Health(executor, 5));
     }
 
     [Test]
@@ -190,9 +151,9 @@ public class PassiveAbilityTests
         var state = TestGame.Start(TestContent.Tough, TestContent.Tough, player2Position: 1).State;
         state.GetEntity(1).TryGetComponent<StatusComponent>(out var statuses);
         var before = state.ComputeHash();
-        statuses.Apply(StatusConfigs.Burn, 1, 0);
+        statuses.Apply(NewStatusConfigs.Burn, 1, 0);
         Assert.AreNotEqual(before, state.ComputeHash());
-        statuses.Apply(StatusConfigs.Burn, -1, 0);
+        statuses.Apply(NewStatusConfigs.Burn, -1, 0);
         Assert.AreEqual(before, state.ComputeHash());
     }
 }

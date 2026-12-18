@@ -21,7 +21,9 @@ public class CameraRig : LoggableBehaviour
     [SerializeField] private float _startElevation = TopElevation;
     [SerializeField] private float _orbitElevation = 45f;
     [SerializeField] private float _idleOrbitDegreesPerSecond;
+    [SerializeField] private RectTransform _leftInset;
 
+    private readonly Vector3[] _insetCorners = new Vector3[4];
     private Transform[] _targets;
     private CinemachineFollow[] _follows;
     private Bounds _bounds;
@@ -165,11 +167,24 @@ public class CameraRig : LoggableBehaviour
     private void Apply(int index)
     {
         var yaw = BaseYaw(index) + _shownYaw;
-        _targets[index].SetPositionAndRotation(_shownFocus, Quaternion.Euler(0f, yaw, 0f));
+        var rotation = Quaternion.Euler(0f, yaw, 0f);
+        var position = _shownFocus - (rotation * Vector3.right) * HorizontalInsetOffset(index);
+        _targets[index].SetPositionAndRotation(position, rotation);
         var elevation = _shownElevation * Mathf.Deg2Rad;
         var height = _shownDistance * Mathf.Sin(elevation);
         var back = _shownDistance * Mathf.Cos(elevation);
         _follows[index].FollowOffset = new Vector3(0f, height, -back);
+    }
+
+    private float HorizontalInsetOffset(int index)
+    {
+        if (_leftInset == null || !_leftInset.gameObject.activeInHierarchy || Screen.width <= 0 || Screen.height <= 0)
+            return 0f;
+        _leftInset.GetWorldCorners(_insetCorners);
+        var insetFraction = Mathf.Clamp01(_insetCorners[2].x / Screen.width);
+        var halfHeight = _shownDistance * Mathf.Tan(_playerCameras[index].Lens.FieldOfView * 0.5f * Mathf.Deg2Rad);
+        var halfWidth = halfHeight * ((float)Screen.width / Screen.height);
+        return insetFraction * halfWidth;
     }
 
     private static float BaseYaw(int index) => index == 1 ? 180f : 0f;

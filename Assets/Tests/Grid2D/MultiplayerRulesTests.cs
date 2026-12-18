@@ -46,41 +46,6 @@ public class MultiplayerRulesTests
 
     private static void Pass(TurnExecutor executor, int player) => Assert.IsTrue(executor.Apply(new EndTurnCommand(player)));
 
-    private static IEnumerable<GridDefinition> RealMaps()
-    {
-        yield return MapConfigs.KOTH_7x7;
-        yield return MapConfigs.KOTH_8x8;
-        yield return MapConfigs.KOTH_9x9;
-        yield return MapConfigs.TwoVsTwo_10x10;
-    }
-
-    [Test]
-    public void RealMaps_HaveOneSpawnAreaPerPlayer_AndAreSymmetric()
-    {
-        foreach (var map in RealMaps())
-        {
-            map.Init();
-            Assert.AreEqual(map.PlayerCount, map.PlayerStartPositions.Count, map.Id);
-            Assert.IsTrue(map.IsSymmetric, map.Id);
-            Assert.IsNotEmpty(map.CaptureZone, map.Id);
-        }
-    }
-
-    [Test]
-    public void TwoVsTwoMap_SeatsFaceTheCenter_AndMirrorPlacements()
-    {
-        var map = MapConfigs.TwoVsTwo_10x10;
-        map.Init();
-        Assert.AreEqual(GridDirectionFacing.North, map.FacingOf(1));
-        Assert.AreEqual(GridDirectionFacing.South, map.FacingOf(2));
-        Assert.AreEqual(GridDirectionFacing.North, map.FacingOf(3));
-        Assert.AreEqual(GridDirectionFacing.South, map.FacingOf(4));
-        Assert.AreEqual(99, map.SeatPosition(0, 1, 2));
-        Assert.AreEqual(9, map.SeatPosition(0, 1, 3));
-        Assert.AreEqual(90, map.SeatPosition(0, 1, 4));
-        Assert.AreEqual(0, map.SeatPosition(90, 4, 1));
-    }
-
     [Test]
     public void TwoVsTwo_AlternatesSides()
     {

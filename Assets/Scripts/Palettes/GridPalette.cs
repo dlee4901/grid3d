@@ -26,9 +26,9 @@ public class GridPalette : ScriptableObject
     [SerializeField] private SharedPalette _shared;
 
     [Header("Board Tiles & Capture Zone")]
-    [SerializeField] private Color32 _tileFace = new(160, 160, 160, 255);
-    [SerializeField] private Color32 _tileEdge = new(64, 64, 64, 255);
-    [SerializeField, ColorUsage(false, true)] private Color _captureFace = new Color32(160, 160, 112, 255);
+    [SerializeField] private Color _tileFace = new(160f / 255f, 160f / 255f, 160f / 255f, 1f);
+    [SerializeField] private Color _tileEdge = new(64f / 255f, 64f / 255f, 64f / 255f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _captureFace = new(160f / 255f, 160f / 255f, 112f / 255f, 1f);
     [SerializeField, ColorUsage(false, true)] private Color _dangerFace = new(0.75f, 0.1f, 0.05f, 1f);
 
     [Header("Tile Selection & Ability Highlights")]
@@ -42,25 +42,25 @@ public class GridPalette : ScriptableObject
     [SerializeField] private float _teamEdgeIntensity = 2f;
 
     [Header("Unit Markers, Arrows & Preview")]
-    [SerializeField] private Color32 _facingOutline = new(255, 255, 255, 255);
-    [SerializeField] private Color32 _directionChevronBody = new(0, 0, 0, 255);
-    [SerializeField] private Color32 _directionChevronOutline = new(255, 255, 255, 255);
-    [SerializeField] private Color32 _shieldBar = new(64, 224, 255, 255);
-    [SerializeField] private Color32 _previewShadow = new(16, 16, 32, 128);
+    [SerializeField] private Color _facingOutline = Color.white;
+    [SerializeField] private Color _directionChevronBody = Color.black;
+    [SerializeField] private Color _directionChevronOutline = Color.white;
+    [SerializeField] private Color _shieldBar = new(64f / 255f, 224f / 255f, 1f, 1f);
+    [SerializeField] private Color _previewShadow = new(16f / 255f, 16f / 255f, 32f / 255f, 128f / 255f);
 
     public event Action Changed;
 
     public SharedPalette Shared => _shared;
-    public Color32 TileFace => _tileFace;
-    public Color32 TileEdge => _tileEdge;
+    public Color TileFace => _tileFace;
+    public Color TileEdge => _tileEdge;
     public Color CaptureFace => _captureFace;
-    public Color32 CaptureOutline => _shared.Capture;
+    public Color CaptureOutline => _shared.Capture;
     public Color DangerFace => _dangerFace;
-    public Color32 FacingOutline => _facingOutline;
-    public Color32 DirectionChevronBody => _directionChevronBody;
-    public Color32 DirectionChevronOutline => _directionChevronOutline;
-    public Color32 ShieldBar => _shieldBar;
-    public Color32 PreviewShadow => _previewShadow;
+    public Color FacingOutline => _facingOutline;
+    public Color DirectionChevronBody => _directionChevronBody;
+    public Color DirectionChevronOutline => _directionChevronOutline;
+    public Color ShieldBar => _shieldBar;
+    public Color PreviewShadow => _previewShadow;
 
     public Color EdgeEmissionFor(HighlightType type)
     {

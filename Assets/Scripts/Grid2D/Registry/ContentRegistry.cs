@@ -4,13 +4,11 @@ using System.Reflection;
 
 public static class ContentRegistry
 {
-    public static bool UseNewConfigs = true;
-
-    public static Type UnitConfigType => UseNewConfigs ? typeof(NewUnitConfigs) : typeof(UnitConfigs);
-    public static Type AbilityConfigType => UseNewConfigs ? typeof(NewAbilityConfigs) : typeof(AbilityConfigs);
-    public static Type StatusConfigType => UseNewConfigs ? typeof(NewStatusConfigs) : typeof(StatusConfigs);
-    public static Type TerrainConfigType => UseNewConfigs ? typeof(NewTerrainConfigs) : typeof(TerrainConfigs);
-    public static Type MapConfigType => UseNewConfigs ? typeof(NewMapConfigs) : typeof(MapConfigs);
+    public static Type UnitConfigType => typeof(NewUnitConfigs);
+    public static Type AbilityConfigType => typeof(NewAbilityConfigs);
+    public static Type StatusConfigType => typeof(NewStatusConfigs);
+    public static Type TerrainConfigType => typeof(NewTerrainConfigs);
+    public static Type MapConfigType => typeof(NewMapConfigs);
 
     public static void RegisterAll()
     {
@@ -39,8 +37,9 @@ public static class ContentRegistry
 
     private static void RegisterMaps()
     {
-        foreach (var map in MapConfigs.All())
+        foreach (var field in MapConfigType.GetFields(BindingFlags.Public | BindingFlags.Static))
         {
+            if (field.GetValue(null) is not GridDefinition map) continue;
             if (string.IsNullOrWhiteSpace(map.DisplayName))
                 GridLog.Error($"GridDefinition '{map.Id}' is missing a DisplayName");
             map.Init();

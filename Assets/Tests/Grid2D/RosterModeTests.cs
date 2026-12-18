@@ -93,7 +93,29 @@ public class RosterModeTests
     [Test]
     public void BonusActionSquare_GrantsExtraActionPointAtTurnStart()
     {
-        var executor = StartRosterMatch(new[] { "Knight", "Archer" }, new[] { "Paladin", "Rogue" });
+        var map = new GridDefinition
+        {
+            Id = "TestBonusArena",
+            DisplayName = "Test Bonus Arena",
+            X = 8,
+            Y = 8,
+            MaxTeamCost = 16,
+            RosterMode = true,
+            CaptureTurns = 3,
+            BonusActionPositions = new PositionConfig
+            {
+                PositionValues = new List<int>
+                {
+                    25,
+                    38
+                }
+            }
+        };
+        map.Init();
+        var executor = TurnExecutor.ForDefinition(map);
+        executor.Apply(new LoadTeamCommand(1, RosterTeam("P1", map.Id, new[] { "Knight", "Archer" })));
+        executor.Apply(new LoadTeamCommand(2, RosterTeam("P2", map.Id, new[] { "Paladin", "Rogue" })));
+        executor.Apply(new SpawnTeamsCommand());
 
         Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 25, GridDirectionFacing.North)));
         Assert.AreEqual(2, executor.State.ActivePlayer);

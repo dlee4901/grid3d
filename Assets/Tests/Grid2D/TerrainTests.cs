@@ -26,26 +26,6 @@ public class TerrainTests
         return executor;
     }
 
-    [Test]
-    public void Fireball_IgnitesAllSquaresHit()
-    {
-        var executor = TestGame.StartOn(3, 3, new[] { (1, TestContent.FireMageKit) }, new[] { (4, TestContent.Tough) });
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, AbilityConfigs.Fireball.Id, 1, new[] { 4 })));
-        Assert.AreEqual(7, Health(executor, 4));
-        Assert.AreEqual(0, Burn(executor, 4));
-        Assert.AreEqual(0, Burn(executor, 1));
-        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 3));
-        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 4));
-    }
-
-    [Test]
-    public void Fireball_SquareOfKilledUnitStillBurns()
-    {
-        var executor = TestGame.StartOn(3, 3, new[] { (1, TestContent.FireMageKit) }, new[] { (4, TestContent.Cheap) });
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, AbilityConfigs.Fireball.Id, 1, new[] { 4 })));
-        Assert.IsNull(executor.State.GetEntity(4));
-        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 4));
-    }
 
     private static int Health(TurnExecutor executor, int position)
     {
@@ -305,7 +285,7 @@ public class TerrainTests
     {
         var executor = TestGame.Start(TestContent.GroundedKit, TestContent.Tough, player2Position: 4);
         var entity = executor.State.GetEntity(0);
-        executor.State.ApplyStatus(entity, StatusConfigs.Frost, 2);
+        executor.State.ApplyStatus(entity, NewStatusConfigs.Frost, 2);
 
         var move = entity.TryGetComponent<AbilityComponent>(out var abilities) ? abilities.List[0] : null;
         var source = new GridSource(executor.State, new GridPosition(executor.State, 0), entity);

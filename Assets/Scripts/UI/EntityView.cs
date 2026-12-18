@@ -36,7 +36,6 @@ public class EntityView : StateView
     }
 
     private readonly List<Icon> _icons = new();
-    private readonly List<SquarePortrait> _emptySlots = new();
     private Icon _tooltipIcon;
     private RectTransform _tooltipSource;
     private int _labelUid;
@@ -234,15 +233,6 @@ public class EntityView : StateView
         if (_abilityPanelFill != null) _abilityPanelFill.SetActive(abilityVisible);
     }
     
-    // public void DisplayPositionInfo(Grid2D grid, int position)
-    // {
-    //     if (!grid.IsValidPosition(position)) 
-    //         return;
-    //     var entity = grid.GetEntity(position);
-    //     if (entity != null)
-    //         DisplayEntityInfo(entity);
-    // }
-    
     private void DisplayEntityInfo(GridSource source)
     {
         var entity = source.Entity;
@@ -294,19 +284,6 @@ public class EntityView : StateView
         foreach (var icon in _icons) icon.Portrait.SetArmed(icon.Ability.Id == activeId);
     }
 
-    private void AddEmptyAbilitySlots(int usedCount)
-    {
-        for (var i = usedCount; i < _maxAbilitySlots; i++)
-        {
-            var slot = Instantiate(_abilityIconPrefab, _container);
-            slot.Configure(PortraitElements.None);
-            slot.Init(null);
-            slot.SetImageColor(UIPalette.Active != null ? (Color)UIPalette.Active.EmptySlotTint : new Color(1f, 1f, 1f, 0.14f));
-            slot.Button.enabled = false;
-            _emptySlots.Add(slot);
-        }
-    }
-
     private Sprite ResolveAbilityIcon(Ability ability)
     {
         if (!_useTriggerSlots)
@@ -345,7 +322,7 @@ public class EntityView : StateView
     {
         if (shown.HasCounter) portrait.SetCount(shown.CounterFor(holder));
         portrait.SetCooldown(shown.Cooldown > 0 ? shown.Cooldown : null);
-        Color disabledTint = UIPalette.Active != null ? UIPalette.Active.DisabledTint : new Color32(255, 255, 255, 128);
+        var disabledTint = UIPalette.Active != null ? UIPalette.Active.DisabledTint : new Color(1f, 1f, 1f, 128f / 255f);
         portrait.SetImageColor(castable || !shown.IsCastable ? Color.white : disabledTint);
     }
 
@@ -397,25 +374,9 @@ public class EntityView : StateView
             icon.Portrait.gameObject.SetActive(false);
             Destroy(icon.Portrait.gameObject);
         }
-        foreach (var slot in _emptySlots)
-        {
-            slot.gameObject.SetActive(false);
-            Destroy(slot.gameObject);
-        }
         _detached = null;
         _summonUnitId = null;
         _icons.Clear();
-        _emptySlots.Clear();
         if (_statusContainer != null) UnityUtil.DestroyAllChildren(_statusContainer.gameObject);
     }
-    
-    // private void EventManager_OnSelectUnit(object sender, EventManager.OnSelectUnitEventArgs e)
-    // {
-    //     DisplayUnitInfo(e.Unit);
-    // }
-    //
-    // private void DisplayUnitInfo(UnitManager unit)
-    // {
-    //
-    // }
 }

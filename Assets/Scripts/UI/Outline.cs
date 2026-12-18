@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 public class Outline : MonoBehaviour
 {
-    [SerializeField] private Color _color = new Color32(255, 255, 255, 64);
+    [SerializeField] private Color _color = new(1f, 1f, 1f, 64f / 255f);
     [SerializeField] private List<Image> _lines;
     [SerializeField] private List<Image> _corners;
     

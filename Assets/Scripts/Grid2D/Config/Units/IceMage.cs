@@ -31,20 +31,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 0,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.Orthogonal,
-                        Linear = false,
-                        MaxDistance = 1,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Steps(GridDirection.Orthogonal, 1, minDistance: 0)
         },
         Effects = new List<AbilityEffect>
         {
@@ -69,20 +56,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.All,
-                        Linear = true,
-                        MaxDistance = 2,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Ray(GridDirection.All, 2)
         },
         Effects = new List<AbilityEffect>
         {
@@ -106,20 +80,7 @@ public static partial class NewAbilityConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = new GridSelection
-            {
-                MinDistance = 1,
-                Traversals = new List<GridTraversal>
-                {
-                    new GridTraversal
-                    {
-                        Direction = GridDirection.All,
-                        Linear = false,
-                        MaxDistance = 1,
-                        Passthrough = Occupant.Any
-                    }
-                }
-            }
+            Shape = GridSelection.Steps(GridDirection.All, 1)
         },
         Effects = new List<AbilityEffect>
         {

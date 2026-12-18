@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 public class ActionEconomyTests
 {
-    private static string Move => AbilityConfigs.MoveStraight3Step.Id;
+    private static string Move => NewAbilityConfigs.MoveOrthogonal3.Id;
 
     private static bool Cast(TurnExecutor executor, string ability, int source, int target, bool autoEndTurn = true)
         => executor.Apply(new AbilityCommand(1, ability, source, new[] { target }, autoEndTurn: autoEndTurn));

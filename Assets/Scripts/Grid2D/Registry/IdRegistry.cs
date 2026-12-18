@@ -32,6 +32,8 @@ public static class IdRegistry<T> where T : INameId
     public static void Clear() 
         => _items.Clear();
 
+    public static IEnumerable<T> All => _items.Values;
+
     public static bool TryGet(string id, out T item)
         => _items.TryGetValue(id, out item);
         

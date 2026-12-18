@@ -4,9 +4,6 @@ using UnityEngine.SceneManagement;
 
 public class MainMenu : LoggableBehaviour
 {
-    private const string MultiplayerScene = "MultiplayerMenuScene";
-    private const string TeamBuilderScene = "TeamBuilderScene";
-    private const string GameScene = "GameScene";
 
     [SerializeField] private InteractableUI _quickstart;
     [SerializeField] private InteractableUI _multiplayer;
@@ -29,17 +26,17 @@ public class MainMenu : LoggableBehaviour
     {
         if (_lastMatch == null) return;
         MatchRequest.Current = _lastMatch;
-        SceneManager.LoadScene(GameScene);
+        SceneManager.LoadScene(SceneNames.Game);
     }
 
     private void OpenMultiplayer()
     {
-        SceneManager.LoadScene(MultiplayerScene);
+        SceneManager.LoadScene(SceneNames.MultiplayerMenu);
     }
 
     private void OpenTeamBuilder()
     {
-        SceneManager.LoadScene(TeamBuilderScene);
+        SceneManager.LoadScene(SceneNames.TeamBuilder);
     }
 
     private void Quit()
