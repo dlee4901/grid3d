@@ -4,6 +4,59 @@ using System.Linq;
 
 public static class GridUtil
 {
+    public static readonly (int dx, int dy)[] OrthogonalOffsets =
+    {
+        (0, 1),
+        (1, 0),
+        (0, -1),
+        (-1, 0)
+    };
+
+    public static (int dx, int dy) OffsetOf(GridDirectionFacing facing)
+    {
+        switch (facing)
+        {
+            case GridDirectionFacing.North: return (0, 1);
+            case GridDirectionFacing.East: return (1, 0);
+            case GridDirectionFacing.South: return (0, -1);
+            default: return (-1, 0);
+        }
+    }
+
+    public static (int dx, int dy) OffsetOf(GridDirection direction)
+    {
+        switch (direction)
+        {
+            case GridDirection.North: return (0, 1);
+            case GridDirection.NorthEast: return (1, 1);
+            case GridDirection.East: return (1, 0);
+            case GridDirection.SouthEast: return (1, -1);
+            case GridDirection.South: return (0, -1);
+            case GridDirection.SouthWest: return (-1, -1);
+            case GridDirection.West: return (-1, 0);
+            case GridDirection.NorthWest: return (-1, 1);
+            default: return (0, 0);
+        }
+    }
+
+    public static GridDirection? DirectionOf(int dx, int dy)
+    {
+        var sx = System.Math.Sign(dx);
+        var sy = System.Math.Sign(dy);
+        if (sx == 0 && sy == 0) return null;
+        return (sx, sy) switch
+        {
+            (0, 1) => GridDirection.North,
+            (1, 1) => GridDirection.NorthEast,
+            (1, 0) => GridDirection.East,
+            (1, -1) => GridDirection.SouthEast,
+            (0, -1) => GridDirection.South,
+            (-1, -1) => GridDirection.SouthWest,
+            (-1, 0) => GridDirection.West,
+            _ => GridDirection.NorthWest
+        };
+    }
+
     public static GridDirection DirectionBetween(GridPosition from, GridPosition to)
     {
         var dx = System.Math.Sign(to.Dim2.x - from.Dim2.x);

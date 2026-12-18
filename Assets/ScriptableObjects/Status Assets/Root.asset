@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Root
   m_EditorClassIdentifier: Assembly-CSharp::StatusAssets
   <Id>k__BackingField: Root
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: f988fb31c46d4422a4b41fbc020d7c2a, type: 3}

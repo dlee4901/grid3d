@@ -6,7 +6,7 @@ public class MovePathRenderer : LoggableBehaviour
     [SerializeField] private GridManager _gridManager;
     [SerializeField] private GridRenderer _gridRenderer;
     [SerializeField] private Material _arrowMaterial;
-    [SerializeField] private float _arrowWidth = 0.12f;
+    [SerializeField] private float _arrowWidth = 0.08f;
 
     private LinePool _arrows;
 

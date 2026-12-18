@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Block
   m_EditorClassIdentifier: Assembly-CSharp::StatusAssets
   <Id>k__BackingField: Block
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 486415b6248c4f749b789718efcb1841, type: 3}

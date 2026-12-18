@@ -5,6 +5,38 @@ public class StatusComponent : IEntityComponent
     private readonly List<Status> _statuses = new();
     public IReadOnlyList<Status> Statuses => _statuses;
 
+    public bool PreventsAct
+    {
+        get
+        {
+            for (var i = 0; i < _statuses.Count; i++)
+                if (_statuses[i].Config.PreventsAct) return true;
+            return false;
+        }
+    }
+
+    public bool PreventsMove
+    {
+        get
+        {
+            for (var i = 0; i < _statuses.Count; i++)
+                if (_statuses[i].Config.PreventsAct || _statuses[i].Config.PreventsMove) return true;
+            return false;
+        }
+    }
+
+    public static bool IsActLocked(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<StatusComponent>(out var statuses)) return false;
+        return statuses.PreventsAct;
+    }
+
+    public static bool IsMoveLocked(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<StatusComponent>(out var statuses)) return false;
+        return statuses.PreventsMove;
+    }
+
     public StatusComponent(List<(string Id, int Count)> statuses = null)
     {
         if (statuses != null)

@@ -27,7 +27,6 @@ public class SquarePortrait : LoggableBehaviour
     [FormerlySerializedAs("_topCounter")] [SerializeField] private Counter _counter;
     [SerializeField] private GameObject _cooldown;
     [SerializeField] private TMP_Text _cooldownText;
-    [SerializeField] private Color32 _placedTint = new(96, 96, 96, 255);
 
     public InteractableUI Button => _button;
     public RectTransform Visual => _visual;
@@ -106,7 +105,8 @@ public class SquarePortrait : LoggableBehaviour
 
     public void SetPlaced(bool placed)
     {
-        _portrait.color = placed ? _placedTint : Color.white;
+        var palette = UIPalette.Active;
+        _portrait.color = placed && palette != null ? (Color)palette.PlacedTint : Color.white;
         _counter.SetDimmed(placed);
     }
 

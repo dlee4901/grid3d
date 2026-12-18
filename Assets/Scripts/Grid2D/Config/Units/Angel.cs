@@ -1,13 +1,16 @@
 using System.Collections.Generic;
 
-public static partial class UnitConfigs
+public static partial class NewUnitConfigs
 {
     public static readonly EntityConfig Angel = new()
     {
         Id = "Angel",
         DisplayName = "Angel",
         Cost = 1,
-        Health = 7,
-        Abilities = new List<string> { "MoveFly", "Smite", "Divine Blessing", "Guardian Angel" }
+        Health = 2,
+        Abilities = new List<string>
+        {
+            "MoveOrthogonal2"
+        }
     };
 }

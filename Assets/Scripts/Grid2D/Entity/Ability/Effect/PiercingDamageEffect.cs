@@ -42,6 +42,7 @@ public sealed class PiercingDamageEffect : AbilityEffect
         var dy = Math.Sign(ctx.Position.Dim2.y - origin.Dim2.y);
         if (dx == 0 && dy == 0) return;
 
+        var hitDirection = DirectionOf(dx, dy);
         var currentDamage = Amount.Eval(ctx);
         for (var i = 1; i <= Range; i++)
         {
@@ -56,8 +57,21 @@ public sealed class PiercingDamageEffect : AbilityEffect
                 Amount = currentDamage,
                 Area = Area
             };
-            damageEffect.Apply(ctx.At(next, hit, i));
+            damageEffect.Apply(ctx.At(next, hit, i, hitDirection));
             currentDamage = Math.Max(0, currentDamage - Falloff);
         }
+    }
+
+    private static GridDirection? DirectionOf(int dx, int dy)
+    {
+        if (dx == 0 && dy > 0) return GridDirection.North;
+        if (dx > 0 && dy > 0) return GridDirection.NorthEast;
+        if (dx > 0 && dy == 0) return GridDirection.East;
+        if (dx > 0 && dy < 0) return GridDirection.SouthEast;
+        if (dx == 0 && dy < 0) return GridDirection.South;
+        if (dx < 0 && dy < 0) return GridDirection.SouthWest;
+        if (dx < 0 && dy == 0) return GridDirection.West;
+        if (dx < 0 && dy > 0) return GridDirection.NorthWest;
+        return null;
     }
 }

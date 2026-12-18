@@ -97,12 +97,13 @@ Shader "Grid3D/Cube Edge Outline"
                 float distanceToLine = abs(distanceToEdge - _Inset - halfThickness);
                 float outline = 1.0 - smoothstep(halfThickness - aa, halfThickness + aa, distanceToLine);
 
+                float isTop = step(0.5, normalOS.y);
                 half3 faceEmission = lerp(
                     lerp(_SideEmission.rgb, _BottomEmission.rgb, step(normalOS.y, -0.5)),
                     _TopEmission.rgb,
-                    step(0.5, normalOS.y));
+                    isTop);
 
-                float3 emission = _EdgeEmission.rgb;
+                float3 emission = _EdgeEmission.rgb * isTop;
                 float lit = saturate(max(emission.r, max(emission.g, emission.b)));
                 float3 edgeLine = lerp(_OutlineColor.rgb * _OutlineColor.a, float3(0, 0, 0), lit) + emission;
                 float coverage = outline * max(_OutlineColor.a, lit);

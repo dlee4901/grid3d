@@ -7,6 +7,8 @@ public class PlayerInputController : LoggableBehaviour
     public PlayerInputState State { get; private set; }
     public string ActiveAbilityId { get; private set; }
     public string ActiveSummonUnitId { get; private set; }
+    public string InspectedRosterUnitId { get; private set; }
+    public int InspectedRosterSeat { get; private set; }
     public event System.Action<string> OnActiveAbilityChanged;
     public event System.Action TargetingChanged;
     public bool CanAct => _ctx.Dispatcher.Enabled && _ctx.Grid.CanPlayerAct(_ctx.Dispatcher.LocalSeat);
@@ -85,6 +87,17 @@ public class PlayerInputController : LoggableBehaviour
     public void OnAbilityActivate(Ability ability, GridSource source) => State.OnAbilityActivate(ability, source);
     public void OnPositionSelected(GridSource source) => State.OnPositionSelected(source);
     public void OnSummonUnitSelected(string unitId) => State.OnSummonUnitSelected(unitId);
+
+    public void InspectRosterUnit(string unitId, int seat)
+    {
+        if (string.IsNullOrEmpty(unitId)) return;
+        var toggleOff = InspectedRosterUnitId == unitId && InspectedRosterSeat == seat && ActiveSummonUnitId == null;
+        ResetToIdle();
+        if (toggleOff) return;
+        InspectedRosterUnitId = unitId;
+        InspectedRosterSeat = seat;
+        TargetingChanged?.Invoke();
+    }
 
     public void OnSummonUnitDropped(string unitId, GridPosition target)
     {
@@ -171,6 +184,8 @@ public class PlayerInputController : LoggableBehaviour
     public void TransitionTo(PlayerInputState next)
     {
         if (ReferenceEquals(State, next)) return;
+        InspectedRosterUnitId = null;
+        InspectedRosterSeat = 0;
         Log($"State: {State?.GetType().Name} → {next.GetType().Name}");
         State?.OnExit();
         State = next;

@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 70cd7777812c4e11aaea38de7c93fb02, type: 3}
   m_Name: UIPalette
   m_EditorClassIdentifier: Assembly-CSharp::UIPalette
+  _shared: {fileID: 11400000, guid: 4f8a2d93e1c64b7582a9d0e3c7f1b564, type: 2}
   _panelFace:
     serializedVersion: 2
     rgba: 2155905152
@@ -30,15 +31,3 @@ MonoBehaviour:
   _controlsLit:
     serializedVersion: 2
     rgba: 4278239487
-  _ally:
-    serializedVersion: 2
-    rgba: 4294938672
-  _neutral:
-    serializedVersion: 2
-    rgba: 4294926512
-  _enemy:
-    serializedVersion: 2
-    rgba: 4282135270
-  _captureCounter:
-    serializedVersion: 2
-    rgba: 4285571232

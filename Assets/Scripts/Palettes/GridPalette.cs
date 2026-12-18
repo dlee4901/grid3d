@@ -22,31 +22,45 @@ public class SelectableHighlights
 [CreateAssetMenu(fileName = "GridPalette", menuName = "Grid3D/Grid Palette")]
 public class GridPalette : ScriptableObject
 {
-    [Header("Tiles")]
+    [Header("Shared Colors")]
+    [SerializeField] private SharedPalette _shared;
+
+    [Header("Board Tiles & Capture Zone")]
     [SerializeField] private Color32 _tileFace = new(160, 160, 160, 255);
     [SerializeField] private Color32 _tileEdge = new(64, 64, 64, 255);
     [SerializeField, ColorUsage(false, true)] private Color _captureFace = new Color32(160, 160, 112, 255);
     [SerializeField, ColorUsage(false, true)] private Color _dangerFace = new(0.75f, 0.1f, 0.05f, 1f);
 
-    [Header("Highlights")]
+    [Header("Tile Selection & Ability Highlights")]
     [SerializeField] private HighlightGroup _positionSelected = new(new Color(4f, 4f, 4f, 1f));
     [SerializeField] private SelectableHighlights _selectable = new();
     [SerializeField] private HighlightGroup _confirmTarget = new(new Color(4f, 0f, 0f, 1f));
     [SerializeField] private HighlightGroup _effect = new(new Color(4f, 0.5f, 0.5f, 1f));
     [SerializeField] private float _effectRangeOffset = -2f;
 
-    [Header("Teams")]
-    [SerializeField] private Color _ally = new Color32(48, 144, 255, 255);
-    [SerializeField] private Color _neutral = new Color32(176, 96, 255, 255);
-    [SerializeField] private Color _enemy = new Color32(230, 50, 60, 255);
+    [Header("Team Edge Emission")]
     [SerializeField] private float _teamEdgeIntensity = 2f;
+
+    [Header("Unit Markers, Arrows & Preview")]
+    [SerializeField] private Color32 _facingOutline = new(255, 255, 255, 255);
+    [SerializeField] private Color32 _directionChevronBody = new(0, 0, 0, 255);
+    [SerializeField] private Color32 _directionChevronOutline = new(255, 255, 255, 255);
+    [SerializeField] private Color32 _shieldBar = new(64, 224, 255, 255);
+    [SerializeField] private Color32 _previewShadow = new(16, 16, 32, 128);
 
     public event Action Changed;
 
+    public SharedPalette Shared => _shared;
     public Color32 TileFace => _tileFace;
     public Color32 TileEdge => _tileEdge;
     public Color CaptureFace => _captureFace;
+    public Color32 CaptureOutline => _shared.Capture;
     public Color DangerFace => _dangerFace;
+    public Color32 FacingOutline => _facingOutline;
+    public Color32 DirectionChevronBody => _directionChevronBody;
+    public Color32 DirectionChevronOutline => _directionChevronOutline;
+    public Color32 ShieldBar => _shieldBar;
+    public Color32 PreviewShadow => _previewShadow;
 
     public Color EdgeEmissionFor(HighlightType type)
     {
@@ -79,7 +93,7 @@ public class GridPalette : ScriptableObject
     };
 
     public Color TeamColorForSide(int side, int viewerSide)
-        => side == 0 ? _neutral : side == viewerSide ? _ally : _enemy;
+        => _shared.TeamColorForSide(side, viewerSide);
 
     public Color TeamEdgeEmissionForSide(int side, int viewerSide)
     {
@@ -93,5 +107,25 @@ public class GridPalette : ScriptableObject
         return new Color(color.r * scale, color.g * scale, color.b * scale, 1f);
     }
 
-    private void OnValidate() => Changed?.Invoke();
+    private void OnEnable() => BindShared();
+
+    private void OnDisable()
+    {
+        if (_shared != null) _shared.Changed -= NotifyChanged;
+    }
+
+    private void OnValidate()
+    {
+        BindShared();
+        NotifyChanged();
+    }
+
+    private void BindShared()
+    {
+        if (_shared == null) return;
+        _shared.Changed -= NotifyChanged;
+        _shared.Changed += NotifyChanged;
+    }
+
+    private void NotifyChanged() => Changed?.Invoke();
 }

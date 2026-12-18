@@ -489,4 +489,4 @@ MonoBehaviour:
   _gridManager: {fileID: 0}
   _gridRenderer: {fileID: 2964121792516583410}
   _arrowMaterial: {fileID: 2100000, guid: 7d9e4f1a2c6b4e8d0a5f3b1c9e2d7a68, type: 2}
-  _arrowWidth: 0.12
+  _arrowWidth: 0.08

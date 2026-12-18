@@ -6,6 +6,7 @@ public sealed class Reaction
     public GridSelection Area { get; init; }
     public EffectTargeting EffectTarget { get; init; }
     public List<AbilityEffect> Effects { get; init; } = new();
+    public List<EffectStep> Steps { get; init; }
 }
 
 public sealed class ReactionInstance : ITriggered
@@ -19,6 +20,7 @@ public sealed class ReactionInstance : ITriggered
     public GridSelection Area => _reaction.Area;
     public EffectTargeting EffectTarget => _reaction.EffectTarget;
     public List<AbilityEffect> Effects => _reaction.Effects;
+    public List<EffectStep> Steps => _reaction.Steps;
 
     public static ITriggered OwnerOf(ITriggered triggered)
     {

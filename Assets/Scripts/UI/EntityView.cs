@@ -17,11 +17,9 @@ public class EntityView : StateView
     [SerializeField] private SquarePortrait _statusIconPrefab;
     [SerializeField] private PortraitElements _statusElements = PortraitElements.Counter;
     [SerializeField] private PortraitCorner _statusCounterCorner = PortraitCorner.BottomLeft;
-    [SerializeField] private Color _disabledTint = new(1f, 1f, 1f, 0.4f);
     [SerializeField] private TooltipStack _tooltips;
     [SerializeField] private bool _useTriggerSlots;
     [SerializeField] private int _maxAbilitySlots = 4;
-    [SerializeField] private Color32 _emptySlotTint = new Color32(255, 255, 255, 36);
     [SerializeField] private Sprite _moveIcon;
     [SerializeField] private Sprite _onMoveIcon;
     [SerializeField] private Sprite _onTurnEndIcon;
@@ -123,7 +121,7 @@ public class EntityView : StateView
             _summonUnitId = null;
             return;
         }
-        var summonUnitId = player.ActiveSummonUnitId;
+        var summonUnitId = player.ActiveSummonUnitId ?? player.InspectedRosterUnitId;
         if (summonUnitId == _summonUnitId) return;
         if (string.IsNullOrEmpty(summonUnitId))
         {
@@ -135,7 +133,8 @@ public class EntityView : StateView
             ClearMenu();
             return;
         }
-        var entity = _gridManager.GridState.Definition.CreateEntity(config, _gridManager.LocalSeat);
+        var seat = player.ActiveSummonUnitId != null ? _gridManager.LocalSeat : player.InspectedRosterSeat;
+        var entity = _gridManager.GridState.Definition.CreateEntity(config, seat);
         ShowDetached(entity);
         _summonUnitId = summonUnitId;
     }
@@ -302,7 +301,7 @@ public class EntityView : StateView
             var slot = Instantiate(_abilityIconPrefab, _container);
             slot.Configure(PortraitElements.None);
             slot.Init(null);
-            slot.SetImageColor(_emptySlotTint);
+            slot.SetImageColor(UIPalette.Active != null ? (Color)UIPalette.Active.EmptySlotTint : new Color(1f, 1f, 1f, 0.14f));
             slot.Button.enabled = false;
             _emptySlots.Add(slot);
         }
@@ -319,7 +318,7 @@ public class EntityView : StateView
         if (trigger != null)
         {
             if (trigger.On == GameEvent.Moved && _onMoveIcon != null) return _onMoveIcon;
-            if (trigger.On == GameEvent.TurnEnd && _onTurnEndIcon != null) return _onTurnEndIcon;
+            if (trigger.On is GameEvent.TurnStart or GameEvent.TurnEnd && _onTurnEndIcon != null) return _onTurnEndIcon;
             if (trigger.On == GameEvent.Died && _onDeathIcon != null) return _onDeathIcon;
             if (trigger.On is GameEvent.DamageDealt or GameEvent.DamageTaken or GameEvent.DamageBlocked or GameEvent.HealthReduced && _passiveIcon != null) return _passiveIcon;
             if (_specialIcon != null) return _specialIcon;
@@ -346,7 +345,8 @@ public class EntityView : StateView
     {
         if (shown.HasCounter) portrait.SetCount(shown.CounterFor(holder));
         portrait.SetCooldown(shown.Cooldown > 0 ? shown.Cooldown : null);
-        portrait.SetImageColor(castable || !shown.IsCastable ? Color.white : _disabledTint);
+        Color disabledTint = UIPalette.Active != null ? UIPalette.Active.DisabledTint : new Color32(255, 255, 255, 128);
+        portrait.SetImageColor(castable || !shown.IsCastable ? Color.white : disabledTint);
     }
 
     private void RenderStatuses(Entity shown)

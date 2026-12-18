@@ -5,6 +5,16 @@ public class AbilitySelectedState : AbilityInputState
     public AbilitySelectedState(PlayerInputContext ctx, Ability ability, GridSource source, List<GridPosition> targets = null)
         : base(ctx, ability, source, targets) {}
 
+    public override void OnEnter()
+    {
+        if (Traceable && Targets.Count == 0)
+        {
+            Show(Targets, null, MovePath.NextSteps(Source, Ability, Selectable, new List<GridPosition>()));
+            return;
+        }
+        base.OnEnter();
+    }
+
     protected override void OnTargetSelected(GridPosition position)
     {
         if (IsDuplicate(position))

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 public sealed class BoulderEffect : AbilityEffect
 {
@@ -13,13 +14,30 @@ public sealed class BoulderEffect : AbilityEffect
 
     public BoulderEffect() => Relation = Occupant.Any;
 
+    public void CollectPreview(GridSource origin, HashSet<GridPosition> tiles, List<(GridPosition From, GridPosition To)> previewLines = null)
+    {
+        if (origin.Entity == null) return;
+        var (dx, dy) = GridUtil.OffsetOf(origin.Entity.Facing);
+        var state = origin.Grid;
+        GridPosition? last = null;
+        for (var i = 1; i <= Range; i++)
+        {
+            var next = new GridPosition(state, (origin.Position.Dim2.x + dx * i, origin.Position.Dim2.y + dy * i));
+            if (!next.IsValid()) break;
+            tiles.Add(next);
+            last = next;
+            if (state.TryGetEntity(next, out var hit) && hit.Uid != origin.Entity.Uid) break;
+        }
+        if (last.HasValue && previewLines != null) previewLines.Add((origin.Position, last.Value));
+    }
+
     internal override void Apply(in EffectContext ctx)
     {
         if (ctx.Source == null) return;
         var origin = ctx.Origin.Position;
         var (dx, dy) = Direction(ctx, origin);
         if (dx == 0 && dy == 0) return;
-        var hitDirection = DirectionOf(dx, dy);
+        var hitDirection = GridUtil.DirectionOf(dx, dy);
 
         GridPosition? stopEmpty = null;
         GridPosition? spawnPos = null;
@@ -29,12 +47,18 @@ public sealed class BoulderEffect : AbilityEffect
             if (!next.IsValid()) break;
             if (ctx.State.TryGetEntity(next, out var hit))
             {
-                var damageEffect = new DamageEffect { Amount = Damage };
+                var damageEffect = new DamageEffect
+                {
+                    Amount = Damage
+                };
                 damageEffect.Apply(ctx.At(next, hit, i, hitDirection));
                 var pushDist = Push.Eval(ctx);
-                if (pushDist > 0 && ctx.State.GetEntity(next) == hit)
+                if (pushDist > 0 && ctx.State.IsOnBoard(hit))
                 {
-                    var pushEffect = new PushEffect { Distance = pushDist };
+                    var pushEffect = new PushEffect
+                    {
+                        Distance = pushDist
+                    };
                     pushEffect.Apply(ctx.At(next, hit, i, hitDirection));
                 }
                 spawnPos = ctx.State.IsTraversable(next) ? next : stopEmpty;
@@ -52,30 +76,11 @@ public sealed class BoulderEffect : AbilityEffect
         if (ctx.State.SetEntityPosition(spawnPos.Value, entity)) ctx.State.MarkActed(entity, false);
     }
 
-    private static GridDirection? DirectionOf(int dx, int dy)
-    {
-        if (dx == 0 && dy > 0) return GridDirection.North;
-        if (dx > 0 && dy > 0) return GridDirection.NorthEast;
-        if (dx > 0 && dy == 0) return GridDirection.East;
-        if (dx > 0 && dy < 0) return GridDirection.SouthEast;
-        if (dx == 0 && dy < 0) return GridDirection.South;
-        if (dx < 0 && dy < 0) return GridDirection.SouthWest;
-        if (dx < 0 && dy == 0) return GridDirection.West;
-        if (dx < 0 && dy > 0) return GridDirection.NorthWest;
-        return null;
-    }
-
     private static (int dx, int dy) Direction(in EffectContext ctx, GridPosition origin)
     {
         var dx = Math.Sign(ctx.Position.Dim2.x - origin.Dim2.x);
         var dy = Math.Sign(ctx.Position.Dim2.y - origin.Dim2.y);
         if (dx != 0 || dy != 0) return (dx, dy);
-        return ctx.Source.Facing switch
-        {
-            GridDirectionFacing.North => (0, 1),
-            GridDirectionFacing.East => (1, 0),
-            GridDirectionFacing.South => (0, -1),
-            _ => (-1, 0)
-        };
+        return GridUtil.OffsetOf(ctx.Source.Facing);
     }
 }

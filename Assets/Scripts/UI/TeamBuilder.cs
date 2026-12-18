@@ -504,10 +504,20 @@ public class TeamBuilder : LoggableBehaviour
         }
     }
 
+    private int ActiveTeamListCapacity() => Mathf.Max(1, _map != null && _map.ActiveRosterSize > 0 ? _map.ActiveRosterSize : _teamListColumnCapacity);
+
+    private int BackupColumnCapacity() => Mathf.Max(1, _teamListColumnCapacity);
+
+    private int ColumnStartIndex(int column) => column <= 0 ? 0 : ActiveTeamListCapacity() + (column - 1) * BackupColumnCapacity();
+
+    private int ColumnCapacity(int column) => column <= 0 ? ActiveTeamListCapacity() : BackupColumnCapacity();
+
     private int TeamListColumnOf(int index)
     {
         if (_teamListColumns.Count <= 1) return 0;
-        return index / Mathf.Max(1, _teamListColumnCapacity);
+        var activeCap = ActiveTeamListCapacity();
+        if (index < activeCap) return 0;
+        return 1 + (index - activeCap) / BackupColumnCapacity();
     }
 
     private SquarePortrait TeamListCardAt(int index)
@@ -519,18 +529,16 @@ public class TeamBuilder : LoggableBehaviour
             if (index >= mainCards.Count) return null;
             return mainCards[index];
         }
-        var capacity = Mathf.Max(1, _teamListColumnCapacity);
-        var col = index / capacity;
-        var slot = index % capacity;
+        var col = TeamListColumnOf(index);
+        var slot = index - ColumnStartIndex(col);
         if (col < 0 || col >= _teamListColumns.Count) return null;
         var cards = _teamListColumns[col].Cards;
-        if (slot >= cards.Count) return null;
+        if (slot < 0 || slot >= cards.Count) return null;
         return cards[slot];
     }
 
     private int TeamListDropIndex(int fromIndex, Vector2 screenPoint)
     {
-        var capacity = Mathf.Max(1, _teamListColumnCapacity);
         var targetColumn = 0;
         for (var c = 1; c < _teamListColumns.Count; c++)
         {
@@ -541,7 +549,7 @@ public class TeamBuilder : LoggableBehaviour
             break;
         }
         var cards = _teamListColumns[targetColumn].Cards;
-        var baseIndex = Mathf.Min(targetColumn * capacity, _units.Count);
+        var baseIndex = Mathf.Min(ColumnStartIndex(targetColumn), _units.Count);
         var targetIndex = baseIndex;
         var corners = new Vector3[4];
         for (var i = 0; i < cards.Count; i++)
@@ -719,15 +727,14 @@ public class TeamBuilder : LoggableBehaviour
     private void UpdatePortalAssignments(int fromIndex)
     {
         if (_teamListColumns.Count <= 1 || _dragPreviewIndex < 0 || fromIndex < 0) return;
-        var capacity = Mathf.Max(1, _teamListColumnCapacity);
-        var fromCol = fromIndex / capacity;
-        var toCol = _dragPreviewIndex / capacity;
+        var fromCol = TeamListColumnOf(fromIndex);
+        var toCol = TeamListColumnOf(_dragPreviewIndex);
         if (fromCol == toCol) return;
         if (_dragPreviewIndex > fromIndex)
         {
             for (var b = fromCol; b < toCol; b++)
             {
-                var sourceIndex = (b + 1) * capacity;
+                var sourceIndex = ColumnStartIndex(b + 1);
                 var targetIndex = sourceIndex - 1;
                 if (sourceIndex >= _units.Count) continue;
                 AssignPortal(b, sourceIndex, targetIndex, _units[sourceIndex]);
@@ -736,7 +743,7 @@ public class TeamBuilder : LoggableBehaviour
         }
         for (var b = toCol; b < fromCol; b++)
         {
-            var sourceIndex = (b + 1) * capacity - 1;
+            var sourceIndex = ColumnStartIndex(b + 1) - 1;
             var targetIndex = sourceIndex + 1;
             if (sourceIndex >= _units.Count || targetIndex >= _units.Count) continue;
             AssignPortal(b, sourceIndex, targetIndex, _units[sourceIndex]);
@@ -1559,15 +1566,25 @@ public class TeamBuilder : LoggableBehaviour
         RefreshTeamOptions();
     }
 
+    private void ResizeTeamListRail(int slots)
+    {
+        if (_teamListContainer is not GridLayoutGroup grid || _teamListContainer.transform.parent is not RectTransform rail) return;
+        var count = Mathf.Max(1, slots);
+        var height = grid.padding.top + grid.padding.bottom + count * grid.cellSize.y + (count - 1) * grid.spacing.y;
+        var size = rail.sizeDelta;
+        if (!Mathf.Approximately(size.y, height)) rail.sizeDelta = new Vector2(size.x, height);
+    }
+
     private void RefreshTeamList()
     {
         if (_teamListColumns.Count == 0) return;
+        var activeCap = ActiveTeamListCapacity();
+        ResizeTeamListRail(activeCap);
         var teamColor = Color.white;
         if (_uiPalette != null)
         {
             teamColor = _uiPalette.TeamColorForSide(_map.SideOf(_side), _gridManager.ViewerSide);
         }
-        var capacity = Mathf.Max(1, _teamListColumnCapacity);
         if (_teamListOverflowPanel == null || _teamListOverflowContainer == null)
         {
             _activeOverflowColumns = 0;
@@ -1577,14 +1594,16 @@ public class TeamBuilder : LoggableBehaviour
             ApplyTeamListExpandState();
             return;
         }
-        var totalColumns = Mathf.Max(1, (_units.Count + capacity - 1) / capacity);
+        var backupCap = BackupColumnCapacity();
+        var overflowCount = Mathf.Max(0, _units.Count - activeCap);
+        var overflowColumns = overflowCount > 0 ? (overflowCount + backupCap - 1) / backupCap : 0;
+        var totalColumns = 1 + overflowColumns;
         EnsureTeamListColumns(totalColumns);
-        var overflowCount = Mathf.Max(0, _units.Count - capacity);
-        _activeOverflowColumns = overflowCount > 0 ? totalColumns - 1 : 0;
+        _activeOverflowColumns = overflowColumns;
         for (var c = 0; c < _teamListColumns.Count; c++)
         {
-            var startIndex = c * capacity;
-            var count = Mathf.Clamp(_units.Count - startIndex, 0, capacity);
+            var startIndex = ColumnStartIndex(c);
+            var count = Mathf.Clamp(_units.Count - startIndex, 0, ColumnCapacity(c));
             RenderTeamListColumn(_teamListColumns[c], c, startIndex, count, teamColor);
         }
         if (overflowCount > 0 && _units.Count > _previousTeamCount) _teamListExpanded = true;
@@ -1611,7 +1630,7 @@ public class TeamBuilder : LoggableBehaviour
             card.Button.HoldTime = _unitCardHoldTime;
             var cardColumn = columnIndex;
             var cardSlot = slotIndex;
-            card.Button.OnHoldTriggered += () => HoldTeamListCard(cardColumn * Mathf.Max(1, _teamListColumnCapacity) + cardSlot);
+            card.Button.OnHoldTriggered += () => HoldTeamListCard(ColumnStartIndex(cardColumn) + cardSlot);
             cards.Add(card);
         }
         for (var i = 0; i < cards.Count; i++)

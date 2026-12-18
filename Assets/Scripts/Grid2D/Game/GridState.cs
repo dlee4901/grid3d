@@ -42,8 +42,10 @@ public sealed class GridState
     private readonly TeamData[] _loadedTeams;
     private readonly List<string>[] _rosters;
     private readonly List<EntityMove> _moves = new();
+    private readonly Dictionary<int, GridDirection?> _hitDirections = new();
 
     public IReadOnlyList<EntityMove> Moves => _moves;
+    public GridDirection? HitDirectionOf(int uid) => _hitDirections.TryGetValue(uid, out var direction) ? direction : null;
 
     private int PlayerSlots => Definition.PlayerCount + 1;
 
@@ -101,10 +103,7 @@ public sealed class GridState
         var points = 1;
         foreach (var index in Definition.BonusActionSquares)
         {
-            var entity = _entities[index];
-            if (entity == null) continue;
-            if (entity.TryGetComponent<ControlComponent>(out var control) && control.PlayerController == player)
-                points++;
+            if (IsOwnedBy(_entities[index], player)) points++;
         }
         return points;
     }
@@ -150,8 +149,7 @@ public sealed class GridState
         for (var i = 0; i < _entities.Length; i++)
         {
             var entity = _entities[i];
-            if (entity == null) continue;
-            if (!entity.TryGetComponent<ControlComponent>(out var control) || control.PlayerController != player) continue;
+            if (!IsOwnedBy(entity, player)) continue;
             RemoveEntity(entity.Position);
         }
         _rosters[player].Clear();
@@ -192,7 +190,7 @@ public sealed class GridState
     public bool CanSummon(int player, string unitId, GridPosition position, GridDirectionFacing facing)
     {
         if (!CanSummon(player, unitId, position)) return false;
-        return DirectionTargeting.IsValidFacing(position, facing);
+        return facing == Definition.FacingOf(player) || DirectionTargeting.IsValidFacing(position, facing);
     }
 
     public bool CanSummonAny(int player)
@@ -257,18 +255,32 @@ public sealed class GridState
         var positions = new HashSet<GridPosition>();
         foreach (var entity in ResolutionOrder.Entities)
         {
-            if (GetEntity(entity.Position) != entity) continue;
+            if (!IsOnBoard(entity)) continue;
             if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) continue;
             var origin = new GridSource(this, entity.Position, entity);
             foreach (var ability in abilities.List)
             {
                 var isWindup = ability.IsWindingUp;
+                var isActiveTurnStart = ability.Trigger != null
+                    && ability.Trigger.On == GameEvent.TurnStart
+                    && !ability.Locked
+                    && ability.Cooldown == 0;
+                var isInactiveTurnStart = includeTurnEnd
+                    && ability.Trigger != null
+                    && ability.Trigger.On == GameEvent.TurnStart
+                    && !ability.Locked
+                    && ability.Cooldown > 0;
                 var isTurnEnd = includeTurnEnd
                     && ability.Trigger != null
                     && ability.Trigger.On == GameEvent.TurnEnd
                     && !ability.Locked
                     && ability.Cooldown == 0;
-                if (!isWindup && !isTurnEnd) continue;
+                if (!isWindup && !isActiveTurnStart && !isInactiveTurnStart && !isTurnEnd) continue;
+                if (ability.Steps is { Count: > 0 })
+                {
+                    EffectResolver.CollectStepPositions(origin, ability.Steps, 0, positions);
+                    continue;
+                }
                 GridSteps steps;
                 if (ability.EffectTarget != null) steps = ability.EffectTarget.Resolve(origin);
                 else if (ability.Area != null) steps = ability.Area.GetGridSteps(origin);
@@ -291,7 +303,7 @@ public sealed class GridState
     {
         if (_rosters[player].Count > 0) return true;
         foreach (var entity in _entities)
-            if (entity != null && entity.TryGetComponent<ControlComponent>(out var control) && control.PlayerController == player) return true;
+            if (IsOwnedBy(entity, player)) return true;
         return false;
     }
 
@@ -337,7 +349,7 @@ public sealed class GridState
         TickCooldowns(ActivePlayer);
         TickWindups(ActivePlayer);
         foreach (var entity in ResolutionOrder.Entities)
-            if (entity.TryGetComponent<ControlComponent>(out var control) && control.PlayerController == ActivePlayer)
+            if (IsOwnedBy(entity, ActivePlayer))
                 Triggers.Emit(new TriggerEvent(GameEvent.TurnEnd, entity));
         Triggers.Resolve();
         ApplyTurnEndTerrain(ActivePlayer);
@@ -354,19 +366,26 @@ public sealed class GridState
         var entities = new List<Entity>(ResolutionOrder.Entities);
         foreach (var entity in entities)
         {
-            if (GetEntity(entity.Position) != entity) continue;
-            if (!entity.TryGetComponent<ControlComponent>(out var control) || control.PlayerController != player) continue;
+            if (!IsOnBoard(entity)) continue;
+            if (!IsOwnedBy(entity, player)) continue;
             if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) continue;
             foreach (var ability in abilities.List)
             {
                 if (!ability.IsWindingUp) continue;
                 if (!ability.TickWindup()) continue;
-                if (GetEntity(entity.Position) != entity) break;
+                if (!IsOnBoard(entity)) break;
                 var origin = new GridSource(this, entity.Position, entity);
+                var ctx = new EffectContext(origin, null, ability, null);
+                if (ability.Steps is { Count: > 0 })
+                {
+                    if (ability.Config.Cooldown > 0) ability.RecordCast();
+                    EffectResolver.RunSteps(ctx, ability.Steps);
+                    Triggers.Resolve();
+                    continue;
+                }
                 GridSteps steps;
-                EffectTargeting resolvedTarget = null;
                 if (ability.EffectTarget != null)
-                    resolvedTarget = ability.EffectTarget.ResolveTarget(origin, out steps);
+                    steps = ability.EffectTarget.ResolveSteps(ctx);
                 else if (ability.Area != null)
                     steps = ability.Area.GetGridSteps(origin);
                 else
@@ -374,9 +393,9 @@ public sealed class GridState
                     steps = new GridSteps();
                     steps.Add(new GridStep(entity.Position, GridDirection.All, 0));
                 }
-                var ctx = new EffectContext(origin, null, ability, null);
                 if (ability.Config.Cooldown > 0) ability.RecordCast();
-                EffectResolver.Run(ctx, resolvedTarget, steps, ability.Effects);
+                if (ability.EffectTarget is SeekTargeting seek) seek.FaceTarget(origin);
+                EffectResolver.Run(ctx, ability.EffectTarget, steps, ability.Effects);
                 Triggers.Resolve();
             }
         }
@@ -403,7 +422,7 @@ public sealed class GridState
         foreach (var entity in entities)
         {
             if (!Definition.IsCaptureZone(entity.Position)) continue;
-            if (!entity.TryGetComponent<ControlComponent>(out var control) || control.PlayerController != player) continue;
+            if (!IsOwnedBy(entity, player)) continue;
             ResolutionOrder.MoveToFront(entity);
         }
     }
@@ -418,6 +437,12 @@ public sealed class GridState
         _usedAbilityThisTurn.Clear();
         _turnUsedAbility = false;
         TickCapture();
+        if (IsGameOver) return;
+        foreach (var entity in ResolutionOrder.Entities)
+            if (IsOwnedBy(entity, ActivePlayer))
+                Triggers.Emit(new TriggerEvent(GameEvent.TurnStart, entity));
+        Triggers.Resolve();
+        CheckEliminations();
     }
 
     public int GetCaptureHold(int player) => player < 1 || player > Definition.PlayerCount ? 0 : _captureHolds[player];
@@ -542,8 +567,8 @@ public sealed class GridState
         var entities = new List<Entity>(ResolutionOrder.Entities);
         foreach (var entity in entities)
         {
-            if (GetEntity(entity.Position) != entity) continue;
-            if (!entity.TryGetComponent<ControlComponent>(out var control) || control.PlayerController != player) continue;
+            if (!IsOnBoard(entity)) continue;
+            if (!IsOwnedBy(entity, player)) continue;
             var terrain = _terrain[entity.Position.Dim1];
             if (!IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config) || !config.AppliesOnTurnEnd) continue;
             ApplyTerrainEffects(config, entity.Position, terrain);
@@ -579,9 +604,7 @@ public sealed class GridState
         for (var i = 0; i < _entities.Length; i++)
         {
             var entity = _entities[i];
-            if (entity == null) continue;
-            if (!entity.TryGetComponent<ControlComponent>(out var control) 
-                || control.PlayerController != player) continue;
+            if (!IsOwnedBy(entity, player)) continue;
             if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) continue;
             foreach (var ability in abilities.List) ability.TurnUpdate();
         }
@@ -690,6 +713,18 @@ public sealed class GridState
         return position.IsValid() ? _entities[position.Dim1] : null;
     }
 
+    public bool IsOnBoard(Entity entity)
+    {
+        return entity != null && GetEntity(entity.Position) == entity;
+    }
+
+    public bool IsOwnedBy(Entity entity, int player)
+    {
+        return entity != null
+            && entity.TryGetComponent<ControlComponent>(out var control)
+            && control.PlayerController == player;
+    }
+
     public Entity GetEntityByUid(int uid)
     {
         foreach (var entity in _entities)
@@ -746,11 +781,10 @@ public sealed class GridState
     {
         var queue = new Queue<GridPosition>();
         queue.Enqueue(start);
-        var offsets = new[] { (0, 1), (1, 0), (0, -1), (-1, 0) };
         while (queue.Count > 0)
         {
             var current = queue.Dequeue();
-            foreach (var (dx, dy) in offsets)
+            foreach (var (dx, dy) in GridUtil.OrthogonalOffsets)
             {
                 var next = new GridPosition(this, (current.Dim2.x + dx, current.Dim2.y + dy));
                 if (!next.IsValid() || _terrain[next.Dim1] != TerrainType.Thorns) continue;
@@ -851,10 +885,7 @@ public sealed class GridState
     public bool IsControllable(GridPosition position, int player)
     {
         if (!position.IsValid()) return false;
-        var entity = _entities[position.Dim1];
-        if (entity == null) return false;
-        if (!entity.TryGetComponent<ControlComponent>(out var control)) return false;
-        return control.PlayerController == player;
+        return IsOwnedBy(_entities[position.Dim1], player);
     }
 
     public bool IsAvailable(GridPosition position, int player)
@@ -868,21 +899,12 @@ public sealed class GridState
         if (Definition.RosterMode && ActionPoints < 1) return false;
         if (_acted.Contains(entity.Uid)) return false;
         if (_moveOnly.Contains(entity.Uid) && !ability.HasMoveEffect) return false;
-        if (HasLockingStatus(entity, ability)) return false;
+        var locked = ability.HasMoveEffect
+            ? StatusComponent.IsMoveLocked(entity)
+            : StatusComponent.IsActLocked(entity);
+        if (locked) return false;
         if (!ability.IsCastable || ability.Locked || ability.Cooldown != 0) return false;
         return ability.HasTarget(new GridSource(this, entity.Position, entity));
-    }
-
-    private static bool HasLockingStatus(Entity entity, Ability ability)
-    {
-        if (!entity.TryGetComponent<StatusComponent>(out var statuses)) return false;
-        var moves = ability.HasMoveEffect;
-        foreach (var status in statuses.Statuses)
-        {
-            if (status.Config.PreventsAct) return true;
-            if (moves && status.Config.PreventsMove) return true;
-        }
-        return false;
     }
 
     public bool HasCastableAbility(Entity entity, int player)
@@ -917,7 +939,13 @@ public sealed class GridState
         return true;
     }
     
-    internal void ClearMoves() => _moves.Clear();
+    internal void ClearMoves()
+    {
+        _moves.Clear();
+        _hitDirections.Clear();
+    }
+
+    internal void RecordHit(int uid, GridDirection? direction) => _hitDirections[uid] = direction;
 
     internal bool ChangeEntityPosition(GridPosition startPosition, GridPosition targetPosition, bool teleport = false, bool flying = false,
                                        IReadOnlyList<GridPosition> passedThrough = null, bool forced = false, GridPosition? forceSource = null)
@@ -988,7 +1016,7 @@ public sealed class GridState
             }
         var expired = statuses.Apply(config, amount, param);
         RefreshAuras();
-        if (!expired || config.OnExpire.Count == 0 || GetEntity(holder.Position) != holder) return;
+        if (!expired || config.OnExpire.Count == 0 || !IsOnBoard(holder)) return;
         var steps = new GridSteps();
         steps.Add(new GridStep(holder.Position, GridDirection.All, 0));
         EffectResolver.Run(new EffectContext(new GridSource(this, holder.Position, holder), null), steps, config.OnExpire);

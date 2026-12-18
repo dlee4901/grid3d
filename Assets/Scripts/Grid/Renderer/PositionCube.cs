@@ -122,7 +122,7 @@ public class PositionCube : LoggableBehaviour
         {
             topColor = _palette.TeamColorForSide(_captureSide, _viewerSide);
         }
-        else if (_captureZone || _spawnSquare)
+        else if (_spawnSquare)
         {
             topColor = _palette.CaptureFace;
         }

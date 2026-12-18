@@ -12474,7 +12474,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 16, y: -112}
-  m_SizeDelta: {x: 144, y: 656}
+  m_SizeDelta: {x: 144, y: 400}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &9200000000000000110
 GameObject:

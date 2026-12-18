@@ -32,8 +32,6 @@ public class MultiplayerMenu : LoggableBehaviour
     [SerializeField] private TeamRow[] _teamRows;
     [SerializeField] private InteractableUI _startButton;
     [SerializeField] private UIPalette _uiPalette;
-    [SerializeField] private Color32 _selectedColor = new(255, 255, 255, 255);
-    [SerializeField] private Color32 _unselectedColor = new(255, 255, 255, 96);
 
     private static bool _online;
     private static string _mapId;
@@ -229,7 +227,7 @@ public class MultiplayerMenu : LoggableBehaviour
 
     private void Tint(InteractableUI button, bool selected)
     {
-        button.GetComponentInChildren<TMP_Text>().color = selected ? _selectedColor : _unselectedColor;
+        button.GetComponentInChildren<TMP_Text>().color = selected ? _uiPalette.SelectedText : _uiPalette.UnselectedText;
     }
 
     private void CreateTeam()

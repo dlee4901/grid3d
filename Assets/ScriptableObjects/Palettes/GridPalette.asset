@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a7c91e45b2d4f8ab6c1d0e29f4a7b53, type: 3}
   m_Name: GridPalette
   m_EditorClassIdentifier: Assembly-CSharp::GridPalette
+  _shared: {fileID: 11400000, guid: 4f8a2d93e1c64b7582a9d0e3c7f1b564, type: 2}
   _tileFace:
     serializedVersion: 2
     rgba: 4288716960
@@ -29,7 +30,4 @@ MonoBehaviour:
     Color: {r: 2.9960787, g: 0, b: 0, a: 1}
   _effect:
     Color: {r: 2.9960787, g: 0.37597865, b: 0.37597865, a: 1}
-  _ally: {r: 0.18823528, g: 0.5647059, b: 1, a: 1}
-  _neutral: {r: 0.6901961, g: 0.3764706, b: 1, a: 1}
-  _enemy: {r: 0.9019608, g: 0.19607843, b: 0.23529412, a: 1}
   _teamEdgeIntensity: 2

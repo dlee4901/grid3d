@@ -1,54 +1,132 @@
 using System.Collections.Generic;
+using System.Linq;
+
+public sealed class EffectStep
+{
+    public EffectTargeting Target { get; init; }
+    public List<AbilityEffect> Effects { get; init; }
+    public bool FromPrevious { get; init; }
+
+    public static void CollectPositions(GridSource origin, IReadOnlyList<EffectStep> steps, int eventDistance, HashSet<GridPosition> positions)
+    {
+        EffectResolver.CollectStepPositions(origin, steps, eventDistance, positions);
+    }
+
+    public static void CollectPreview(GridSource origin, IReadOnlyList<EffectStep> steps, int eventDistance,
+                                      HashSet<GridPosition> rangeTiles, HashSet<GridPosition> effectTiles,
+                                      List<(GridPosition From, GridPosition To)> previewLines)
+    {
+        EffectResolver.CollectStepPreview(origin, steps, eventDistance, rangeTiles, effectTiles, previewLines);
+    }
+}
 
 public abstract class EffectTargeting
 {
-    public abstract GridSteps Resolve(GridSource origin);
+    public virtual bool IsAreaDamage => false;
 
-    public GridSteps Resolve(GridSource origin, int distanceBonus)
+    public GridSteps Resolve(GridSource origin, int eventDistance = 0)
     {
-        ResolveTarget(origin, out var steps, distanceBonus);
-        return steps;
+        var evt = eventDistance > 0 ? new TriggerEvent(GameEvent.Moved, origin.Entity, distance: eventDistance) : null;
+        return ResolveSteps(new EffectContext(origin, null, null, evt));
     }
 
-    internal virtual EffectTargeting ResolveTarget(GridSource origin, out GridSteps steps, int distanceBonus = 0)
-    {
-        steps = Resolve(origin);
-        return this;
-    }
-}
+    internal abstract GridSteps ResolveSteps(in EffectContext ctx);
 
-public sealed class AreaTargeting : EffectTargeting
-{
-    public GridSelection Shape { get; init; }
-
-    public override GridSteps Resolve(GridSource origin)
+    internal virtual List<GridPosition> GetAnchorPositions(in EffectContext ctx, GridSteps steps)
     {
-        if (Shape == null) return new GridSteps();
-        return Shape.GetGridSteps(origin);
+        var positions = new List<GridPosition>();
+        foreach (var position in steps.GetPositions()) positions.Add(position);
+        return positions;
     }
 }
 
-public sealed class ProjectileTargeting : EffectTargeting
+public sealed class ShapeTargeting : EffectTargeting
 {
     public GridSelection Shape { get; init; }
+    public bool? IsArea { get; init; }
     public int MaxHits { get; init; }
-    public bool ScaleToEventDistance { get; init; }
+    public Occupant HitFilter { get; init; } = Occupant.Units & ~Occupant.Self;
+    public Value DistanceBonus { get; init; }
 
-    public override GridSteps Resolve(GridSource origin)
+    public override bool IsAreaDamage => IsArea ?? IsNonLinear(Shape);
+    public bool DrawsProjectileLines => !IsAreaDamage && HasSingleLaneRay(Shape, MaxHits, DistanceBonus != null);
+
+    public bool MatchesHit(Entity source, Entity target)
     {
-        if (Shape == null) return new GridSteps();
-        return Shape.GetGridSteps(origin);
+        if (target == null) return false;
+        return (HitFilter & Occupants.Of(source, target)) != 0;
     }
 
-    internal override EffectTargeting ResolveTarget(GridSource origin, out GridSteps steps, int distanceBonus = 0)
+    public void AddPreviewLines(GridSource origin, GridSteps steps, List<(GridPosition From, GridPosition To)> previewLines)
     {
-        if (Shape == null)
+        foreach (var end in RayEndpoints(origin, steps))
         {
-            steps = new GridSteps();
-            return this;
+            if (!end.Equals(origin.Position)) previewLines.Add((origin.Position, end));
         }
-        steps = ScaleToEventDistance ? Shape.GetGridSteps(origin, distanceBonus) : Shape.GetGridSteps(origin);
-        return this;
+    }
+
+    internal override GridSteps ResolveSteps(in EffectContext ctx)
+    {
+        if (Shape == null) return new GridSteps();
+        var bonus = DistanceBonus != null ? DistanceBonus.Eval(ctx) : 0;
+        return Shape.GetGridSteps(ctx.Origin, bonus);
+    }
+
+    internal override List<GridPosition> GetAnchorPositions(in EffectContext ctx, GridSteps steps)
+    {
+        if (IsAreaDamage) return base.GetAnchorPositions(ctx, steps);
+        return RayEndpoints(ctx.Origin, steps);
+    }
+
+    private List<GridPosition> RayEndpoints(GridSource origin, GridSteps steps)
+    {
+        var endpoints = new List<GridPosition>();
+        var state = origin.Grid;
+        var source = origin.Entity;
+        for (var group = 0; group < steps.GroupCount; group++)
+        {
+            foreach (var ray in steps.GetSteps(group).GroupBy(step => step.Direction))
+            {
+                GridPosition? end = null;
+                var hits = 0;
+                foreach (var step in ray.OrderBy(step => step.Distance))
+                {
+                    end = step.Position;
+                    if (MaxHits > 0 && state.TryGetEntity(step.Position, out var hit) && MatchesHit(source, hit))
+                    {
+                        hits++;
+                        if (hits >= MaxHits) break;
+                    }
+                }
+                if (end.HasValue) endpoints.Add(end.Value);
+            }
+        }
+        return endpoints;
+    }
+
+    private static bool IsNonLinear(GridSelection shape)
+    {
+        if (shape == null || shape.Traversals == null || shape.Traversals.Count == 0) return true;
+        for (var i = 0; i < shape.Traversals.Count; i++)
+        {
+            for (var current = shape.Traversals[i]; current != null; current = current.Chain)
+            {
+                if (!current.Linear) return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasSingleLaneRay(GridSelection shape, int maxHits, bool hasDistanceBonus)
+    {
+        if (shape == null || shape.Traversals == null) return false;
+        for (var i = 0; i < shape.Traversals.Count; i++)
+        {
+            var traversal = shape.Traversals[i];
+            if (traversal.StartWidth > 0) continue;
+            if (maxHits > 0 || traversal.MaxDistance > 1 || hasDistanceBonus) return true;
+        }
+        return false;
     }
 }
 
@@ -59,32 +137,44 @@ public sealed class SeekTargeting : EffectTargeting
     public GridSelection Range { get; init; }
     public Occupant Filter { get; init; } = Occupant.Enemy;
     public SeekRule Rule { get; init; } = SeekRule.LowestHealth;
-    public EffectTargeting Impact { get; init; }
 
-    public override GridSteps Resolve(GridSource origin)
+    internal override GridSteps ResolveSteps(in EffectContext ctx)
     {
-        ResolveTarget(origin, out var steps);
+        var steps = new GridSteps();
+        var picked = Pick(ctx.Origin);
+        if (picked != null) steps.Add(new GridStep(picked.Position, GridDirection.All, 0));
         return steps;
     }
 
-    internal override EffectTargeting ResolveTarget(GridSource origin, out GridSteps steps, int distanceBonus = 0)
+    internal void FaceTarget(GridSource origin)
     {
+        if (!origin.Grid.IsOnBoard(origin.Entity)) return;
         var picked = Pick(origin);
-        if (picked == null)
-        {
-            steps = new GridSteps();
-            return this;
-        }
-        if (Impact != null)
-        {
-            return Impact.ResolveTarget(new GridSource(origin.Grid, picked.Position, origin.Entity), out steps, distanceBonus);
-        }
-        steps = new GridSteps();
-        steps.Add(new GridStep(picked.Position, GridDirection.All, 0));
-        return this;
+        if (picked == null) return;
+        origin.Entity.SetFacing(ClosestOrthogonalFacing(origin.Position, picked.Position, origin.Entity.Facing));
     }
 
-    private Entity Pick(GridSource origin)
+    public static GridDirectionFacing ClosestOrthogonalFacing(GridPosition from, GridPosition to, GridDirectionFacing current)
+    {
+        var dx = to.Dim2.x - from.Dim2.x;
+        var dy = to.Dim2.y - from.Dim2.y;
+        if (dx == 0 && dy == 0) return current;
+        var ax = System.Math.Abs(dx);
+        var ay = System.Math.Abs(dy);
+        if (ax > ay) return dx > 0 ? GridDirectionFacing.East : GridDirectionFacing.West;
+        if (ay > ax) return dy > 0 ? GridDirectionFacing.North : GridDirectionFacing.South;
+        var horiz = dx > 0 ? GridDirectionFacing.East : GridDirectionFacing.West;
+        var vert = dy > 0 ? GridDirectionFacing.North : GridDirectionFacing.South;
+        return TurnSteps(current, vert) <= TurnSteps(current, horiz) ? vert : horiz;
+    }
+
+    private static int TurnSteps(GridDirectionFacing a, GridDirectionFacing b)
+    {
+        var diff = System.Math.Abs((int)a - (int)b);
+        return diff > 2 ? 4 - diff : diff;
+    }
+
+    public Entity Pick(GridSource origin)
     {
         if (Range == null) return null;
         var candidates = Range.GetGridSteps(origin);

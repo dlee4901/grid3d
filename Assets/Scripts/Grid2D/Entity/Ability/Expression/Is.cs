@@ -34,14 +34,8 @@ public static class Is
     {
         if (ctx.Target == null || ctx.Source == null) return false;
         var (x, y) = ctx.Target.Position.Dim2;
-        var behind = ctx.Target.Facing switch
-        {
-            GridDirectionFacing.North => (x, y - 1),
-            GridDirectionFacing.East => (x - 1, y),
-            GridDirectionFacing.South => (x, y + 1),
-            _ => (x + 1, y)
-        };
-        return ctx.Source.Position.Dim2 == behind;
+        var (dx, dy) = GridUtil.OffsetOf(ctx.Target.Facing);
+        return ctx.Source.Position.Dim2 == (x - dx, y - dy);
     });
 
     public static readonly Condition FromStatusSource = new FuncCondition(ctx => ctx.Event?.Other != null && ctx.Event.Other.Uid == StatusParam(ctx));
@@ -55,12 +49,11 @@ public static class Is
 
     public static readonly Condition FromStatusDirection = new FuncCondition(ctx =>
     {
-        var attacker = ctx.Event?.Other;
-        if (attacker == null || ctx.Source == null) return false;
-        var (ax, ay) = attacker.Position.Dim2;
-        var (hx, hy) = ctx.Source.Position.Dim2;
-        if (ax != hx && ay != hy) return false;
-        return (int)GridUtil.DirectionBetween(ctx.Source.Position, attacker.Position) == StatusParam(ctx);
+        if (ctx.Damage?.Direction is not { } incoming) return false;
+        var incomingIndex = (int)incoming;
+        if (incomingIndex < 0 || incomingIndex >= GridTraversal.UnidirectionalCount) return false;
+        var fromDirection = (incomingIndex + 4) % GridTraversal.UnidirectionalCount;
+        return fromDirection == StatusParam(ctx);
     });
 
     private static int StatusParam(in EffectContext ctx)

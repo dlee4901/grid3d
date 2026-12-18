@@ -215,12 +215,13 @@ public class GameView : StateView
     {
         if (!_gridManager.IsGameStarted) return;
         var state = _gridManager.DisplayedState;
+        var telegraphState = _gridManager.Player.State is SummonPreviewState ? _gridManager.GridState : state;
         var overlay = new HashSet<GridPosition>();
         if (_showDanger)
         {
             foreach (var pos in ThreatMap.For(state, _gridManager.LocalSeat)) overlay.Add(pos);
         }
-        foreach (var pos in state.GetTelegraphedPositions(_showTurnEndTelegraphs)) overlay.Add(pos);
+        foreach (var pos in telegraphState.GetTelegraphedPositions(_showTurnEndTelegraphs)) overlay.Add(pos);
         _gridManager.Renderer.Highlights.SetDanger(overlay.Count > 0 ? overlay : null);
     }
 
@@ -229,6 +230,7 @@ public class GameView : StateView
         if (_gridManager.IsGameStarted && _gridManager.GridState.Definition.RosterMode)
         {
             _showTurnEndTelegraphs = !_showTurnEndTelegraphs;
+            _entityRenderer.ShowTurnStartCooldowns = _showTurnEndTelegraphs;
             RefreshDanger();
             ShowToggles();
             return;

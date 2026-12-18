@@ -192,7 +192,7 @@ public class RosterModeTests
                 {
                     On = GameEvent.TurnEnd
                 },
-                EffectTarget = new AreaTargeting
+                EffectTarget = new ShapeTargeting
                 {
                     Shape = new GridSelection
                     {

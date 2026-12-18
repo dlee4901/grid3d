@@ -12,14 +12,13 @@ public class MainMenu : LoggableBehaviour
     [SerializeField] private InteractableUI _multiplayer;
     [SerializeField] private InteractableUI _teams;
     [SerializeField] private InteractableUI _quit;
-    [SerializeField] private Color32 _unavailableColor = new(255, 255, 255, 96);
 
     private MatchRequest _lastMatch;
 
     private void Start()
     {
         _lastMatch = MatchRequest.LastLocal();
-        if (_lastMatch == null) _quickstart.GetComponentInChildren<TMP_Text>().color = _unavailableColor;
+        if (_lastMatch == null && UIPalette.Active != null) _quickstart.GetComponentInChildren<TMP_Text>().color = UIPalette.Active.UnavailableText;
         _quickstart.OnClickCompleted += Quickstart;
         _multiplayer.OnClickCompleted += OpenMultiplayer;
         _teams.OnClickCompleted += OpenTeamBuilder;

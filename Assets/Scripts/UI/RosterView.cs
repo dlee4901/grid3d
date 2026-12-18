@@ -20,7 +20,6 @@ public class RosterView : StateView
     [SerializeField] private int _playerSeat;
     [SerializeField] private int _summonWindow = 3;
     [SerializeField] private bool _allowReorder;
-    [SerializeField] private Color32 _lockedTint = new Color32(128, 128, 128, 180);
     [SerializeField] private float _slideSmoothTime = 0.15f;
 
     private readonly List<SquarePortrait> _activeIcons = new();
@@ -124,10 +123,19 @@ public class RosterView : StateView
             return;
         }
 
+        if (shown.Definition.ActiveRosterSize > 0) _summonWindow = shown.Definition.ActiveRosterSize;
+        ResizeActiveRail(_summonWindow);
+
         var seat = ResolveSeat();
-        var roster = shown.GetRoster(seat);
+        var roster = _gridManager.GridState.GetRoster(seat);
         var isLocalOwner = seat == _gridManager.LocalSeat;
         var activeUnitId = isLocalOwner ? _gridManager.Player.ActiveSummonUnitId : null;
+        var inspectedUnitId = _gridManager.Player.InspectedRosterSeat == seat ? _gridManager.Player.InspectedRosterUnitId : null;
+        string previewedUnitId = null;
+        if (_gridManager.IsPreviewing && _gridManager.PreviewCommand is SummonUnitCommand summon && summon.IssuingPlayer == seat)
+        {
+            previewedUnitId = summon.UnitId;
+        }
         var teamColor = Color.white;
         if (_uiPalette != null)
         {
@@ -144,15 +152,25 @@ public class RosterView : StateView
             ? Mathf.Max(0, roster.Count - splitCount)
             : 0;
 
-        RenderSlotGroup(_activeIcons, _container, roster, 0, splitCount, teamColor, activeUnitId, isLocalOwner, false);
+        RenderSlotGroup(_activeIcons, _container, roster, 0, splitCount, teamColor, activeUnitId, previewedUnitId, isLocalOwner, false);
         if (_overflowContainer != null)
         {
-            RenderSlotGroup(_overflowIcons, _overflowContainer, roster, splitCount, overflowCount, teamColor, null, false, true);
+            RenderSlotGroup(_overflowIcons, _overflowContainer, roster, splitCount, overflowCount, teamColor, inspectedUnitId, null, true, true);
         }
 
         if (_expandButton != null) _expandButton.gameObject.SetActive(overflowCount > 0);
         if (overflowCount == 0 && _expanded) _expanded = false;
         ApplyExpandState();
+    }
+
+    private void ResizeActiveRail(int slots)
+    {
+        if (_container is not GridLayoutGroup grid) return;
+        var rail = (RectTransform)transform;
+        var count = Mathf.Max(1, slots);
+        var height = grid.padding.top + grid.padding.bottom + count * grid.cellSize.y + (count - 1) * grid.spacing.y;
+        var size = rail.sizeDelta;
+        if (!Mathf.Approximately(size.y, height)) rail.sizeDelta = new Vector2(size.x, height);
     }
 
     private void RenderSlotGroup(
@@ -163,6 +181,7 @@ public class RosterView : StateView
         int count,
         Color teamColor,
         string activeUnitId,
+        string hiddenUnitId,
         bool canSummon,
         bool locked)
     {
@@ -175,10 +194,12 @@ public class RosterView : StateView
             var portrait = Instantiate(_iconPrefab, container.transform);
             portrait.Configure(_iconElements);
             portrait.Button.OnPressStarted += () => BeginCardPress(isOverflow, slotIndex);
+            if (isOverflow) portrait.Button.OnClickCompleted += () => OnBackupCardClicked(slotIndex);
             icons.Add(portrait);
         }
 
         var armedAssigned = false;
+        var hiddenAssigned = false;
         for (var i = 0; i < icons.Count; i++)
         {
             var active = i < count;
@@ -190,6 +211,7 @@ public class RosterView : StateView
             Sprite sprite = null;
             if (IdRegistry<EntityAssets>.TryGet(unitId, out var assets)) sprite = assets.Model2D;
             icons[i].Init(sprite);
+            icons[i].SetImageColor(Color.white);
 
             if (IdRegistry<EntityConfig>.TryGet(unitId, out var config))
             {
@@ -203,25 +225,29 @@ public class RosterView : StateView
                 }
             }
 
-            if (locked)
-            {
-                icons[i].SetImageColor(_lockedTint);
-                icons[i].SetArmed(false);
-                icons[i].SetBorderOverride(null);
-                continue;
-            }
-
             var isArmed = canSummon && !armedAssigned && activeUnitId == unitId;
             if (isArmed) armedAssigned = true;
             icons[i].SetArmed(isArmed);
             if (_palette != null)
             {
-                var border = isArmed
-                    ? _palette.UIColorFor(HighlightType.PositionSelected)
-                    : (Color?)teamColor;
+                Color? border = null;
+                if (isArmed) border = _palette.UIColorFor(HighlightType.PositionSelected);
                 icons[i].SetBorderOverride(border);
             }
+
+            var hideForPreview = !hiddenAssigned && hiddenUnitId != null && unitId == hiddenUnitId;
+            if (hideForPreview) hiddenAssigned = true;
+            var hideForDrag = _dragging && _dragMoved && icons[i] == _dragSourceCard;
+            SetCardVisible(icons[i], !hideForPreview && !hideForDrag);
         }
+    }
+
+    private void OnBackupCardClicked(int slotIndex)
+    {
+        if (_allowReorder) return;
+        var rosterIndex = ActiveSlotCount() + slotIndex;
+        if (rosterIndex < 0 || rosterIndex >= _rosterUnitIds.Count) return;
+        _gridManager.Player.InspectRosterUnit(_rosterUnitIds[rosterIndex], ResolveSeat());
     }
 
     private void BeginCardPress(bool isOverflow, int slotIndex)
@@ -289,7 +315,6 @@ public class RosterView : StateView
                 _dragPortrait.Health.SetTeamColor(teamColor);
             }
         }
-        if (_palette != null) _dragPortrait.SetBorderOverride(teamColor);
         _dragPortrait.gameObject.SetActive(false);
     }
 
@@ -311,6 +336,7 @@ public class RosterView : StateView
             _dragMoved = Vector2.Distance(pointerPos, _pressPoint) > threshold;
             if (_dragMoved)
             {
+                if (_gridManager.Player.State is SummonPreviewState) _gridManager.Player.Cancel();
                 SetSourceCardVisible(false);
                 if (IsHeldInSummonWindow()) ShowSummonableHighlights();
             }
@@ -380,9 +406,10 @@ public class RosterView : StateView
 
         if (clicked)
         {
-            if (inSummonWindow && !string.IsNullOrEmpty(heldUnitId))
+            if (!string.IsNullOrEmpty(heldUnitId))
             {
-                _gridManager.Player.OnSummonUnitSelected(heldUnitId);
+                if (inSummonWindow) _gridManager.Player.OnSummonUnitSelected(heldUnitId);
+                else _gridManager.Player.InspectRosterUnit(heldUnitId, seat);
             }
             return;
         }
@@ -466,6 +493,11 @@ public class RosterView : StateView
                 foreach (var ability in abilities.List)
                 {
                     if (ability.Trigger == null || ability.Trigger.On != GameEvent.Summoned) continue;
+                    if (ability.Steps is { Count: > 0 })
+                    {
+                        EffectStep.CollectPositions(entityOrigin, ability.Steps, 0, effectTiles);
+                        continue;
+                    }
                     GridSteps steps;
                     if (ability.EffectTarget != null) steps = ability.EffectTarget.Resolve(entityOrigin);
                     else if (ability.Area != null) steps = ability.Area.GetGridSteps(entityOrigin);
@@ -623,12 +655,20 @@ public class RosterView : StateView
         return new Vector2(localDelta.x, localDelta.y);
     }
 
-    private void SetSourceCardVisible(bool visible)
+    private void SetSourceCardVisible(bool visible) => SetCardVisible(_dragSourceCard, visible);
+
+    private static void SetCardVisible(SquarePortrait card, bool visible)
     {
-        if (_dragSourceCard == null) return;
-        var group = _dragSourceCard.GetComponent<CanvasGroup>();
-        if (group == null) group = _dragSourceCard.gameObject.AddComponent<CanvasGroup>();
+        if (card == null) return;
+        var group = card.GetComponent<CanvasGroup>();
+        if (group == null)
+        {
+            if (visible) return;
+            group = card.gameObject.AddComponent<CanvasGroup>();
+        }
         group.alpha = visible ? 1f : 0f;
+        group.blocksRaycasts = visible;
+        group.interactable = visible;
     }
 
     private int ResolveSeat()

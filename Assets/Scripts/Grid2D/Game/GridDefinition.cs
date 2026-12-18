@@ -38,6 +38,7 @@ public sealed class GridDefinition : IDisplayNamed
     public int PlayerCount => Format.PlayerCount();
     public int CaptureTurns { get; init; } = 3;
     public bool RosterMode { get; init; }
+    public int ActiveRosterSize { get; init; } = 3;
     public IReadOnlyList<SeatTransform> SeatTransforms { get; init; }
 
     public List<TerrainPlacement> Terrain { get; init; }
@@ -75,10 +76,16 @@ public sealed class GridDefinition : IDisplayNamed
         => player >= 1 && player < _facings.Length ? _facings[player] : GridDirectionFacing.North;
 
     public Entity CreateEntity(EntityConfig config, int player)
-        => Entity.Create(config, player, SideOf(player), FacingOf(player));
+    {
+        var owner = config.Neutral ? 0 : player;
+        return Entity.Create(config, owner, SideOf(owner), FacingOf(owner));
+    }
 
     public Entity CreateEntity(EntityConfig config, int player, GridDirectionFacing facing)
-        => Entity.Create(config, player, SideOf(player), facing);
+    {
+        var owner = config.Neutral ? 0 : player;
+        return Entity.Create(config, owner, SideOf(owner), facing);
+    }
 
     internal void Init()
     {
@@ -144,7 +151,7 @@ public sealed class GridDefinition : IDisplayNamed
 
     public bool IsBonusActionSquare(GridPosition position) => position.IsValid() && _bonusActionSquares.Contains(position.Dim1);
 
-    public bool IsSummonable(GridPosition position) => position.IsValid();
+    public bool IsSummonable(GridPosition position) => position.IsValid() && !IsCaptureZone(position);
 
     public int GetCapturePlayer(GridPosition position) => position.IsValid() ? _capturePlayers.GetValueOrDefault(position.Dim1, 0) : 0;
 

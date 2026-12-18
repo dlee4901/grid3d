@@ -58,7 +58,7 @@ public sealed class MoveEffect : AbilityEffect
     private static void UpdateFacing(in EffectContext ctx, GridPosition from, GridPosition to)
     {
         if (!ctx.State.Definition.RosterMode) return;
-        if (ctx.State.GetEntity(ctx.Source.Position) != ctx.Source) return;
+        if (!ctx.State.IsOnBoard(ctx.Source)) return;
         var dx = to.Dim2.x - from.Dim2.x;
         var dy = to.Dim2.y - from.Dim2.y;
         if (dx != 0 && dy != 0) return;
@@ -71,7 +71,7 @@ public sealed class MoveEffect : AbilityEffect
     private static void EmitMoved(in EffectContext ctx, GridPosition start, int traversed)
     {
         if (ctx.Source.Position.Equals(start)) return;
-        if (ctx.State.GetEntity(ctx.Source.Position) != ctx.Source) return;
+        if (!ctx.State.IsOnBoard(ctx.Source)) return;
         ctx.State.Triggers.Emit(new TriggerEvent(GameEvent.Moved, ctx.Source, distance: traversed));
     }
 }

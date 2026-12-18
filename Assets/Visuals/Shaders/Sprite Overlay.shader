@@ -4,6 +4,8 @@ Shader "Grid3D/Sprite Overlay"
     {
         [PerRendererData] _MainTex("Sprite Texture", 2D) = "white" {}
         _Color("Tint", Color) = (1, 1, 1, 1)
+        _OutlineColor("Outline Color", Color) = (0, 0, 0, 1)
+        _OutlineWidth("Outline Width", Range(0, 16)) = 0
     }
 
     SubShader
@@ -40,6 +42,9 @@ Shader "Grid3D/Sprite Overlay"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
+                half4 _OutlineColor;
+                float _OutlineWidth;
+                float4 _MainTex_TexelSize;
             CBUFFER_END
 
             struct Attributes
@@ -65,9 +70,32 @@ Shader "Grid3D/Sprite Overlay"
                 return output;
             }
 
+            half SampleAlpha(float2 uv)
+            {
+                half inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+                return SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv).a * inside;
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
-                return SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * input.color;
+                half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+                half4 fill = tex * input.color;
+                if (_OutlineWidth <= 0.001) return fill;
+                float2 stepUV = _MainTex_TexelSize.xy * _OutlineWidth;
+                float2 diag = stepUV * 0.70710678;
+                half maxAlpha = tex.a;
+                maxAlpha = max(maxAlpha, SampleAlpha(input.uv + float2(stepUV.x, 0.0)));
+                maxAlpha = max(maxAlpha, SampleAlpha(input.uv + float2(-stepUV.x, 0.0)));
+                maxAlpha = max(maxAlpha, SampleAlpha(input.uv + float2(0.0, stepUV.y)));
+                maxAlpha = max(maxAlpha, SampleAlpha(input.uv + float2(0.0, -stepUV.y)));
+                maxAlpha = max(maxAlpha, SampleAlpha(input.uv + float2(diag.x, diag.y)));
+                maxAlpha = max(maxAlpha, SampleAlpha(input.uv + float2(-diag.x, diag.y)));
+                maxAlpha = max(maxAlpha, SampleAlpha(input.uv + float2(diag.x, -diag.y)));
+                maxAlpha = max(maxAlpha, SampleAlpha(input.uv + float2(-diag.x, -diag.y)));
+                half outlineAlpha = saturate(maxAlpha - tex.a) * _OutlineColor.a * input.color.a;
+                half3 rgb = lerp(_OutlineColor.rgb, fill.rgb, tex.a);
+                half alpha = saturate(fill.a + outlineAlpha);
+                return half4(rgb, alpha);
             }
             ENDHLSL
         }

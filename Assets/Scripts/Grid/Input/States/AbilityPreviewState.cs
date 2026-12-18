@@ -6,6 +6,17 @@ public class AbilityPreviewState : AbilityInputState
                         List<GridPosition> path = null)
         : base(ctx, ability, source, targets, path) {}
 
+    public override void OnEnter()
+    {
+        if (!Traceable)
+        {
+            base.OnEnter();
+            return;
+        }
+        var currentPath = EffectivePath();
+        Show(Targets, currentPath, MovePath.NextSteps(Source, Ability, Selectable, currentPath));
+    }
+
     public override void OnPress(GridSource pressed)
     {
         if (StartsTrace(pressed.Position)) base.OnPress(pressed);
@@ -15,12 +26,37 @@ public class AbilityPreviewState : AbilityInputState
     {
         if (TryFinishTrace()) return;
         var position = clicked.Position;
-        if (Targets.Count > 0 && position.Equals(Targets[Targets.Count - 1])) Confirm();
-        else if (IsValidTarget(position) && !IsDuplicate(position))
+        if (Targets.Count > 0 && position.Equals(Targets[Targets.Count - 1]))
+        {
+            Confirm();
+            return;
+        }
+        if (Traceable && TryStepClick(position)) return;
+        if (IsValidTarget(position) && !IsDuplicate(position))
             Ctx.Controller.TransitionTo(new AbilityPreviewState(Ctx, Ability, Source, WithLast(position)));
         else if (!position.Equals(Source.Position) && Ctx.Grid.GetEntity(position) != null)
             Ctx.Controller.TransitionTo(SelectPosition(clicked));
         else Back();
+    }
+
+    private List<GridPosition> EffectivePath()
+    {
+        if (Path is { Count: > 0 }) return new List<GridPosition>(Path);
+        if (Targets.Count == 1)
+        {
+            var auto = Selectable.PathTo(Source.Position, Targets[0]);
+            if (auto != null) return auto;
+        }
+        return new List<GridPosition>();
+    }
+
+    private bool TryStepClick(GridPosition position)
+    {
+        var currentPath = EffectivePath();
+        var extended = MovePath.ExtendFromTraced(Source, Ability, Selectable, currentPath, position);
+        if (extended == null) return false;
+        Ctx.Controller.TransitionTo(new AbilityPreviewState(Ctx, Ability, Source, new List<GridPosition> { position }, extended));
+        return true;
     }
 
     protected override void OnTargetSelected(GridPosition position) => Back();

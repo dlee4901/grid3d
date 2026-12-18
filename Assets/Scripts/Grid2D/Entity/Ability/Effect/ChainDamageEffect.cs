@@ -2,14 +2,6 @@ using System.Collections.Generic;
 
 public sealed class ChainDamageEffect : AbilityEffect
 {
-    private static readonly (int dx, int dy)[] Directions =
-    {
-        (0, 1),
-        (1, 0),
-        (0, -1),
-        (-1, 0)
-    };
-
     public Value Amount { get; init; } = 2;
 
     protected override string DefaultDescriptionToken => "Damage";
@@ -30,7 +22,7 @@ public sealed class ChainDamageEffect : AbilityEffect
         {
             var current = queue.Dequeue();
             var pos = current.Position;
-            foreach (var (dx, dy) in Directions)
+            foreach (var (dx, dy) in GridUtil.OrthogonalOffsets)
             {
                 var nextPos = new GridPosition(ctx.State, (pos.Dim2.x + dx, pos.Dim2.y + dy));
                 if (!nextPos.IsValid()) continue;
@@ -38,7 +30,7 @@ public sealed class ChainDamageEffect : AbilityEffect
                 if (neighbor == null || !visited.Add(neighbor.Uid)) continue;
                 queue.Enqueue(neighbor);
             }
-            if (ctx.State.GetEntity(pos) == current) damageEffect.Apply(ctx.At(pos, current, ctx.Source.Position.StepsTo(pos)));
+            if (ctx.State.IsOnBoard(current)) damageEffect.Apply(ctx.At(pos, current, ctx.Source.Position.StepsTo(pos)));
         }
     }
 }

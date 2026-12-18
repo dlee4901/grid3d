@@ -27,6 +27,8 @@ public abstract class AbilityInputState : PlayerInputState
 
     public string AbilityId => Ability.Id;
     public GridSource Source => _source;
+    protected GridSteps Selectable => _selectable;
+    protected bool Traceable => _traceable;
     protected int TargetCount => Ability.Targeting?.PickCount ?? 0;
     public bool Castable => Ctx.Dispatcher.Enabled && Ctx.Grid.CanCastAt(_source.Position, Ability, Ctx.Dispatcher.LocalSeat);
 

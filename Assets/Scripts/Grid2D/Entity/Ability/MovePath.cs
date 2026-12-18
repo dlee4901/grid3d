@@ -32,4 +32,76 @@ public static class MovePath
         if (!CanTrace(ability)) return false;
         return DirectionTargeting.IsValidPath(origin, ability.Targeting.GetSelectableSteps, target, path);
     }
+
+    public static List<GridPosition> ExtendFromTraced(GridSource origin, Ability ability, GridSteps selectable,
+                                                      IReadOnlyList<GridPosition> currentPath, GridPosition target)
+    {
+        if (currentPath == null || currentPath.Count == 0 || !selectable.Contains(target)) return null;
+        for (var i = 0; i < currentPath.Count; i++)
+        {
+            if (currentPath[i].Equals(target))
+            {
+                var truncated = new List<GridPosition>(i + 1);
+                for (var j = 0; j <= i; j++) truncated.Add(currentPath[j]);
+                return truncated;
+            }
+        }
+        var budget = Budget(selectable);
+        List<GridPosition> best = null;
+        var bestExtension = int.MaxValue;
+        for (var i = currentPath.Count - 1; i >= 0; i--)
+        {
+            var remaining = budget - (i + 1);
+            if (remaining <= 0) continue;
+            var extension = ShortestExtension(origin, ability, selectable, currentPath, i, target, remaining);
+            if (extension == null || extension.Count >= bestExtension) continue;
+            bestExtension = extension.Count;
+            best = new List<GridPosition>(i + 1 + extension.Count);
+            for (var j = 0; j <= i; j++) best.Add(currentPath[j]);
+            best.AddRange(extension);
+            if (bestExtension == 1) break;
+        }
+        return best;
+    }
+
+    private static List<GridPosition> ShortestExtension(GridSource origin, Ability ability, GridSteps selectable,
+                                                        IReadOnlyList<GridPosition> currentPath, int prefixEnd,
+                                                        GridPosition target, int maxSteps)
+    {
+        var start = currentPath[prefixEnd];
+        var blocked = new HashSet<GridPosition> { origin.Position };
+        for (var i = 0; i <= prefixEnd; i++) blocked.Add(currentPath[i]);
+        var parent = new Dictionary<GridPosition, GridPosition>();
+        var depth = new Dictionary<GridPosition, int> { [start] = 0 };
+        var queue = new Queue<GridPosition>();
+        queue.Enqueue(start);
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            var d = depth[current];
+            if (d >= maxSteps) continue;
+            var adjacent = ability.Targeting.GetSelectableSteps(new GridSource(origin.Grid, current, origin.Entity));
+            foreach (var next in adjacent.GetPositions())
+            {
+                if (adjacent.GetShortestDistance(next) != 1) continue;
+                if (!selectable.Contains(next) || blocked.Contains(next) || depth.ContainsKey(next)) continue;
+                parent[next] = current;
+                depth[next] = d + 1;
+                if (next.Equals(target))
+                {
+                    var result = new List<GridPosition>();
+                    var cur = target;
+                    while (!cur.Equals(start))
+                    {
+                        result.Add(cur);
+                        cur = parent[cur];
+                    }
+                    result.Reverse();
+                    return result;
+                }
+                queue.Enqueue(next);
+            }
+        }
+        return null;
+    }
 }

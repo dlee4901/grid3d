@@ -16,11 +16,6 @@ public class Counter : MonoBehaviour
     [SerializeField] private Sprite _ringSprite;
     [SerializeField] private Sprite _squareSprite;
 
-    [SerializeField] private Color32 _defaultColor = new(128, 128, 128, 255);
-    [SerializeField] private Color32 _costColor = new(192, 144, 0, 255);
-    [SerializeField] private Color32 _cooldownColor = new(255, 255, 255, 255);
-
-    [SerializeField] private Color32 _dimmedTint = new(128, 128, 128, 255);
     private readonly List<Graphic> _graphics = new();
 
 #if UNITY_EDITOR
@@ -47,7 +42,8 @@ public class Counter : MonoBehaviour
 
     public void SetDimmed(bool dimmed)
     {
-        var tint = dimmed ? (Color)_dimmedTint : Color.white;
+        var palette = UIPalette.Active;
+        var tint = dimmed && palette != null ? (Color)palette.CounterDimmed : Color.white;
         GetComponentsInChildren(_graphics);
         for (var i = 0; i < _graphics.Count; i++) _graphics[i].canvasRenderer.SetColor(tint);
     }
@@ -62,11 +58,13 @@ public class Counter : MonoBehaviour
             _ => _circleSprite,
         };
         _icon.sprite = sprite;
+        var palette = UIPalette.Active;
+        if (palette == null) return;
         _icon.color = _style switch
         {
-            CounterStyle.Cost => _costColor,
-            CounterStyle.Clock or CounterStyle.Ring => _cooldownColor,
-            _ => _defaultColor,
+            CounterStyle.Cost => palette.CounterCost,
+            CounterStyle.Clock or CounterStyle.Ring => palette.CounterCooldown,
+            _ => palette.CounterDefault,
         };
     }
 }

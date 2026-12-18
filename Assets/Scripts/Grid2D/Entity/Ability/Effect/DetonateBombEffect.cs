@@ -17,7 +17,7 @@ public sealed class DetonateBombEffect : AbilityEffect
                 if (entity == null || entity == ctx.Source) continue;
                 damage.Apply(ctx.At(pos, entity, ctx.Source.Position.StepsTo(pos)));
             }
-            if (ctx.State.GetEntity(ctx.Source.Position) == ctx.Source)
+            if (ctx.State.IsOnBoard(ctx.Source))
                 damage.Apply(ctx.At(ctx.Source.Position, ctx.Source, 0));
             return;
         }

@@ -37,16 +37,31 @@ internal sealed class TriggerSystem
             if (trigger == null || trigger.On != e.On) continue;
             var ability = ReactionInstance.OwnerOf(triggered) as Ability;
             if (ability != null && (ability.Cooldown > 0 || ability.Locked)) continue;
-            if (!(self && e.On == GameEvent.Died) && !IsOnBoard(holder)) continue;
+            if (!(self && e.On == GameEvent.Died) && !_state.IsOnBoard(holder)) continue;
             var origin = new GridSource(_state, holder.Position, holder);
             if (!Hears(trigger, origin, e.Subject, self ? e.Other : e.Subject)) continue;
             var ctx = new EffectContext(origin, null, triggered, e);
             if (!trigger.When.Eval(ctx)) continue;
 
+            if (triggered.Steps is { Count: > 0 })
+            {
+                if (ability != null && ability.Config.Windup > 0)
+                {
+                    if (!ability.IsWindingUp) ability.StartWindup();
+                    continue;
+                }
+                if (ability != null && ability.Config.Cooldown > 0)
+                {
+                    if (!EffectResolver.AffectsAnySteps(ctx, triggered.Steps)) continue;
+                    ability.RecordCast();
+                }
+                EffectResolver.RunSteps(ctx, triggered.Steps);
+                continue;
+            }
+
             GridSteps steps;
-            EffectTargeting resolvedTarget = null;
             if (triggered.EffectTarget != null)
-                resolvedTarget = triggered.EffectTarget.ResolveTarget(origin, out steps, e.Distance);
+                steps = triggered.EffectTarget.ResolveSteps(ctx);
             else if (triggered.Area != null)
                 steps = triggered.Area.GetGridSteps(origin);
             else if (e.Position.HasValue)
@@ -70,7 +85,8 @@ internal sealed class TriggerSystem
                 if (!EffectResolver.AffectsAny(ctx, steps, triggered.Effects)) continue;
                 ability.RecordCast();
             }
-            EffectResolver.Run(ctx, resolvedTarget, steps, triggered.Effects);
+            if (triggered.EffectTarget is SeekTargeting seek) seek.FaceTarget(origin);
+            EffectResolver.Run(ctx, triggered.EffectTarget, steps, triggered.Effects);
         }
     }
 
@@ -90,8 +106,6 @@ internal sealed class TriggerSystem
             }
     }
 
-    private bool IsOnBoard(Entity entity) => _state.GetEntity(entity.Position) == entity;
-
     private static bool Hears(Trigger trigger, GridSource origin, Entity subject, Entity counterpart)
     {
         if ((trigger.Subject & Occupants.Between(origin.Entity, subject)) == 0) return false;
@@ -105,8 +119,8 @@ internal sealed class TriggerSystem
     private GridSteps Participants(Entity holder, Entity other, int distance)
     {
         var steps = new GridSteps();
-        if (IsOnBoard(holder)) steps.Add(new GridStep(holder.Position, GridDirection.All, 0));
-        if (other != null && other != holder && IsOnBoard(other))
+        if (_state.IsOnBoard(holder)) steps.Add(new GridStep(holder.Position, GridDirection.All, 0));
+        if (other != null && other != holder && _state.IsOnBoard(other))
             steps.Add(new GridStep(other.Position, GridDirection.All, distance));
         return steps;
     }

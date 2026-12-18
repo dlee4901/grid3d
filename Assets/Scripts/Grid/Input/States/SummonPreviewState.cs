@@ -1,12 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 public class SummonPreviewState : PlayerInputState
 {
-    private const float DragLift = 0.25f;
-
     public string UnitId { get; }
     public GridPosition Target { get; }
     public GridDirectionFacing Facing { get; }
@@ -14,13 +11,14 @@ public class SummonPreviewState : PlayerInputState
     public bool Summonable => Ctx.Dispatcher.Enabled && Ctx.Grid.CanSummon(Ctx.Dispatcher.LocalSeat, UnitId, Target, Facing);
 
     private HashSet<GridPosition> _summonable;
-    private bool _holdingTarget;
-    private bool _dragging;
-    private Vector2 _pressPoint;
-    private GameObject _ghost;
-    private GridPosition? _hoveredCell;
-    private bool _hoverInitialized;
-    private GridDirectionFacing _dragFacing;
+    private bool _holding;
+    private bool _startedOnTarget;
+    private bool _aiming;
+    private GridPosition _pressCell;
+    private float _pressTime;
+    private GridDirectionFacing _aimFacing;
+
+    private const float HoldDelay = 0.5f;
 
     public SummonPreviewState(PlayerInputContext ctx, string unitId, GridPosition target, GridDirectionFacing? facing = null) : base(ctx)
     {
@@ -28,6 +26,7 @@ public class SummonPreviewState : PlayerInputState
         Target = target;
         var preferred = facing ?? ctx.Grid.Definition.FacingOf(ctx.Dispatcher.LocalSeat);
         Facing = DirectionTargeting.DefaultFacing(target, preferred);
+        _aimFacing = Facing;
     }
 
     public override void OnEnter()
@@ -39,83 +38,76 @@ public class SummonPreviewState : PlayerInputState
 
     public override void OnExit()
     {
-        EndDrag();
+        _holding = false;
+        _aiming = false;
     }
 
     public override void OnPress(GridSource pressed)
     {
-        if (!pressed.Position.Equals(Target) || Pointer.current == null) return;
-        _holdingTarget = true;
-        _pressPoint = Pointer.current.position.ReadValue();
+        if (Pointer.current == null) return;
+        _holding = true;
+        _startedOnTarget = pressed.Position.Equals(Target);
+        _pressCell = pressed.Position;
+        _pressTime = Time.unscaledTime;
+        _aiming = false;
+        _aimFacing = Facing;
     }
 
     public override void OnUpdate()
     {
-        if (!_holdingTarget || Pointer.current == null || !Pointer.current.press.isPressed) return;
+        if (!_holding || Pointer.current == null || !Pointer.current.press.isPressed) return;
         var pointerPos = Pointer.current.position.ReadValue();
-        if (!_dragging)
+        if (!_aiming)
         {
-            var threshold = EventSystem.current != null ? EventSystem.current.pixelDragThreshold : 10f;
-            if (Vector2.Distance(pointerPos, _pressPoint) <= threshold) return;
-            StartDrag(pointerPos);
+            var timedOut = Time.unscaledTime - _pressTime >= HoldDelay;
+            if (_startedOnTarget)
+            {
+                var cell = Ctx.Input.CellUnderPointer();
+                var leftTarget = !cell.HasValue || !cell.Value.Position.Equals(Target);
+                if (!leftTarget && !timedOut) return;
+                _aiming = true;
+            }
+            else
+            {
+                if (!timedOut) return;
+                _aiming = true;
+            }
         }
-        UpdateDrag(pointerPos);
+        UpdateAim(pointerPos);
     }
 
     public override void OnPositionSelected(GridSource clicked)
     {
-        if (_dragging)
+        if (_aiming)
         {
-            var seat = Ctx.Dispatcher.LocalSeat;
-            if (!clicked.Position.Equals(Target) && Ctx.Grid.CanSummon(seat, UnitId, clicked.Position))
-            {
-                var nextFacing = DirectionTargeting.DefaultFacing(clicked.Position, Facing);
-                Ctx.Controller.TransitionTo(new SummonPreviewState(Ctx, UnitId, clicked.Position, nextFacing));
-                return;
-            }
-            EndDrag();
-            OnEnter();
+            FinishAim();
             return;
         }
-        _holdingTarget = false;
+        var wasHolding = _holding;
+        var pressedCell = _pressCell;
+        _holding = false;
+        if (wasHolding && !clicked.Position.Equals(pressedCell)) return;
         if (clicked.Position.Equals(Target))
         {
             Confirm();
             return;
         }
-        if (DirectionTargeting.SummonFacing.CanSelect(new GridSource(Ctx.Grid, Target), clicked.Position)
-            && DirectionTargeting.TryGetFacing(Target, clicked.Position, out var clickedFacing))
-        {
-            if (clickedFacing == Facing)
-            {
-                Confirm();
-                return;
-            }
-            Ctx.Controller.TransitionTo(new SummonPreviewState(Ctx, UnitId, Target, clickedFacing));
-            return;
-        }
         var currentSeat = Ctx.Dispatcher.LocalSeat;
         if (Ctx.Grid.CanSummon(currentSeat, UnitId, clicked.Position))
         {
-            Ctx.Controller.TransitionTo(new SummonPreviewState(Ctx, UnitId, clicked.Position));
+            Ctx.Controller.TransitionTo(new SummonPreviewState(Ctx, UnitId, clicked.Position, Facing));
             return;
         }
-        if (clicked.Entity != null)
-        {
-            Ctx.Controller.TransitionTo(SelectPosition(clicked));
-            return;
-        }
-        Back();
     }
 
     public override void OnReleasedOffGrid()
     {
-        if (!_dragging)
+        if (_aiming)
         {
-            _holdingTarget = false;
+            FinishAim();
             return;
         }
-        Ctx.Controller.TransitionTo(new IdleState(Ctx));
+        _holding = false;
     }
 
     public override void OnSummonUnitSelected(string unitId)
@@ -128,7 +120,7 @@ public class SummonPreviewState : PlayerInputState
         base.OnSummonUnitSelected(unitId);
     }
 
-    public override void OnCancel() => Back();
+    public override void OnCancel() => Ctx.Controller.TransitionTo(new IdleState(Ctx));
 
     public void Confirm()
     {
@@ -138,69 +130,33 @@ public class SummonPreviewState : PlayerInputState
         Ctx.Controller.TransitionTo(new IdleState(Ctx));
     }
 
-    private void StartDrag(Vector2 pointerPos)
+    private void UpdateAim(Vector2 pointerPos)
     {
-        _dragging = true;
-        _hoverInitialized = false;
-        _hoveredCell = null;
-        _dragFacing = Facing;
-        if (IdRegistry<EntityAssets>.TryGet(UnitId, out var assets) && assets.Model3D != null)
-        {
-            _ghost = Object.Instantiate(assets.Model3D, Vector3.zero, EntityRenderer.RotationOf(_dragFacing));
-            var colliders = _ghost.GetComponentsInChildren<Collider>(true);
-            for (var i = 0; i < colliders.Length; i++) colliders[i].enabled = false;
-        }
-        MoveGhostToCursor(pointerPos);
-    }
-
-    private void UpdateDrag(Vector2 pointerPos)
-    {
-        MoveGhostToCursor(pointerPos);
-        var seat = Ctx.Dispatcher.LocalSeat;
-        var cell = Ctx.Input.CellUnderPointer();
-        GridPosition? validHover = cell.HasValue && Ctx.Grid.CanSummon(seat, UnitId, cell.Value.Position)
-            ? cell.Value.Position
-            : null;
-        if (_hoverInitialized && SameCell(_hoveredCell, validHover)) return;
-        _hoverInitialized = true;
-        _hoveredCell = validHover;
-        _dragFacing = validHover.HasValue ? DirectionTargeting.DefaultFacing(validHover.Value, Facing) : Facing;
-        if (_ghost != null) _ghost.transform.rotation = EntityRenderer.RotationOf(_dragFacing);
-        Ctx.Display.ShowSummonDrag(UnitId, validHover, _dragFacing, _summonable);
-    }
-
-    private void MoveGhostToCursor(Vector2 pointerPos)
-    {
-        if (_ghost == null) return;
-        var dragBase = Ctx.Manager.Renderer.CellCenter(new GridPosition(Ctx.Grid, 0), DragLift);
+        var origin = Ctx.Manager.Renderer.CellCenter(Target);
         var ray = Ctx.Manager.MainCamera.ScreenPointToRay(pointerPos);
-        if (!new Plane(Vector3.up, dragBase).Raycast(ray, out var distance)) return;
-        _ghost.transform.position = ray.GetPoint(distance);
+        if (!new Plane(Vector3.up, origin).Raycast(ray, out var distance)) return;
+        var offset = ray.GetPoint(distance) - origin;
+        if (offset.x * offset.x + offset.z * offset.z < 0.01f) return;
+        var snapped = SnapOrthogonal(offset.x, offset.z);
+        if (!DirectionTargeting.IsValidFacing(Target, snapped) || snapped == _aimFacing) return;
+        _aimFacing = snapped;
+        Ctx.Display.ShowSummonPreview(UnitId, Target, _aimFacing, _summonable);
     }
 
-    private void EndDrag()
+    private void FinishAim()
     {
-        var wasDragging = _dragging;
-        _holdingTarget = false;
-        _dragging = false;
-        _hoverInitialized = false;
-        _hoveredCell = null;
-        if (_ghost != null)
-        {
-            Object.Destroy(_ghost);
-            _ghost = null;
-        }
-        if (wasDragging && Ctx.Manager != null && Ctx.Manager.Renderer != null && Ctx.Manager.Renderer.Entities != null)
-        {
-            Ctx.Manager.Renderer.Entities.HideModel(null);
-        }
+        var chosen = _aimFacing;
+        _holding = false;
+        _aiming = false;
+        if (chosen != Facing)
+            Ctx.Controller.TransitionTo(new SummonPreviewState(Ctx, UnitId, Target, chosen));
     }
 
-    private static bool SameCell(GridPosition? a, GridPosition? b)
+    private static GridDirectionFacing SnapOrthogonal(float dx, float dz)
     {
-        if (!a.HasValue && !b.HasValue) return true;
-        if (!a.HasValue || !b.HasValue) return false;
-        return a.Value.Equals(b.Value);
+        if (Mathf.Abs(dx) >= Mathf.Abs(dz))
+            return dx >= 0f ? GridDirectionFacing.East : GridDirectionFacing.West;
+        return dz >= 0f ? GridDirectionFacing.North : GridDirectionFacing.South;
     }
 
     private void Back() => Ctx.Controller.TransitionTo(new SummonSelectedState(Ctx, UnitId));

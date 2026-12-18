@@ -11,7 +11,7 @@ public sealed class PushEffect : AbilityEffect
     {
         if (ctx.Target == null || ctx.State.IsUnmovable(ctx.Target)) return;
         if (ctx.Direction is not { } hitDirection) return;
-        var (dx, dy) = OffsetOf(hitDirection);
+        var (dx, dy) = GridUtil.OffsetOf(hitDirection);
         if (Pull)
         {
             dx = -dx;
@@ -26,22 +26,6 @@ public sealed class PushEffect : AbilityEffect
             if (!ctx.State.IsTraversable(next)) break;
             ctx.State.ChangeEntityPosition(position, next, forced: true, forceSource: origin);
             position = next;
-        }
-    }
-
-    private static (int dx, int dy) OffsetOf(GridDirection direction)
-    {
-        switch (direction)
-        {
-            case GridDirection.North: return (0, 1);
-            case GridDirection.NorthEast: return (1, 1);
-            case GridDirection.East: return (1, 0);
-            case GridDirection.SouthEast: return (1, -1);
-            case GridDirection.South: return (0, -1);
-            case GridDirection.SouthWest: return (-1, -1);
-            case GridDirection.West: return (-1, 0);
-            case GridDirection.NorthWest: return (-1, 1);
-            default: return (0, 0);
         }
     }
 }

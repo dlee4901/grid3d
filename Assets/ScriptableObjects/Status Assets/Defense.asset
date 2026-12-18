@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Defense
   m_EditorClassIdentifier: Assembly-CSharp::StatusAssets
   <Id>k__BackingField: Defense
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 91b65225a58443d3b253e199026d7c4e, type: 3}

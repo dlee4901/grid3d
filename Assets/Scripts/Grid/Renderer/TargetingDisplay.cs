@@ -50,25 +50,8 @@ public class TargetingDisplay
         ShowSummonEffectArea(unitId, target, facing);
         _highlights.Highlight(new HashSet<GridPosition> { target }, HighlightType.ConfirmTarget);
         var facingSteps = DirectionTargeting.SummonFacing.GetSelectableSteps(new GridSource(_manager.GridState, target));
-        var selectedAdjacent = DirectionTargeting.AdjacentOf(target, facing);
-        _highlights.DirectionChevrons(facingSteps, selectedAdjacent);
-    }
-
-    public void ShowSummonDrag(string unitId, GridPosition? hovered, GridDirectionFacing facing, HashSet<GridPosition> summonable)
-    {
-        if (!Enabled) return;
-        _highlights.SetSelected(null);
-        _highlights.Clear();
-        if (summonable != null) _highlights.Highlight(summonable, HighlightType.AvailableTargets);
-        if (hovered is not { } target || !_manager.Preview(seat => SummonUnitCommand.From(seat, unitId, target, facing)))
-        {
-            _manager.ClearPreview();
-            _manager.Renderer.Entities.HideModel(null);
-            return;
-        }
-        _manager.Renderer.Entities.HideModel(target);
-        ShowSummonEffectArea(unitId, target, facing);
-        _highlights.Highlight(new HashSet<GridPosition> { target }, HighlightType.ConfirmTarget);
+        var summonSide = _manager.GridState.Definition.SideOf(_manager.LocalSeat);
+        _highlights.ShowSquareDirections(target, facingSteps, DirectionTargeting.ToDirection(facing), summonSide);
     }
 
     private void ShowSummonEffectArea(string unitId, GridPosition target, GridDirectionFacing facing)
@@ -80,13 +63,15 @@ public class TargetingDisplay
         var origin = new GridSource(state, target, previewEntity);
         var rangeTiles = new HashSet<GridPosition>();
         var effectTiles = new HashSet<GridPosition>();
+        var seekLines = new List<(GridPosition From, GridPosition To)>();
         foreach (var ability in abilities.List)
         {
             if (ability.Trigger == null || ability.Trigger.On != GameEvent.Summoned) continue;
-            AddTriggeredEffectTiles(ability, origin, 0, rangeTiles, effectTiles);
+            AddTriggeredEffectTiles(ability, origin, 0, rangeTiles, effectTiles, seekLines);
         }
         if (rangeTiles.Count > 0) _highlights.Highlight(rangeTiles, HighlightType.EffectRange);
         if (effectTiles.Count > 0) _highlights.Highlight(effectTiles, HighlightType.EffectArea);
+        foreach (var (from, to) in seekLines) _highlights.Line(from, to, HighlightType.EffectArea);
     }
 
     private void ShowOnMoveEffectArea(TargetingSnapshot snapshot)
@@ -101,26 +86,41 @@ public class TargetingDisplay
         var gridOrigin = new GridSource(_manager.GridState, moved.Position, moved);
         var rangeTiles = new HashSet<GridPosition>();
         var effectTiles = new HashSet<GridPosition>();
+        var seekLines = new List<(GridPosition From, GridPosition To)>();
         foreach (var ability in abilities.List)
         {
             if (ability.Trigger == null || ability.Trigger.On != GameEvent.Moved) continue;
             if (ability.Locked || ability.Cooldown > 0) continue;
-            AddTriggeredEffectTiles(ability, gridOrigin, traversed, rangeTiles, effectTiles);
+            AddTriggeredEffectTiles(ability, gridOrigin, traversed, rangeTiles, effectTiles, seekLines);
         }
         if (rangeTiles.Count > 0) _highlights.Highlight(rangeTiles, HighlightType.EffectRange);
         if (effectTiles.Count > 0) _highlights.Highlight(effectTiles, HighlightType.EffectArea);
+        foreach (var (from, to) in seekLines) _highlights.Line(from, to, HighlightType.EffectArea);
     }
 
     private static void AddTriggeredEffectTiles(Ability ability, GridSource origin, int distance,
-                                                HashSet<GridPosition> rangeTiles, HashSet<GridPosition> effectTiles)
+                                                HashSet<GridPosition> rangeTiles, HashSet<GridPosition> effectTiles,
+                                                List<(GridPosition From, GridPosition To)> previewLines)
     {
+        if (ability.Steps is { Count: > 0 })
+        {
+            EffectStep.CollectPreview(origin, ability.Steps, distance, rangeTiles, effectTiles, previewLines);
+            return;
+        }
         if (ability.EffectTarget != null)
         {
-            if (ability.EffectTarget is SeekTargeting seek && seek.Range != null)
+            if (ability.EffectTarget is SeekTargeting seek)
             {
-                foreach (var pos in seek.Range.GetGridSteps(origin).GetPositions()) rangeTiles.Add(pos);
+                if (seek.Range != null)
+                {
+                    foreach (var pos in seek.Range.GetGridSteps(origin).GetPositions()) rangeTiles.Add(pos);
+                }
+                if (seek.Pick(origin) is { } picked) previewLines.Add((origin.Position, picked.Position));
             }
-            foreach (var pos in ability.EffectTarget.Resolve(origin, distance).GetPositions()) effectTiles.Add(pos);
+            var resolved = ability.EffectTarget.Resolve(origin, distance);
+            if (ability.EffectTarget is ShapeTargeting shape && shape.DrawsProjectileLines)
+                shape.AddPreviewLines(origin, resolved, previewLines);
+            foreach (var pos in resolved.GetPositions()) effectTiles.Add(pos);
             return;
         }
         if (ability.Area != null)
@@ -130,63 +130,9 @@ public class TargetingDisplay
         }
         foreach (var effect in ability.Effects)
         {
-            if (effect is BoulderEffect boulder) AddBoulderTiles(origin, boulder, effectTiles);
-            else if (effect is SpreadDamageEffect spread) AddSpreadTiles(origin, spread, effectTiles);
+            if (effect is BoulderEffect boulder) boulder.CollectPreview(origin, effectTiles, previewLines);
+            else if (effect is SpreadDamageEffect spread) spread.CollectPreview(origin, effectTiles, previewLines);
         }
-    }
-
-    private static void AddBoulderTiles(GridSource origin, BoulderEffect boulder, HashSet<GridPosition> tiles)
-    {
-        if (origin.Entity == null) return;
-        var (dx, dy) = origin.Entity.Facing switch
-        {
-            GridDirectionFacing.North => (0, 1),
-            GridDirectionFacing.East => (1, 0),
-            GridDirectionFacing.South => (0, -1),
-            _ => (-1, 0)
-        };
-        var state = origin.Grid;
-        for (var i = 1; i <= boulder.Range; i++)
-        {
-            var next = new GridPosition(state, (origin.Position.Dim2.x + dx * i, origin.Position.Dim2.y + dy * i));
-            if (!next.IsValid()) break;
-            tiles.Add(next);
-            if (state.TryGetEntity(next, out var hit) && hit.Uid != origin.Entity.Uid) break;
-        }
-    }
-
-    private static void AddSpreadTiles(GridSource origin, SpreadDamageEffect spread, HashSet<GridPosition> tiles)
-    {
-        if (origin.Entity == null || spread.StartShape == null) return;
-        var state = origin.Grid;
-        var visited = new HashSet<GridPosition> { origin.Position };
-        var queue = new Queue<GridPosition>();
-        foreach (var pos in spread.StartShape.GetGridSteps(origin).GetPositions())
-        {
-            tiles.Add(pos);
-            if (!CanSpreadPreview(state, pos, spread, origin.Entity.Uid)) continue;
-            if (visited.Add(pos)) queue.Enqueue(pos);
-        }
-        (int dx, int dy)[] dirs = { (0, 1), (1, 0), (0, -1), (-1, 0) };
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            foreach (var (dx, dy) in dirs)
-            {
-                var next = new GridPosition(state, (current.Dim2.x + dx, current.Dim2.y + dy));
-                if (!next.IsValid() || !CanSpreadPreview(state, next, spread, origin.Entity.Uid)) continue;
-                if (!visited.Add(next)) continue;
-                tiles.Add(next);
-                queue.Enqueue(next);
-            }
-        }
-    }
-
-    private static bool CanSpreadPreview(GridState state, GridPosition pos, SpreadDamageEffect spread, int sourceUid)
-    {
-        if (spread.SpreadEntities && state.TryGetEntity(pos, out var entity) && entity.Uid != sourceUid) return true;
-        if (spread.SpreadTerrain.HasValue && state.TryGetTerrain(pos, out var terrain) && terrain == spread.SpreadTerrain.Value) return true;
-        return false;
     }
 
     public void Show(TargetingSnapshot snapshot)
@@ -206,11 +152,19 @@ public class TargetingDisplay
         var prior = snapshot.TargetCount >= targeting.PickCount
             ? snapshot.Targets.Take(snapshot.TargetCount - 1).ToList()
             : snapshot.Targets;
-        if (targeting.IsDirectionStage(prior)) _highlights.DirectionChevrons(snapshot.Valid);
-        if (snapshot.NextSteps != null) _highlights.DirectionChevrons(snapshot.NextSteps);
+        if (targeting.IsDirectionStage(prior))
+        {
+            var directionOrigin = prior.Count > 0 ? prior[prior.Count - 1] : snapshot.Source.Position;
+            _highlights.ShowSquareDirections(directionOrigin, snapshot.Valid);
+        }
         if (snapshot.TargetCount == 0)
         {
             _manager.ClearPreview();
+            if (snapshot.NextSteps != null)
+            {
+                var startFacing = snapshot.Source.Entity != null ? DirectionTargeting.ToDirection(snapshot.Source.Entity.Facing) : (GridDirection?)null;
+                _highlights.ShowSquareDirections(snapshot.Source.Position, snapshot.NextSteps, startFacing, SideOf(snapshot.Source.Entity));
+            }
             return;
         }
         if (targeting.GetEffectSteps(snapshot.Source, snapshot.Targets.ToList(), out var area))
@@ -227,6 +181,20 @@ public class TargetingDisplay
         }
         if (snapshot.Ability.HasMoveEffect) ShowOnMoveEffectArea(snapshot);
         _highlights.Highlight(new HashSet<GridPosition> { snapshot.LastTarget }, HighlightType.ConfirmTarget);
+        if (snapshot.NextSteps != null)
+        {
+            var tip = snapshot.Path is { Count: > 0 } ? snapshot.Path[snapshot.Path.Count - 1] : snapshot.LastTarget;
+            var moved = snapshot.Source.Entity != null ? _manager.DisplayedState.GetEntityByUid(snapshot.Source.Entity.Uid) : null;
+            var tipFacing = moved != null ? DirectionTargeting.ToDirection(moved.Facing) : (GridDirection?)null;
+            _highlights.ShowSquareDirections(tip, snapshot.NextSteps, tipFacing, SideOf(moved ?? snapshot.Source.Entity));
+        }
+    }
+
+    private int SideOf(Entity entity)
+    {
+        if (entity != null && entity.TryGetComponent<ControlComponent>(out var control))
+            return control.PlayerController != 0 ? control.Side : 0;
+        return _manager.GridState.Definition.SideOf(_manager.LocalSeat);
     }
 
     private void ShowProjectiles(GridPosition source, GridSteps steps)

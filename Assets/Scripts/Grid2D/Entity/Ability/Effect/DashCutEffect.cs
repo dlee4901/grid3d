@@ -54,7 +54,7 @@ public sealed class DashCutEffect : AbilityEffect
         };
         foreach (var (pos, entity, dist) in targets)
         {
-            if (ctx.State.GetEntity(pos) != entity) continue;
+            if (!ctx.State.IsOnBoard(entity)) continue;
             damageEffect.Apply(ctx.At(pos, entity, dist));
         }
     }

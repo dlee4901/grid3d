@@ -62,10 +62,6 @@ public class ShapeGlyph : MonoBehaviour
     [SerializeField] private Image _cell;
     [SerializeField] private float _size = 48f;
     [SerializeField] private float _spacing = 2f;
-    [SerializeField] private Color32 _emptyColor = new(255, 255, 255, 40);
-    [SerializeField] private Color32 _casterColor = new(255, 192, 64, 255);
-    [SerializeField] private Color32 _directionColor = new(255, 255, 255, 230);
-    [SerializeField] private Color32 _areaColor = new(255, 128, 96, 230);
 
     public void Show(GlyphShape shape)
     {
@@ -82,11 +78,16 @@ public class ShapeGlyph : MonoBehaviour
         }
     }
 
-    private Color32 ColorOf(GlyphCell kind) => kind switch
+    private static Color32 ColorOf(GlyphCell kind)
     {
-        GlyphCell.Caster => _casterColor,
-        GlyphCell.Direction => _directionColor,
-        GlyphCell.Area => _areaColor,
-        _ => _emptyColor
-    };
+        var palette = UIPalette.Active;
+        if (palette == null) return new Color32(255, 255, 255, 255);
+        return kind switch
+        {
+            GlyphCell.Caster => palette.GlyphCaster,
+            GlyphCell.Direction => palette.GlyphDirection,
+            GlyphCell.Area => palette.GlyphArea,
+            _ => palette.GlyphEmpty
+        };
+    }
 }

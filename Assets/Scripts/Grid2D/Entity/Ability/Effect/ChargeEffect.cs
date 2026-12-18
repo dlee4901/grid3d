@@ -51,7 +51,7 @@ public sealed class ChargeEffect : AbilityEffect
 
                 var targetCtx = ctx.At(pos, target, ctx.Source.Position.StepsTo(pos));
                 damageEffect.Apply(targetCtx);
-                if (!StripPositiveDefense || !hasDefenseConfig || ctx.State.GetEntity(pos) != target) continue;
+                if (!StripPositiveDefense || !hasDefenseConfig || !ctx.State.IsOnBoard(target)) continue;
                 if (!target.TryGetComponent<StatusComponent>(out var statuses)) continue;
                 var def = statuses.Find(defenseConfig)?.Count ?? 0;
                 if (def > 0) ctx.State.ApplyStatus(target, defenseConfig, -def);

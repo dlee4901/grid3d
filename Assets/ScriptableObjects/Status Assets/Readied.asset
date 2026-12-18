@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Readied
   m_EditorClassIdentifier: Assembly-CSharp::StatusAssets
   <Id>k__BackingField: Readied
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 96a56014aa3b435e85a1a2b9ba472a63, type: 3}

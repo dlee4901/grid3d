@@ -32,6 +32,7 @@ public class EntityRenderer : LoggableBehaviour
         public GridPosition Cell;
         public bool PreviewOnly;
         public bool PreviewMoved;
+        public List<GridPosition> PreviewPath;
         public readonly Queue<Waypoint> Waypoints = new();
         public float MoveStartTime;
         public bool Flying;
@@ -52,6 +53,10 @@ public class EntityRenderer : LoggableBehaviour
         public float DropSpeed;
         public float DropStart;
         public int LastRealHealth = -1;
+        public GameObject FacingMarker;
+        public MeshRenderer FacingRenderer;
+        public GameObject ShieldMarker;
+        public GridDirectionFacing? ShieldFacing;
     }
 
     [SerializeField] private GridManager _gridManager;
@@ -77,7 +82,6 @@ public class EntityRenderer : LoggableBehaviour
     [SerializeField] private float _dropGravity = 30f;
     [SerializeField] private float _dropStagger = 0.05f;
     [SerializeField] private float _deathHoldSeconds = 0.35f;
-    [SerializeField] private Color32 _shadowColor = new(14, 16, 26, 115);
 
     private readonly Dictionary<int, EntityView> _views = new();
     private readonly List<(GameObject Model, float DestroyAt)> _dying = new();
@@ -90,13 +94,20 @@ public class EntityRenderer : LoggableBehaviour
     private int _aimUid = -1;
     private Quaternion _aimRotation;
     private bool _previewMode;
+    private bool _showTurnStartCooldowns;
     private int _dropsQueued;
     private readonly HashSet<string> _landed = new();
     private string _viewsMapId;
     private string _landedMapId;
+
     private GameObject _destinationShadow;
     private string _destinationShadowEntityId;
     private Material _shadowMaterial;
+    private Material _markerMaterial;
+    private Mesh _facingOutlineMesh;
+    private Mesh _facingFillMesh;
+    private Mesh _shieldMesh;
+    private MaterialPropertyBlock _markerBlock;
 
     private GridState Displayed => _gridManager.DisplayedState;
 
@@ -111,13 +122,32 @@ public class EntityRenderer : LoggableBehaviour
         }
     }
 
+    public bool ShowTurnStartCooldowns
+    {
+        get => _showTurnStartCooldowns;
+        set
+        {
+            if (_showTurnStartCooldowns == value) return;
+            _showTurnStartCooldowns = value;
+            foreach (var view in _views.Values)
+            {
+                view.Counter.SetTurnStartCooldown(_showTurnStartCooldowns ? InactiveTurnStartCooldown(view.Entity) : null);
+                ApplyCounterVisibility(view);
+            }
+        }
+    }
+
     public bool PreviewMode
     {
         get => _previewMode;
         set
         {
             _previewMode = value;
-            foreach (var view in _views.Values) ApplyCounterVisibility(view);
+            foreach (var view in _views.Values)
+            {
+                ApplyCounterVisibility(view);
+                UpdateMarkers(view);
+            }
         }
     }
 
@@ -168,6 +198,10 @@ public class EntityRenderer : LoggableBehaviour
         ClearActiveVfx();
         ClearDestinationShadow();
         if (_shadowMaterial != null) Destroy(_shadowMaterial);
+        if (_markerMaterial != null) Destroy(_markerMaterial);
+        if (_facingOutlineMesh != null) Destroy(_facingOutlineMesh);
+        if (_facingFillMesh != null) Destroy(_facingFillMesh);
+        if (_shieldMesh != null) Destroy(_shieldMesh);
         if (_overlayCanvas != null) Destroy(_overlayCanvas.gameObject);
     }
 
@@ -175,7 +209,7 @@ public class EntityRenderer : LoggableBehaviour
     {
         var canvas = new GameObject("EntityOverlayCanvas").AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = _overlaySortingOrder;
+        canvas.sortingOrder = Mathf.Min(_overlaySortingOrder, -2);
         var scaler = canvas.gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
@@ -236,6 +270,7 @@ public class EntityRenderer : LoggableBehaviour
                 ClearForcedMove(view);
             if (view.CastFacing != null && Time.time >= view.CastFacingUntil && (view.Visual == null || !view.Visual.IsActing)) view.CastFacing = null;
             Turn(view);
+            SyncMarkers(view);
         }
         CleanupDying();
     }
@@ -505,6 +540,8 @@ public class EntityRenderer : LoggableBehaviour
     private Quaternion WantedRotation(EntityView view)
     {
         if (view.CastFacing != null) return view.CastFacing.Value;
+        if (_gridManager.IsPreviewing && view.PreviewMoved && view.Waypoints.Count > 0 && !HasStarted(view))
+            return RotationOf(RealFacing(view.Entity.Uid, view.Entity.Facing));
         if (IsMoving(view) && !view.ForcedMove)
         {
             var ahead = HasStarted(view) ? view.Waypoints.Peek().Position : view.Guide;
@@ -514,6 +551,12 @@ public class EntityRenderer : LoggableBehaviour
         }
         if (view.Aim != null) return view.Aim.Value;
         return RotationOf(view.Entity.Facing);
+    }
+
+    private GridDirectionFacing RealFacing(int uid, GridDirectionFacing fallback)
+    {
+        var real = _gridManager.GridState.GetEntityByUid(uid);
+        return real != null ? real.Facing : fallback;
     }
 
     private const float SettleDistance = 0.01f;
@@ -566,7 +609,11 @@ public class EntityRenderer : LoggableBehaviour
         if (!previewing) view.MoveStartTime = 0f;
         if (view.Cell.Equals(cell))
         {
-            if (!previewing) view.PreviewMoved = false;
+            if (!previewing)
+            {
+                view.PreviewMoved = false;
+                view.PreviewPath = null;
+            }
             return;
         }
         if (TeleportedTo(view, cell))
@@ -577,11 +624,14 @@ public class EntityRenderer : LoggableBehaviour
             view.Passing = false;
             ClearForcedMove(view);
             view.PreviewMoved = previewing;
+            view.PreviewPath = null;
             Place(view, _gridRenderer.CellCenter(cell));
             return;
         }
         var moves = MovesTo(view, cell);
         view.Cell = cell;
+        if (previewing && view.PreviewMoved && moves != null && TryContinuePreviewMove(view, moves))
+            return;
         view.Waypoints.Clear();
         ResetFlight(view);
         view.Passing = false;
@@ -589,6 +639,7 @@ public class EntityRenderer : LoggableBehaviour
         if ((view.PreviewMoved && !previewing) || (previewing && moves == null))
         {
             view.PreviewMoved = false;
+            view.PreviewPath = null;
             Place(view, _gridRenderer.CellCenter(cell));
             return;
         }
@@ -600,20 +651,81 @@ public class EntityRenderer : LoggableBehaviour
         }
         if (moves == null)
         {
+            view.PreviewPath = null;
             view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(cell)));
             return;
         }
         if (previewing)
         {
             view.PreviewMoved = true;
+            view.PreviewPath = BuildPreviewPath(moves);
             Place(view, _gridRenderer.CellCenter(moves[0].From));
             view.MoveStartTime = Time.time + _previewMoveDelay;
+        }
+        else
+        {
+            view.PreviewPath = null;
         }
         for (var i = 0; i < moves.Count; i++)
         {
             var move = moves[i];
             view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(move.To), move.Flying, move.Passing));
         }
+    }
+
+    private static List<GridPosition> BuildPreviewPath(List<EntityMove> moves)
+    {
+        var path = new List<GridPosition>(moves.Count + 1) { moves[0].From };
+        for (var i = 0; i < moves.Count; i++) path.Add(moves[i].To);
+        return path;
+    }
+
+    private bool TryContinuePreviewMove(EntityView view, List<EntityMove> moves)
+    {
+        if (moves.Count == 0 || moves[^1].Forced || view.PreviewPath == null || view.PreviewPath.Count == 0) return false;
+        var newPath = BuildPreviewPath(moves);
+        var oldPath = view.PreviewPath;
+        var commonLen = 0;
+        var limit = Mathf.Min(oldPath.Count, newPath.Count);
+        while (commonLen < limit && oldPath[commonLen].Equals(newPath[commonLen])) commonLen++;
+        var divergeIndex = commonLen - 1;
+        if (divergeIndex < 0) return false;
+        view.PreviewPath = newPath;
+        if (divergeIndex == oldPath.Count - 1 && newPath.Count > oldPath.Count)
+        {
+            view.MoveStartTime = 0f;
+            for (var i = divergeIndex; i < moves.Count; i++)
+            {
+                var move = moves[i];
+                view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(move.To), move.Flying, move.Passing));
+            }
+            return true;
+        }
+        view.Waypoints.Clear();
+        ResetFlight(view);
+        view.Passing = false;
+        ClearForcedMove(view);
+        var divergeCell = newPath[divergeIndex];
+        Place(view, _gridRenderer.CellCenter(divergeCell));
+        var facingRotation = divergeIndex == 0
+            ? RotationOf(RealFacing(view.Entity.Uid, view.Entity.Facing))
+            : HeadingRotation(newPath[divergeIndex - 1], divergeCell, RealFacing(view.Entity.Uid, view.Entity.Facing));
+        view.Model.transform.rotation = facingRotation;
+        view.TurnVelocity = 0f;
+        view.MoveStartTime = 0f;
+        for (var i = divergeIndex; i < moves.Count; i++)
+        {
+            var move = moves[i];
+            view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(move.To), move.Flying, move.Passing));
+        }
+        return true;
+    }
+
+    private Quaternion HeadingRotation(GridPosition from, GridPosition to, GridDirectionFacing fallback)
+    {
+        var heading = _gridRenderer.CellCenter(to) - _gridRenderer.CellCenter(from);
+        heading.y = 0f;
+        return heading.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(heading) : RotationOf(fallback);
     }
 
     private bool TeleportedTo(EntityView view, GridPosition cell)
@@ -668,19 +780,22 @@ public class EntityRenderer : LoggableBehaviour
         return HitDirectionFromTravel(view, travel);
     }
 
-    private Vector3? LastCommandSourceWorld()
+    private EntityModel.HitDirection RecordedHitDirection(EntityView view)
     {
-        if (_gridManager.LastCommand is not AbilityCommand cast) return null;
-        var source = new GridPosition(Displayed, cast.SourcePosition);
-        if (!source.IsValid()) return null;
-        return _gridRenderer.CellCenter(source);
-    }
-
-    private static EntityModel.HitDirection HitDirectionOf(EntityView view, Vector3? sourceWorld)
-    {
-        if (sourceWorld == null) return EntityModel.HitDirection.Back;
-        var travel = view.Model.transform.position - sourceWorld.Value;
-        return HitDirectionFromTravel(view, travel);
+        var incoming = Displayed.HitDirectionOf(view.Entity.Uid);
+        if (!incoming.HasValue) return EntityModel.HitDirection.Back;
+        var relative = ((int)incoming.Value - (int)view.Entity.Facing * 2 + 8) % 8;
+        switch (relative)
+        {
+            case 0: return EntityModel.HitDirection.Forward;
+            case 1: return EntityModel.HitDirection.ForwardRight;
+            case 2: return EntityModel.HitDirection.Right;
+            case 3: return EntityModel.HitDirection.BackRight;
+            case 5: return EntityModel.HitDirection.BackLeft;
+            case 6: return EntityModel.HitDirection.Left;
+            case 7: return EntityModel.HitDirection.ForwardLeft;
+            default: return EntityModel.HitDirection.Back;
+        }
     }
 
     private static EntityModel.HitDirection HitDirectionFromTravel(EntityView view, Vector3 travel)
@@ -717,6 +832,7 @@ public class EntityRenderer : LoggableBehaviour
         {
             Destroy(view.Model);
             Destroy(view.Counter.gameObject);
+            DestroyMarkers(view);
         }
         _views.Clear();
         ClearDying();
@@ -728,7 +844,6 @@ public class EntityRenderer : LoggableBehaviour
     {
         _shownUids.Clear();
         UpdateAim();
-        var hitSource = _gridManager.IsPreviewing ? null : LastCommandSourceWorld();
         Entity shadowEntity = null;
         foreach (var entity in Displayed.ResolutionOrder.Entities)
         {
@@ -751,15 +866,18 @@ public class EntityRenderer : LoggableBehaviour
                 if (!_gridManager.IsPreviewing)
                 {
                     if (view.LastRealHealth >= 0 && health.Current < view.LastRealHealth && !view.ForcedStaggerPending)
-                        view.Visual?.PlayStagger(HitDirectionOf(view, hitSource));
+                        view.Visual?.PlayStagger(RecordedHitDirection(view));
                     view.LastRealHealth = health.Current;
                 }
                 view.Counter.SetHealthCount(health.Current);
                 view.Counter.SetOwner(entity, _gridManager.ViewerSide);
                 view.Counter.SetPrevious(RealHealth(entity.Uid, health.Current));
                 view.Counter.SetDead(false);
+                view.Counter.SetStatuses(entity);
+                view.Counter.SetTurnStartCooldown(_showTurnStartCooldowns ? InactiveTurnStartCooldown(entity) : null);
             }
             ApplyCounterVisibility(view);
+            UpdateMarkers(view);
             _shownUids.Add(entity.Uid);
         }
         _removedUids.Clear();
@@ -774,6 +892,7 @@ public class EntityRenderer : LoggableBehaviour
             if (view.PreviewOnly)
             {
                 Destroy(view.Counter.gameObject);
+                DestroyMarkers(view);
                 _views.Remove(uid);
                 Destroy(view.Model);
                 continue;
@@ -788,8 +907,9 @@ public class EntityRenderer : LoggableBehaviour
                 continue;
             }
             Destroy(view.Counter.gameObject);
+            DestroyMarkers(view);
             _views.Remove(uid);
-            var deathSeconds = view.Visual != null ? view.Visual.PlayDeath(HitDirectionOf(view, hitSource)) : 0f;
+            var deathSeconds = view.Visual != null ? view.Visual.PlayDeath(RecordedHitDirection(view)) : 0f;
             if (deathSeconds > 0f) _dying.Add((view.Model, Time.time + deathSeconds + _deathHoldSeconds));
             else Destroy(view.Model);
         }
@@ -854,7 +974,7 @@ public class EntityRenderer : LoggableBehaviour
         material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
         material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.renderQueue = (int)RenderQueue.Transparent;
-        var color = (Color)_shadowColor;
+        var color = (Color)_gridRenderer.Palette.PreviewShadow;
         material.SetColor("_BaseColor", color);
         material.color = color;
         _shadowMaterial = material;
@@ -892,6 +1012,10 @@ public class EntityRenderer : LoggableBehaviour
         view.Counter.SetHealthCount(0);
         view.Counter.SetPrevious(health.Current);
         view.Counter.SetDead(true);
+        view.Counter.SetStatuses(null);
+        view.Counter.SetTurnStartCooldown(null);
+        if (view.FacingMarker != null) view.FacingMarker.SetActive(false);
+        if (view.ShieldMarker != null) view.ShieldMarker.SetActive(false);
     }
 
     private int RealHealth(int uid, int fallback)
@@ -960,7 +1084,200 @@ public class EntityRenderer : LoggableBehaviour
     private void ApplyCounterVisibility(EntityView view)
     {
         var hasHealth = view.Entity.TryGetComponent<HealthComponent>(out HealthComponent _);
+        var hasCooldown = _showTurnStartCooldowns && InactiveTurnStartCooldown(view.Entity).HasValue;
         view.Counter.gameObject.SetActive(!_previewMode && view.Shown && hasHealth
-                                          && (_showHealthCounters || view.Counter.ForceVisible || view.Counter.Change != 0));
+                                          && (_showHealthCounters || view.Counter.ForceVisible || view.Counter.Change != 0 || hasCooldown));
+    }
+
+    private static int? InactiveTurnStartCooldown(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return null;
+        int? lowest = null;
+        for (var i = 0; i < abilities.List.Count; i++)
+        {
+            var ability = abilities.List[i];
+            if (ability.Trigger == null || ability.Trigger.On != GameEvent.TurnStart || ability.Locked || ability.Cooldown <= 0) continue;
+            if (!lowest.HasValue || ability.Cooldown < lowest.Value) lowest = ability.Cooldown;
+        }
+        return lowest;
+    }
+
+    private void UpdateMarkers(EntityView view)
+    {
+        var visible = !_previewMode && view.Shown && view.DropHeight <= 0f;
+        var hasHealth = view.Entity.TryGetComponent<HealthComponent>(out _);
+        if (visible && hasHealth && HasFacing(view.Entity))
+        {
+            if (view.FacingMarker == null)
+            {
+                view.FacingMarker = CreateMarkerObject("FacingMarker", GetOrCreateFacingOutlineMesh(), out _);
+                var fill = CreateMarkerObject("FacingFill", GetOrCreateFacingFillMesh(), out view.FacingRenderer);
+                fill.transform.SetParent(view.FacingMarker.transform, false);
+            }
+            _markerBlock ??= new MaterialPropertyBlock();
+            var color = view.Counter.OwnerColor;
+            color.a = 1f;
+            _markerBlock.SetColor("_Color", color);
+            view.FacingRenderer.SetPropertyBlock(_markerBlock);
+            view.FacingMarker.SetActive(true);
+        }
+        else if (view.FacingMarker != null)
+        {
+            view.FacingMarker.SetActive(false);
+        }
+
+        if (visible && TryGetShieldFacing(view.Entity, out var shieldFacing))
+        {
+            if (view.ShieldMarker == null)
+                view.ShieldMarker = CreateMarkerObject("ShieldMarker", GetOrCreateShieldMesh(), out _);
+            view.ShieldFacing = shieldFacing;
+            view.ShieldMarker.SetActive(true);
+        }
+        else
+        {
+            view.ShieldFacing = null;
+            if (view.ShieldMarker != null) view.ShieldMarker.SetActive(false);
+        }
+        SyncMarkers(view);
+    }
+
+    private void SyncMarkers(EntityView view)
+    {
+        var position = view.Model.transform.position;
+        position.y = view.Guide.y;
+        if (view.FacingMarker != null && view.FacingMarker.activeSelf)
+        {
+            view.FacingMarker.transform.position = position;
+            view.FacingMarker.transform.rotation = _gridManager.IsPreviewing && view.PreviewMoved
+                ? Quaternion.Euler(0f, view.Model.transform.eulerAngles.y, 0f)
+                : RotationOf(view.Entity.Facing);
+        }
+        if (view.ShieldMarker != null && view.ShieldMarker.activeSelf && view.ShieldFacing is { } shieldFacing)
+        {
+            view.ShieldMarker.transform.position = position;
+            view.ShieldMarker.transform.rotation = RotationOf(shieldFacing);
+        }
+    }
+
+    private static void DestroyMarkers(EntityView view)
+    {
+        if (view.FacingMarker != null) Destroy(view.FacingMarker);
+        if (view.ShieldMarker != null) Destroy(view.ShieldMarker);
+        view.FacingMarker = null;
+        view.FacingRenderer = null;
+        view.ShieldMarker = null;
+        view.ShieldFacing = null;
+    }
+
+    private static bool TryGetShieldFacing(Entity entity, out GridDirectionFacing facing)
+    {
+        facing = default;
+        if (!entity.TryGetComponent<StatusComponent>(out var statusComponent)) return false;
+        var statuses = statusComponent.Statuses;
+        for (var i = 0; i < statuses.Count; i++)
+        {
+            if (statuses[i].Config.Param != StatusParam.Direction) continue;
+            switch ((GridDirection)statuses[i].Param)
+            {
+                case GridDirection.North:
+                    facing = GridDirectionFacing.North;
+                    return true;
+                case GridDirection.East:
+                    facing = GridDirectionFacing.East;
+                    return true;
+                case GridDirection.South:
+                    facing = GridDirectionFacing.South;
+                    return true;
+                case GridDirection.West:
+                    facing = GridDirectionFacing.West;
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private GameObject CreateMarkerObject(string markerName, Mesh mesh, out MeshRenderer renderer)
+    {
+        var obj = new GameObject(markerName);
+        obj.transform.SetParent(transform, false);
+        var filter = obj.AddComponent<MeshFilter>();
+        filter.sharedMesh = mesh;
+        renderer = obj.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = GetOrCreateMarkerMaterial();
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return obj;
+    }
+
+    private Material GetOrCreateMarkerMaterial()
+    {
+        if (_markerMaterial != null) return _markerMaterial;
+        var shader = Shader.Find("Grid3D/Sprite Overlay") ?? Shader.Find("Sprites/Default");
+        _markerMaterial = new Material(shader);
+        _markerMaterial.color = Color.white;
+        _markerMaterial.renderQueue = 4005;
+        return _markerMaterial;
+    }
+
+    private static bool HasFacing(Entity entity)
+    {
+        return !IdRegistry<EntityConfig>.TryGet(entity.Id, out var config) || config.HasFacing;
+    }
+
+    private Mesh GetOrCreateFacingOutlineMesh()
+    {
+        if (_facingOutlineMesh != null) return _facingOutlineMesh;
+        var mesh = new Mesh();
+        mesh.name = "UnitFacingOutline";
+        mesh.vertices = new[]
+        {
+            new Vector3(0f, 0.054f, 0.50f),
+            new Vector3(-0.169f, 0.054f, 0.319f),
+            new Vector3(0.169f, 0.054f, 0.319f)
+        };
+        mesh.triangles = new[] { 0, 2, 1 };
+        Color outline = _gridRenderer.Palette.FacingOutline;
+        mesh.colors = new[] { outline, outline, outline };
+        mesh.RecalculateBounds();
+        _facingOutlineMesh = mesh;
+        return _facingOutlineMesh;
+    }
+
+    private Mesh GetOrCreateFacingFillMesh()
+    {
+        if (_facingFillMesh != null) return _facingFillMesh;
+        var mesh = new Mesh();
+        mesh.name = "UnitFacingFill";
+        mesh.vertices = new[]
+        {
+            new Vector3(0f, 0.056f, 0.476f),
+            new Vector3(-0.131f, 0.056f, 0.335f),
+            new Vector3(0.131f, 0.056f, 0.335f)
+        };
+        mesh.triangles = new[] { 0, 2, 1 };
+        mesh.colors = new[] { Color.white, Color.white, Color.white };
+        mesh.RecalculateBounds();
+        _facingFillMesh = mesh;
+        return _facingFillMesh;
+    }
+
+    private Mesh GetOrCreateShieldMesh()
+    {
+        if (_shieldMesh != null) return _shieldMesh;
+        var mesh = new Mesh();
+        mesh.name = "DirectionalShieldMarker";
+        mesh.vertices = new[]
+        {
+            new Vector3(-0.34f, 0.052f, 0.40f),
+            new Vector3(-0.34f, 0.052f, 0.48f),
+            new Vector3(0.34f, 0.052f, 0.48f),
+            new Vector3(0.34f, 0.052f, 0.40f)
+        };
+        mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+        var shieldColor = _gridRenderer.Palette.ShieldBar;
+        mesh.colors32 = new[] { shieldColor, shieldColor, shieldColor, shieldColor };
+        mesh.RecalculateBounds();
+        _shieldMesh = mesh;
+        return _shieldMesh;
     }
 }

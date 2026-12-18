@@ -1,19 +1,16 @@
 using System.Collections.Generic;
 
-public static partial class UnitConfigs
+public static partial class NewUnitConfigs
 {
     public static readonly EntityConfig Bomber = new()
     {
         Id = "Bomber",
         DisplayName = "Bomber",
         Cost = 1,
-        Health = 3,
+        Health = 2,
         Abilities = new List<string>
         {
-            "MoveStraight3Step",
-            "ThrowBomb",
-            "DetonateBomb",
-            "HiddenBomb"
+            "MoveOrthogonal2"
         }
     };
 }

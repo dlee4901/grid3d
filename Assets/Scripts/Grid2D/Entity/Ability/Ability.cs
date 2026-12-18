@@ -17,6 +17,7 @@ public class Ability : INameId, ITriggered
     public bool HasCounter => Config.Counter.HasValue || Config.CounterStatus != null;
     public int Count { get; private set; }
     public List<AbilityEffect> Effects => Config.Effects;
+    public List<EffectStep> Steps => Config.Steps;
 
     public int Cooldown { get; private set; }
     public int WindupRemaining { get; private set; }

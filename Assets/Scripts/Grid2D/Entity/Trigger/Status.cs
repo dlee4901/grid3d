@@ -11,6 +11,7 @@ public sealed class Status : ITriggered
     public GridSelection Area => Config.Area;
     public EffectTargeting EffectTarget => Config.EffectTarget;
     public List<AbilityEffect> Effects => Config.Effects;
+    public List<EffectStep> Steps => Config.Steps;
     public int Base { get; private set; }
     public int Count => Base + AuraTotal();
     public int Param { get; internal set; }

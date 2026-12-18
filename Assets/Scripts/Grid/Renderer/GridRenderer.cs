@@ -1,5 +1,7 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public class GridRenderer : LoggableBehaviour
 {
@@ -15,10 +17,14 @@ public class GridRenderer : LoggableBehaviour
     [SerializeField] private float _fallHeight = 2f;
     [SerializeField] private float _fallGravity = 30f;
     [SerializeField] private float _fallStagger = 0.01f;
+    [SerializeField] private float _captureOutlineWidth = 0.036f;
 
     private PositionCube[] _positionCubes;
     private GameObject[] _terrainProps;
     private TerrainType[] _propTerrain;
+    private GameObject _captureZoneOutline;
+    private Mesh _captureZoneMesh;
+    private Material _captureZoneMaterial;
     private float _gridGroundLevel;
 
     private GridState GridState => _gridManager.GridState;
@@ -27,6 +33,7 @@ public class GridRenderer : LoggableBehaviour
     public PositionCube PositionCubePrefab => _positionCubePrefab;
     public HighlightRenderer Highlights => _highlights;
     public EntityRenderer Entities => _entityRenderer;
+    public GridPalette Palette => _highlights.Palette;
     public float TilesLandedAt { get; private set; }
 
     public Vector3 CellCenter(GridPosition position, float heightOffset = 0f)
@@ -41,6 +48,8 @@ public class GridRenderer : LoggableBehaviour
 
     private void OnDestroy()
     {
+        if (_captureZoneMesh != null) Destroy(_captureZoneMesh);
+        if (_captureZoneMaterial != null) Destroy(_captureZoneMaterial);
         if (_gridManager == null) return;
         _gridManager.GameStarted -= OnGameStarted;
         _gridManager.DisplayChanged -= RefreshTerrain;
@@ -77,13 +86,15 @@ public class GridRenderer : LoggableBehaviour
             if (_positionCubes[i] == null) continue;
             var position = new GridPosition(state, i);
             state.TryGetTerrain(position, out var terrain);
-            IdRegistry<TerrainAssets>.TryGet(terrain.ToString(), out var assets);
-            if (_propTerrain[i] == terrain) continue;
-            _propTerrain[i] = terrain;
-            if (_terrainProps[i] != null) Destroy(_terrainProps[i]);
-            _terrainProps[i] = assets != null && assets.Prop != null
-                ? Instantiate(assets.Prop, CellCenter(position), Quaternion.identity, _positionCubes[i].transform)
-                : null;
+            if (_propTerrain[i] != terrain)
+            {
+                IdRegistry<TerrainAssets>.TryGet(terrain.ToString(), out var assets);
+                _propTerrain[i] = terrain;
+                if (_terrainProps[i] != null) Destroy(_terrainProps[i]);
+                _terrainProps[i] = assets != null && assets.Prop != null
+                    ? Instantiate(assets.Prop, CellCenter(position), Quaternion.identity, _positionCubes[i].transform)
+                    : null;
+            }
         }
     }
 
@@ -105,6 +116,10 @@ public class GridRenderer : LoggableBehaviour
             if (cube != null) Destroy(cube.gameObject);
         foreach (var prop in _terrainProps)
             if (prop != null) Destroy(prop);
+        if (_captureZoneOutline != null) Destroy(_captureZoneOutline);
+        if (_captureZoneMesh != null) Destroy(_captureZoneMesh);
+        _captureZoneOutline = null;
+        _captureZoneMesh = null;
     }
 
     private void InitCamera()
@@ -150,12 +165,92 @@ public class GridRenderer : LoggableBehaviour
                 }
             }
         }
+        BuildCaptureZoneOutline();
         TilesLandedAt = Time.time;
         if (_gridManager.BoardPreview) StartCoroutine(FallTiles());
     }
 
+    private void BuildCaptureZoneOutline()
+    {
+        var definition = GridState.Definition;
+        if (definition.HasPlayerCaptures || definition.CaptureZone.Count == 0) return;
+        var captureSet = new HashSet<int>(definition.CaptureZone);
+        var vertices = new List<Vector3>();
+        var colors = new List<Color>();
+        var triangles = new List<int>();
+        var half = 0.5f;
+        var halfWidth = Mathf.Clamp(_captureOutlineWidth, 0.008f, 0.25f) * 0.5f;
+        var color = (Color)Palette.CaptureOutline;
+        foreach (var index in definition.CaptureZone)
+        {
+            var pos = new GridPosition(GridState, index);
+            if (!pos.IsValid()) continue;
+            var center = CellCenter(pos, 0.003f);
+            var (x, y) = pos.Dim2;
+            if (!IsCaptureCell(captureSet, x, y + 1))
+                AddOutlineQuad(vertices, colors, triangles, center.x - half - halfWidth, center.x + half + halfWidth, center.z + half - halfWidth, center.z + half + halfWidth, center.y, color);
+            if (!IsCaptureCell(captureSet, x, y - 1))
+                AddOutlineQuad(vertices, colors, triangles, center.x - half - halfWidth, center.x + half + halfWidth, center.z - half - halfWidth, center.z - half + halfWidth, center.y, color);
+            if (!IsCaptureCell(captureSet, x + 1, y))
+                AddOutlineQuad(vertices, colors, triangles, center.x + half - halfWidth, center.x + half + halfWidth, center.z - half - halfWidth, center.z + half + halfWidth, center.y, color);
+            if (!IsCaptureCell(captureSet, x - 1, y))
+                AddOutlineQuad(vertices, colors, triangles, center.x - half - halfWidth, center.x - half + halfWidth, center.z - half - halfWidth, center.z + half + halfWidth, center.y, color);
+        }
+        if (vertices.Count == 0) return;
+        _captureZoneMesh = new Mesh();
+        _captureZoneMesh.name = "CaptureZoneOutline";
+        _captureZoneMesh.SetVertices(vertices);
+        _captureZoneMesh.SetColors(colors);
+        _captureZoneMesh.SetTriangles(triangles, 0);
+        _captureZoneMesh.RecalculateBounds();
+        _captureZoneOutline = new GameObject("CaptureZoneOutline");
+        _captureZoneOutline.transform.SetParent(transform, false);
+        var filter = _captureZoneOutline.AddComponent<MeshFilter>();
+        filter.sharedMesh = _captureZoneMesh;
+        var renderer = _captureZoneOutline.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = GetOrCreateCaptureZoneMaterial();
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+    }
+
+    private bool IsCaptureCell(HashSet<int> captureSet, int x, int y)
+    {
+        if (x < 0 || x >= GridState.X || y < 0 || y >= GridState.Y) return false;
+        return captureSet.Contains(y * GridState.X + x);
+    }
+
+    private static void AddOutlineQuad(List<Vector3> vertices, List<Color> colors, List<int> triangles, float minX, float maxX, float minZ, float maxZ, float y, Color color)
+    {
+        var v = vertices.Count;
+        vertices.Add(new Vector3(minX, y, minZ));
+        vertices.Add(new Vector3(minX, y, maxZ));
+        vertices.Add(new Vector3(maxX, y, maxZ));
+        vertices.Add(new Vector3(maxX, y, minZ));
+        colors.Add(color);
+        colors.Add(color);
+        colors.Add(color);
+        colors.Add(color);
+        triangles.Add(v);
+        triangles.Add(v + 1);
+        triangles.Add(v + 2);
+        triangles.Add(v);
+        triangles.Add(v + 2);
+        triangles.Add(v + 3);
+    }
+
+    private Material GetOrCreateCaptureZoneMaterial()
+    {
+        if (_captureZoneMaterial != null) return _captureZoneMaterial;
+        var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
+        _captureZoneMaterial = new Material(shader);
+        _captureZoneMaterial.color = Color.white;
+        _captureZoneMaterial.renderQueue = 2999;
+        return _captureZoneMaterial;
+    }
+
     private IEnumerator FallTiles()
     {
+        if (_captureZoneOutline != null) _captureZoneOutline.SetActive(false);
         var targets = new Vector3[_positionCubes.Length];
         var delays = new float[_positionCubes.Length];
         var order = 0;
@@ -193,5 +288,6 @@ public class GridRenderer : LoggableBehaviour
             }
             if (falling) yield return null;
         }
+        if (_captureZoneOutline != null) _captureZoneOutline.SetActive(true);
     }
 }
