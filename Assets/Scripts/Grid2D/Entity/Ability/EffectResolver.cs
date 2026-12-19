@@ -63,7 +63,7 @@ internal static class EffectResolver
             {
                 if (seek.Range != null)
                 {
-                    foreach (var pos in seek.Range.GetGridSteps(stepCtx.Origin).GetPositions()) rangeTiles.Add(pos);
+                    foreach (var pos in seek.GetRangeSteps(stepCtx.Origin).GetPositions()) rangeTiles.Add(pos);
                 }
                 if (seek.Pick(stepCtx.Origin) is { } picked) previewLines.Add((stepCtx.Origin.Position, picked.Position));
             }
@@ -158,7 +158,7 @@ internal static class EffectResolver
     }
 
     internal static void RunProjectile(in EffectContext cast, GridSteps steps, List<AbilityEffect> effects,
-                                       int maxHits = 0, Occupant hitFilter = Occupant.Units & ~Occupant.Self)
+                                       int maxHits = 0, Occupant hitFilter = Occupant.Occupied & ~Occupant.Self)
     {
         if (effects == null || effects.Count == 0) return;
         var state = cast.State;

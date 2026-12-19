@@ -27,22 +27,72 @@ public class StatusMechanicsTests
         => executor.State.ApplyStatus(At(executor, position), config, amount, param);
 
     [Test]
-    public void Fly_IgnoresTerrainOnPathAndLanding()
+    public void Fly_CrossesWaterAndChasm()
     {
-        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.FlyKit) }, new[] { (4, TestContent.Tough) });
-        executor.State.SetTerrain(new GridPosition(executor.State, 1), TerrainType.Burning, 4);
-        executor.State.SetTerrain(new GridPosition(executor.State, 2), TerrainType.Burning, 4);
-        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveFlyOrthogonal3.Id, 0, 2));
-        Assert.AreEqual(10, Health(executor, 2));
+        var map = new GridDefinition
+        {
+            Id = "Test.Map.FlyTerrain",
+            X = 5,
+            Y = 1,
+            MaxTeamCost = 10,
+            Terrain = new System.Collections.Generic.List<TerrainPlacement>
+            {
+                new TerrainPlacement
+                {
+                    TerrainType = "Water",
+                    PositionValues = new System.Collections.Generic.List<int> { 1 }
+                },
+                new TerrainPlacement
+                {
+                    TerrainType = "Chasm",
+                    PositionValues = new System.Collections.Generic.List<int> { 2 }
+                }
+            },
+            PlayerStartPositions = new System.Collections.Generic.List<PositionConfig>
+            {
+                new PositionConfig { PositionValues = new System.Collections.Generic.List<int> { 0 } },
+                new PositionConfig { PositionValues = new System.Collections.Generic.List<int> { 4 } }
+            }
+        };
+        map.Init();
+        var executor = TurnExecutor.ForDefinition(map);
+        executor.Apply(new LoadTeamCommand(1, TestGame.Team(map, 0, TestContent.FlyKit)));
+        executor.Apply(new LoadTeamCommand(2, TestGame.Team(map, 4, TestContent.Tough)));
+        executor.Apply(new SpawnTeamsCommand());
+        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveFlyOrthogonal3.Id, 0, 3));
+        Assert.NotNull(At(executor, 3));
     }
 
     [Test]
-    public void Walk_TakesTerrainOnPath()
+    public void Walk_CannotCrossChasm()
     {
-        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.GroundedKit) }, new[] { (4, TestContent.Tough) });
-        executor.State.SetTerrain(new GridPosition(executor.State, 1), TerrainType.Burning, 4);
-        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 2));
-        Assert.AreEqual(9, Health(executor, 2));
+        var map = new GridDefinition
+        {
+            Id = "Test.Map.WalkChasm",
+            X = 5,
+            Y = 1,
+            MaxTeamCost = 10,
+            Terrain = new System.Collections.Generic.List<TerrainPlacement>
+            {
+                new TerrainPlacement
+                {
+                    TerrainType = "Chasm",
+                    PositionValues = new System.Collections.Generic.List<int> { 1 }
+                }
+            },
+            PlayerStartPositions = new System.Collections.Generic.List<PositionConfig>
+            {
+                new PositionConfig { PositionValues = new System.Collections.Generic.List<int> { 0 } },
+                new PositionConfig { PositionValues = new System.Collections.Generic.List<int> { 4 } }
+            }
+        };
+        map.Init();
+        var executor = TurnExecutor.ForDefinition(map);
+        executor.Apply(new LoadTeamCommand(1, TestGame.Team(map, 0, TestContent.GroundedKit)));
+        executor.Apply(new LoadTeamCommand(2, TestGame.Team(map, 4, TestContent.Tough)));
+        executor.Apply(new SpawnTeamsCommand());
+        Assert.IsFalse(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 1));
+        Assert.IsFalse(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 2));
     }
 
     [Test]

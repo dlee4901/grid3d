@@ -4,7 +4,7 @@ public static class ThreatMap
 {
     private const int MaxCasts = 4;
 
-    public static HashSet<GridPosition> For(GridState state, int threatenedPlayer)
+    public static HashSet<GridPosition> For(GridState state, int threatenedPlayer, bool includeOnCooldown = false)
     {
         var threat = new HashSet<GridPosition>();
         foreach (var unit in state.ResolutionOrder.Entities)
@@ -12,8 +12,17 @@ public static class ThreatMap
             if (!unit.TryGetComponent<ControlComponent>(out var control)) continue;
             if (control.PlayerController == 0 || control.Side == state.Definition.SideOf(threatenedPlayer)) continue;
             if (!unit.TryGetComponent<AbilityComponent>(out var abilities)) continue;
-            new Search(state, unit, abilities.List, threat).Run();
+            new Search(state, unit, abilities.List, threat, includeOnCooldown).Run();
         }
+        return threat;
+    }
+
+    public static HashSet<GridPosition> ForUnit(GridState state, Entity unit, bool includeOnCooldown = false)
+    {
+        var threat = new HashSet<GridPosition>();
+        if (state == null || unit == null || !state.IsOnBoard(unit)) return threat;
+        if (!unit.TryGetComponent<AbilityComponent>(out var abilities)) return threat;
+        new Search(state, unit, abilities.List, threat, includeOnCooldown).Run();
         return threat;
     }
 
@@ -23,14 +32,16 @@ public static class ThreatMap
         private readonly Entity _unit;
         private readonly IReadOnlyList<Ability> _abilities;
         private readonly HashSet<GridPosition> _threat;
+        private readonly bool _includeOnCooldown;
         private readonly HashSet<(int, int)> _visited = new();
 
-        public Search(GridState state, Entity unit, IReadOnlyList<Ability> abilities, HashSet<GridPosition> threat)
+        public Search(GridState state, Entity unit, IReadOnlyList<Ability> abilities, HashSet<GridPosition> threat, bool includeOnCooldown)
         {
             _state = state;
             _unit = unit;
             _abilities = abilities;
             _threat = threat;
+            _includeOnCooldown = includeOnCooldown;
         }
 
         public void Run()
@@ -39,7 +50,12 @@ public static class ThreatMap
             if (StatusComponent.IsActLocked(_unit)) return;
             var ready = 0;
             for (var i = 0; i < _abilities.Count; i++)
-                if (_abilities[i].Cooldown == 0 && !_abilities[i].Locked) ready |= 1 << i;
+            {
+                if (!_abilities[i].Locked && (_includeOnCooldown || _abilities[i].Cooldown == 0))
+                {
+                    ready |= 1 << i;
+                }
+            }
             Explore(_unit.Position, ready, 0);
         }
 
@@ -50,22 +66,33 @@ public static class ThreatMap
             {
                 var ability = _abilities[i];
                 if (ability.Trigger == null || ability.Locked || !Threatens(ability)) continue;
-                if (ability.Trigger.On == GameEvent.Moved && ability.Cooldown == 0) onMove.Add(ability);
+                if (ability.Trigger.On == GameEvent.Moved && (_includeOnCooldown || ability.Cooldown == 0))
+                {
+                    onMove.Add(ability);
+                }
             }
 
             if (onMove.Count == 0) return;
             if (StatusComponent.IsMoveLocked(_unit)) return;
+            if (_state.IsInWater(_unit)) return;
 
             var origin = new GridSource(_state, _unit.Position, _unit);
+            var unitFlying = _state.IsFlying(_unit);
             for (var i = 0; i < _abilities.Count; i++)
             {
                 var move = _abilities[i];
-                if (!move.IsCastable || move.Locked || move.Cooldown > 0 || move.Targeting == null || !IsMove(move)) continue;
+                if (!move.IsCastable || move.Locked || (!_includeOnCooldown && move.Cooldown > 0) || move.Targeting == null || !IsMove(move))
+                {
+                    continue;
+                }
                 var teleport = IsTeleportMove(move);
+                var moveFlying = unitFlying || IsFlyingMove(move);
+                var ignoresWater = moveFlying || _state.IgnoresWater(_unit);
                 var selectable = move.Targeting.GetSelectableSteps(origin);
                 foreach (var target in AllPositions(selectable))
                 {
-                    if (!_state.IsTraversable(target)) continue;
+                    if (!_state.IsTraversable(target, moveFlying)) continue;
+                    if (!ignoresWater && _state.IsWater(target)) continue;
                     var distance = selectable.GetShortestDistance(target);
                     foreach (var facing in ArrivalFacings(selectable, target, teleport))
                     {
@@ -137,7 +164,7 @@ public static class ThreatMap
             {
                 if (ability.Steps[0].Target is SeekTargeting seekStep && seekStep.Range != null)
                 {
-                    _threat.UnionWith(AllPositions(seekStep.Range.GetGridSteps(origin)));
+                    _threat.UnionWith(AllPositions(seekStep.GetRangeSteps(origin)));
                     return;
                 }
                 EffectResolver.CollectStepPositions(origin, ability.Steps, distance, _threat);
@@ -145,7 +172,7 @@ public static class ThreatMap
             }
             if (ability.EffectTarget is SeekTargeting seek)
             {
-                if (seek.Range != null) _threat.UnionWith(AllPositions(seek.Range.GetGridSteps(origin)));
+                if (seek.Range != null) _threat.UnionWith(AllPositions(seek.GetRangeSteps(origin)));
                 return;
             }
             if (ability.EffectTarget != null)
@@ -202,6 +229,12 @@ public static class ThreatMap
             return false;
         }
 
+        private static bool IsFlyingMove(Ability ability)
+        {
+            foreach (var effect in ability.Effects) if (effect is MoveEffect { Flying: true }) return true;
+            return false;
+        }
+
         private static bool Threatens(Ability ability)
         {
             if (ThreatensEffects(ability.Effects)) return true;
@@ -218,7 +251,7 @@ public static class ThreatMap
             if (effects == null) return false;
             foreach (var effect in effects)
             {
-                if (effect is BoulderEffect or SpreadDamageEffect or TerrainEffect) return true;
+                if (effect is BoulderEffect or SpreadDamageEffect) return true;
                 if (effect is not MoveEffect && (effect.Relation & Occupant.Enemy) != 0) return true;
             }
             return false;

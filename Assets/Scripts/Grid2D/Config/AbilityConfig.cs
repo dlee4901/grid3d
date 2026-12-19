@@ -31,12 +31,11 @@ public class AbilityConfig : EffectConfig
     public int Cooldown { get => _cooldown ?? (IsPassive ? 0 : 1); init => _cooldown = value; }
     public int Delay { get; init; } = 0;
     public bool Locked { get; init; } = false;
-    public bool IgnoresTerrain { get; init; } = false;
-    public TerrainType? ImmuneTerrain { get; init; }
     public bool Unmovable { get; init; } = false;
     public bool PreventRoot { get; init; } = false;
     public bool PreventNegativeSpeed { get; init; } = false;
     public bool IgnoresFrost { get; init; } = false;
+    public bool IgnoresWater { get; init; } = false;
 
     public bool IsPureMove
     {

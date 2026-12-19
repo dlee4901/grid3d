@@ -153,11 +153,15 @@ public class EntityView : StateView
 
     private void OnIconClicked(Icon icon)
     {
-        if (icon.Ability != null && _detached == null && icon.Ability.IsCastable
-            && _gridManager.GridState.CanCastAt(icon.Source.Position, icon.Ability, _gridManager.LocalSeat))
+        if (icon.Ability != null && _detached == null)
         {
-            _gridManager.Player.OnAbilityActivate(icon.Ability, icon.Source);
-            return;
+            var canActivate = !icon.Ability.IsCastable
+                || _gridManager.GridState.CanCastAt(icon.Source.Position, icon.Ability, _gridManager.LocalSeat);
+            if (canActivate)
+            {
+                _gridManager.Player.OnAbilityActivate(icon.Ability, icon.Source);
+                return;
+            }
         }
         if (IsShowing(icon)) HideTooltip();
         else ShowTooltip(icon);
@@ -275,7 +279,6 @@ public class EntityView : StateView
             icon.Portrait.Configure(_abilityElements);
             icon.Portrait.PlaceCounter(_abilityCounterCorner);
             icon.Portrait.Init(ResolveAbilityIcon(ability));
-            if (!ability.HasCounter) icon.Portrait.SetCooldownCounter(ability.Config.Cooldown > 0 ? ability.Config.Cooldown : null);
             icon.Portrait.Button.OnClickCompleted += () => OnIconClicked(icon);
             _icons.Add(icon);
         }

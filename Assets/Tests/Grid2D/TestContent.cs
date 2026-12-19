@@ -19,7 +19,6 @@ public class TestContent
     public const string Axe = "Test.Axe";
     public const string Tough = "Test.Tough";
     public const string BurnTouch = "Test.BurnTouch";
-    public const string Ignite = "Test.Ignite";
     public const string Hit3 = "Test.Hit3";
     public const string StrengthHit = "Test.StrengthHit";
     public const string Shove = "Test.Shove";
@@ -38,8 +37,9 @@ public class TestContent
     public const string GroundedKit = "Test.GroundedKit";
     public const string FlyKit = "Test.FlyKit";
     public const string SpawnCheap = "Test.SpawnCheap";
-    public const string PlantThorns = "Test.PlantThorns";
-    public const string ThornsKit = "Test.ThornsKit";
+    public const string MovePulse = "Test.MovePulse";
+    public const string MovePulseKit = "Test.MovePulseKit";
+    public const string DiagHit3 = "Test.DiagHit3";
     public const string BlazeHitKit = "Test.BlazeHitKit";
     public const string AreaHit3 = "Test.AreaHit3";
     public const string AutoShoot = "Test.AutoShoot";
@@ -67,10 +67,11 @@ public class TestContent
         Register(NewStatusConfigs.Frost);
         Register(NewStatusConfigs.Speed);
         Register(NewTerrainConfigs.Plain);
-        Register(NewTerrainConfigs.Burning);
-        Register(NewTerrainConfigs.Freezing);
-        Register(NewTerrainConfigs.Wet);
-        Register(NewTerrainConfigs.Thorns);
+        Register(NewTerrainConfigs.Water);
+        Register(NewTerrainConfigs.Chasm);
+        Register(NewAbilityConfigs.Unmovable);
+        Register(NewAbilityConfigs.TreeFall);
+        Register(NewUnitConfigs.Tree);
         Register(NewStatusConfigs.Strength);
         Register(NewStatusConfigs.Defense);
         Register(NewStatusConfigs.Barrier);
@@ -177,15 +178,6 @@ public class TestContent
         RegisterUnit(new AbilityConfig { Id = Tough, Targeting = SelfOnly(), Effects = Idle() }, health: 10);
         RegisterUnit(new AbilityConfig
         {
-            Id = Ignite,
-            Targeting = AdjacentTile(Occupant.Any),
-            Effects = new List<AbilityEffect>
-            {
-                new TerrainEffect { Relation = Occupant.Any, Terrain = TerrainType.Burning }
-            }
-        });
-        RegisterUnit(new AbilityConfig
-        {
             Id = BurnTouch,
             Targeting = AdjacentTile(Occupant.Any),
             Effects = new List<AbilityEffect> { new StatusEffect { Status = "Burn" } }
@@ -256,11 +248,29 @@ public class TestContent
         });
         Register(new AbilityConfig
         {
-            Id = PlantThorns,
-            Targeting = AdjacentTile(Occupant.Any),
-            Effects = new List<AbilityEffect> { new TerrainEffect { Relation = Occupant.Any, Terrain = TerrainType.Thorns } }
+            Id = MovePulse,
+            Trigger = new Trigger
+            {
+                On = GameEvent.Moved
+            },
+            Effects = new List<AbilityEffect>
+            {
+                Counter
+            }
         });
-        RegisterKit(ThornsKit, PlantThorns, NewAbilityConfigs.MoveOrthogonal3.Id);
+        RegisterKit(MovePulseKit, NewAbilityConfigs.MoveOrthogonal3.Id, MovePulse);
+        RegisterUnit(new AbilityConfig
+        {
+            Id = DiagHit3,
+            Targeting = new PositionTargeting
+            {
+                SelectableArea = GridSelection.Steps(GridDirection.Diagonal, 1, passthrough: Occupant.Any)
+            },
+            Effects = new List<AbilityEffect>
+            {
+                new DamageEffect { Amount = 3 }
+            }
+        });
         RegisterKit(BlazeHitKit, Hit3, NewAbilityConfigs.FireMagePassive.Id);
         Register(new AbilityConfig
         {

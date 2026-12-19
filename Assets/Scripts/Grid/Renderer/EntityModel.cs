@@ -78,7 +78,7 @@ public class EntityModel : LoggableBehaviour
 
     public void SetPose(Pose pose, float secondsPerStep, float phaseSeconds = 0f)
     {
-        if (!isActiveAndEnabled || _dead) return;
+        if (!isActiveAndEnabled || _dead || _animator == null) return;
         var acting = IsActing;
         var isFlyingPose = pose == Pose.Ascending || pose == Pose.Flying;
         _animator.SetBool(MovingHash, pose == Pose.Moving);
@@ -134,6 +134,7 @@ public class EntityModel : LoggableBehaviour
 
     private float RunCycleSeconds()
     {
+        if (_animator == null) return 0f;
         if (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == RunHash)
         {
             _animator.GetCurrentAnimatorClipInfo(0, _clipBuffer);
@@ -160,7 +161,7 @@ public class EntityModel : LoggableBehaviour
     {
         get
         {
-            if (_actionHash == 0 || !isActiveAndEnabled || _dead) return false;
+            if (_actionHash == 0 || !isActiveAndEnabled || _dead || _animator == null) return false;
             if (Time.frameCount <= _actionFrame + 1) return true;
             if (_animator.GetCurrentAnimatorStateInfo(0).shortNameHash == _actionHash) return true;
             if (_animator.GetNextAnimatorStateInfo(0).shortNameHash == _actionHash) return true;
@@ -200,6 +201,7 @@ public class EntityModel : LoggableBehaviour
         _dead = true;
         _actionHash = 0;
         _lastPose = Pose.Idle;
+        if (_animator == null) return 0f;
         _animator.speed = 1f;
         _animator.SetBool(MovingHash, false);
         _animator.SetBool(FlyingHash, false);
@@ -262,6 +264,7 @@ public class EntityModel : LoggableBehaviour
 
     private void PlayState(string state)
     {
+        if (_animator == null) return;
         _actionHash = Animator.StringToHash(state);
         _actionFrame = Time.frameCount;
         _lastPose = Pose.Idle;
@@ -271,7 +274,7 @@ public class EntityModel : LoggableBehaviour
 
     private float ClipSecondsFor(string state, float fallback)
     {
-        if (_animator.runtimeAnimatorController is AnimatorOverrideController overrides)
+        if (_animator != null && _animator.runtimeAnimatorController is AnimatorOverrideController overrides)
         {
             var clip = overrides[$"Placeholder_{state}"];
             if (clip != null && clip.length > 0f) return clip.length;

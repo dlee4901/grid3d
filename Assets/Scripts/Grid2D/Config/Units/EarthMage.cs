@@ -24,7 +24,9 @@ public static partial class NewAbilityConfigs
     {
         Id = "EarthMageSummon",
         DisplayName = "Stone Wall",
-        Description = "On summon, deal {Damage} damage and push units {Push} square in a 5-wide line ahead, then summon Stone on empty squares.",
+        Cooldown = 1,
+        Windup = 1,
+        Description = "1. Deal {Damage} damage to units in area.\n2. Push units {Push} square away.\n3. Summon Stone on empty squares.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -37,7 +39,7 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
             },
             new PushEffect
@@ -57,7 +59,7 @@ public static partial class NewAbilityConfigs
         Id = "EarthMageMove",
         DisplayName = "Boulder",
         Cooldown = 1,
-        Description = "On move, roll a boulder up to 2 squares ahead, dealing {Damage} damage, pushing the first unit hit 1 square, and summoning a Stone.",
+        Description = "1. Roll a boulder up to 2 squares ahead.\n2. Deal {Damage} damage and push first unit hit 1 square.\n3. Summon Stone where it stops.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved

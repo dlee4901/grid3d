@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 public static class MovePath
@@ -19,18 +20,18 @@ public static class MovePath
 
     public static bool CanStep(GridSource origin, Ability ability, GridSteps selectable, IReadOnlyList<GridPosition> path, GridPosition next)
     {
-        return DirectionTargeting.CanStep(origin, ability.Targeting.GetSelectableSteps, selectable, path, next);
+        return DirectionTargeting.CanStep(origin, ability.Targeting.GetSelectableSteps, selectable, path, next, WaterStopPredicate(origin, ability));
     }
 
     public static GridSteps NextSteps(GridSource origin, Ability ability, GridSteps selectable, IReadOnlyList<GridPosition> path)
     {
-        return DirectionTargeting.MoveTrace(ability.Targeting.GetSelectableSteps, selectable, path).GetSelectableSteps(origin);
+        return DirectionTargeting.MoveTrace(ability.Targeting.GetSelectableSteps, selectable, path, WaterStopPredicate(origin, ability)).GetSelectableSteps(origin);
     }
 
     public static bool IsValid(GridSource origin, Ability ability, GridPosition target, IReadOnlyList<GridPosition> path)
     {
         if (!CanTrace(ability)) return false;
-        return DirectionTargeting.IsValidPath(origin, ability.Targeting.GetSelectableSteps, target, path);
+        return DirectionTargeting.IsValidPath(origin, ability.Targeting.GetSelectableSteps, target, path, WaterStopPredicate(origin, ability));
     }
 
     public static List<GridPosition> ExtendFromTraced(GridSource origin, Ability ability, GridSteps selectable,
@@ -47,13 +48,15 @@ public static class MovePath
             }
         }
         var budget = Budget(selectable);
+        var stopsAt = WaterStopPredicate(origin, ability);
         List<GridPosition> best = null;
         var bestExtension = int.MaxValue;
         for (var i = currentPath.Count - 1; i >= 0; i--)
         {
+            if (stopsAt != null && stopsAt(currentPath[i])) continue;
             var remaining = budget - (i + 1);
             if (remaining <= 0) continue;
-            var extension = ShortestExtension(origin, ability, selectable, currentPath, i, target, remaining);
+            var extension = ShortestExtension(origin, ability, selectable, currentPath, i, target, remaining, stopsAt);
             if (extension == null || extension.Count >= bestExtension) continue;
             bestExtension = extension.Count;
             best = new List<GridPosition>(i + 1 + extension.Count);
@@ -64,9 +67,28 @@ public static class MovePath
         return best;
     }
 
+    private static Func<GridPosition, bool> WaterStopPredicate(GridSource origin, Ability ability)
+    {
+        if (!IsGroundMove(ability)) return null;
+        if (origin.Entity != null && (origin.Grid.IsFlying(origin.Entity) || origin.Grid.IgnoresWater(origin.Entity))) return null;
+        if (origin.Grid.IsWater(origin.Position)) return _ => true;
+        return pos => origin.Grid.IsWater(pos);
+    }
+
+    private static bool IsGroundMove(Ability ability)
+    {
+        var traversals = ability.Targeting?.SelectableArea?.Traversals;
+        if (traversals == null) return false;
+        for (var i = 0; i < traversals.Count; i++)
+        {
+            if (traversals[i].GroundMove) return true;
+        }
+        return false;
+    }
+
     private static List<GridPosition> ShortestExtension(GridSource origin, Ability ability, GridSteps selectable,
                                                         IReadOnlyList<GridPosition> currentPath, int prefixEnd,
-                                                        GridPosition target, int maxSteps)
+                                                        GridPosition target, int maxSteps, Func<GridPosition, bool> stopsAt)
     {
         var start = currentPath[prefixEnd];
         var blocked = new HashSet<GridPosition> { origin.Position };
@@ -80,6 +102,7 @@ public static class MovePath
             var current = queue.Dequeue();
             var d = depth[current];
             if (d >= maxSteps) continue;
+            if (d > 0 && stopsAt != null && stopsAt(current)) continue;
             var adjacent = ability.Targeting.GetSelectableSteps(new GridSource(origin.Grid, current, origin.Entity));
             foreach (var next in adjacent.GetPositions())
             {
@@ -99,6 +122,7 @@ public static class MovePath
                     result.Reverse();
                     return result;
                 }
+                if (stopsAt != null && stopsAt(next)) continue;
                 queue.Enqueue(next);
             }
         }

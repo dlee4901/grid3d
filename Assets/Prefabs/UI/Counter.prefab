@@ -54,8 +54,10 @@ MonoBehaviour:
   _icon: {fileID: 1495192082771432661}
   _style: 0
   _circleSprite: {fileID: -6231044458718751821, guid: 8713a0f1b243f4861903e856be0e2e4d, type: 3}
-  _clockSprite: {fileID: 21300000, guid: e5f6a7b8c9d04e1f2a3b4c5d6e7f8091, type: 3}
+  _clockSprite: {fileID: 21300000, guid: 11a2b3c4d5e64f708192a3b4c5d6e701, type: 3}
   _ringSprite: {fileID: 21300000, guid: f6a7b8c9d0e14f2a3b4c5d6e7f809102, type: 3}
+  _delaySprite: {fileID: 21300000, guid: 11a2b3c4d5e64f708192a3b4c5d6e702, type: 3}
+  _lockSprite: {fileID: 2296422199315105880, guid: 11a2b3c4d5e64f708192a3b4c5d6e703, type: 3}
   _defaultColor:
     serializedVersion: 2
     rgba: 4286611584

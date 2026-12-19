@@ -68,10 +68,12 @@ public sealed class MoveEffect : AbilityEffect
         else if (dx < 0 && dy == 0) ctx.Source.SetFacing(GridDirectionFacing.West);
     }
 
-    private static void EmitMoved(in EffectContext ctx, GridPosition start, int traversed)
+    private void EmitMoved(in EffectContext ctx, GridPosition start, int traversed)
     {
         if (ctx.Source.Position.Equals(start)) return;
         if (!ctx.State.IsOnBoard(ctx.Source)) return;
+        if (!Flying && !ctx.State.IsFlying(ctx.Source) && !ctx.State.IgnoresWater(ctx.Source)
+            && (ctx.State.IsWater(start) || ctx.State.IsWater(ctx.Source.Position))) return;
         ctx.State.Triggers.Emit(new TriggerEvent(GameEvent.Moved, ctx.Source, distance: traversed));
     }
 }

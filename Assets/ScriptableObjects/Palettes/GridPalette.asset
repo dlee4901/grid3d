@@ -16,7 +16,8 @@ MonoBehaviour:
   _tileFace: {r: 0.627451, g: 0.627451, b: 0.627451, a: 1}
   _tileEdge: {r: 0.2509804, g: 0.2509804, b: 0.2509804, a: 1}
   _captureFace: {r: 0.627451, g: 0.627451, b: 0.4392157, a: 1}
-  _dangerFace: {r: 0.75, g: 0.1, b: 0.05, a: 1}
+  _dangerFace: {r: 0.35, g: 0.05, b: 0.025, a: 1}
+  _dangerSelectedFace: {r: 1.1, g: 0.15, b: 0.075, a: 1}
   _positionSelected:
     Color: {r: 2.9960787, g: 2.9960787, b: 2.9960787, a: 1}
   _selectable:

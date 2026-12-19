@@ -69,36 +69,4 @@ public class NewMechanicsTests
         Assert.IsTrue(Cast(executor, 1, TestContent.SpawnCheap, TestGame.Player1Position, 1));
         Assert.AreEqual(2, executor.State.ActivePlayer);
     }
-
-    [Test]
-    public void Thorns_PlacedUnderUnit_DoesNotDamage()
-    {
-        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.ThornsKit) }, new[] { (1, TestContent.Tough) });
-        Assert.IsTrue(Cast(executor, 1, TestContent.PlantThorns, 0, 1));
-        Assert.AreEqual(10, Health(executor, 1));
-    }
-
-    [Test]
-    public void Thorns_MovingOnto_DoesNotDamage()
-    {
-        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.ThornsKit) }, new[] { (4, TestContent.Tough) });
-        var health = Health(executor, 0);
-        Assert.IsTrue(Cast(executor, 1, TestContent.PlantThorns, 0, 1));
-        Pass(executor, 2);
-        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 1));
-        Assert.AreEqual(health, Health(executor, 1));
-    }
-
-    [Test]
-    public void Thorns_MovingOff_Damages()
-    {
-        var executor = TestGame.StartOn(5, 1, new[] { (0, TestContent.ThornsKit) }, new[] { (4, TestContent.Tough) });
-        var health = Health(executor, 0);
-        Assert.IsTrue(Cast(executor, 1, TestContent.PlantThorns, 0, 1));
-        Pass(executor, 2);
-        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, 1));
-        Pass(executor, 2);
-        Assert.IsTrue(Cast(executor, 1, NewAbilityConfigs.MoveOrthogonal3.Id, 1, 2));
-        Assert.AreEqual(health - 1, Health(executor, 2));
-    }
 }

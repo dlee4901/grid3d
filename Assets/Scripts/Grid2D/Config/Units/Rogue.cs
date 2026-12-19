@@ -10,7 +10,7 @@ public static partial class NewUnitConfigs
         Health = 3,
         Abilities = new List<string>
         {
-            "MoveAll4",
+            "MoveAll3",
             "RogueSummon",
             "RogueMove",
             "RoguePassive"
@@ -24,7 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "RogueSummon",
         DisplayName = "Crippling Throw",
-        Description = "On summon, fire a projectile up to 3 squares ahead, dealing {Damage} damage and applying {Root} to the first unit hit.",
+        Description = "1. Fire a projectile ahead.\n2. Deal {Damage} damage to first unit hit.\n3. Apply {Root}.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -38,7 +38,7 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
             },
             new StatusEffect
@@ -55,7 +55,7 @@ public static partial class NewAbilityConfigs
         Id = "RogueMove",
         DisplayName = "Backstab",
         Cooldown = 0,
-        Description = "On move, deal {Damage} damage to the lowest-health orthogonally adjacent enemy.",
+        Description = "1. Target lowest-HP enemy in range.\n2. Deal {Damage} damage.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -63,14 +63,14 @@ public static partial class NewAbilityConfigs
         EffectTarget = new SeekTargeting
         {
             Range = GridSelection.Ray(GridDirection.Orthogonal, 1),
-            Filter = Occupant.Enemy,
+            Filter = Occupant.Hostile,
             Rule = SeekTargeting.SeekRule.LowestHealth
         },
         Effects = new List<AbilityEffect>
         {
             new DamageEffect
             {
-                Relation = Occupant.Enemy,
+                Relation = Occupant.Hostile,
                 Amount = 2
             }
         }
@@ -80,7 +80,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "RoguePassive",
         DisplayName = "Opportunist",
-        Description = "When this unit kills a unit, gain 1 Energy.",
+        Description = "Gain 1 Energy.",
         Reactions = new List<Reaction>
         {
             new Reaction

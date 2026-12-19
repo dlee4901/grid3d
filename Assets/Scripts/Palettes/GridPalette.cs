@@ -27,9 +27,11 @@ public class GridPalette : ScriptableObject
 
     [Header("Board Tiles & Capture Zone")]
     [SerializeField] private Color _tileFace = new(160f / 255f, 160f / 255f, 160f / 255f, 1f);
+    [SerializeField] private Color _waterFace = new(46f / 255f, 118f / 255f, 178f / 255f, 1f);
     [SerializeField] private Color _tileEdge = new(64f / 255f, 64f / 255f, 64f / 255f, 1f);
     [SerializeField, ColorUsage(false, true)] private Color _captureFace = new(160f / 255f, 160f / 255f, 112f / 255f, 1f);
-    [SerializeField, ColorUsage(false, true)] private Color _dangerFace = new(0.75f, 0.1f, 0.05f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _dangerFace = new(0.35f, 0.05f, 0.025f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _dangerSelectedFace = new(1.1f, 0.15f, 0.075f, 1f);
 
     [Header("Tile Selection & Ability Highlights")]
     [SerializeField] private HighlightGroup _positionSelected = new(new Color(4f, 4f, 4f, 1f));
@@ -52,10 +54,12 @@ public class GridPalette : ScriptableObject
 
     public SharedPalette Shared => _shared;
     public Color TileFace => _tileFace;
+    public Color WaterFace => _waterFace;
     public Color TileEdge => _tileEdge;
     public Color CaptureFace => _captureFace;
     public Color CaptureOutline => _shared.Capture;
     public Color DangerFace => _dangerFace;
+    public Color DangerSelectedFace => _dangerSelectedFace;
     public Color FacingOutline => _facingOutline;
     public Color DirectionChevronBody => _directionChevronBody;
     public Color DirectionChevronOutline => _directionChevronOutline;

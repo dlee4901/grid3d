@@ -24,7 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "WindMageSummon",
         DisplayName = "Gust",
-        Description = "On summon, deal {Damage} damage and push surrounding units {Push} squares.",
+        Description = "1. Deal {Damage} damage to units in area.\n2. Push units {Push} squares away.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -37,7 +37,7 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
             },
             new PushEffect
@@ -53,7 +53,7 @@ public static partial class NewAbilityConfigs
         Id = "WindMageMove",
         DisplayName = "Gale",
         Cooldown = 1,
-        Description = "On move, deal {Damage} damage and push units ahead {Push} squares.",
+        Description = "1. Deal {Damage} damage to units in area.\n2. Push units {Push} squares away.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -66,7 +66,7 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
             },
             new PushEffect
@@ -91,7 +91,8 @@ public static partial class NewAbilityConfigs
                 Relation = Occupant.Self | Occupant.Ally,
                 EffectTarget = new ShapeTargeting
                 {
-                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0)
+                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0),
+                    ApplyRangeBonus = false
                 }
             }
         }

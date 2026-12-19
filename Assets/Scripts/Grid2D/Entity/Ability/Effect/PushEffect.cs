@@ -22,8 +22,9 @@ public sealed class PushEffect : AbilityEffect
         var position = ctx.Target.Position;
         for (var i = Distance.Eval(ctx); i > 0; i--)
         {
+            if (!ctx.State.IsOnBoard(ctx.Target)) break;
             var next = new GridPosition(ctx.State, (position.Dim2.x + dx, position.Dim2.y + dy));
-            if (!ctx.State.IsTraversable(next)) break;
+            if (!ctx.State.CanForceMoveInto(next)) break;
             ctx.State.ChangeEntityPosition(position, next, forced: true, forceSource: origin);
             position = next;
         }

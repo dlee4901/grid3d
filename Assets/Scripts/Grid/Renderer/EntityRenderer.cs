@@ -74,13 +74,38 @@ public partial class EntityRenderer : LoggableBehaviour
     [SerializeField] private float _flySecondsPerCell = 0.18f;
     [SerializeField] private float _turnSmoothTime = 0.12f;
     [SerializeField] private float _castFacingHold = 0.5f;
+    private sealed class ChasmFall
+    {
+        public GameObject Model;
+        public readonly Queue<Vector3> Waypoints = new();
+        public Vector3 Guide;
+        public Vector3 Velocity;
+        public bool Falling;
+        public float FallSpeed;
+        public float DestroyY;
+    }
+
+    private sealed class TreeFall
+    {
+        public GameObject Model;
+        public Quaternion StartRotation;
+        public Quaternion EndRotation;
+        public float Elapsed;
+    }
+
     [SerializeField] private float _dropHeight = 2f;
     [SerializeField] private float _dropGravity = 30f;
     [SerializeField] private float _dropStagger = 0.05f;
     [SerializeField] private float _deathHoldSeconds = 0.35f;
+    [SerializeField] private float _chasmFallGravity = 30f;
+    [SerializeField] private float _chasmFallDepth = 3.5f;
+    [SerializeField] private float _treeFallSeconds = 0.45f;
+    [SerializeField] private float _treeFallHoldSeconds = 0.35f;
 
     private readonly Dictionary<int, EntityView> _views = new();
     private readonly List<(GameObject Model, float DestroyAt)> _dying = new();
+    private readonly List<ChasmFall> _chasmFalls = new();
+    private readonly List<TreeFall> _treeFalls = new();
     private readonly HashSet<int> _shownUids = new();
     private readonly List<int> _removedUids = new();
     private readonly HashSet<string> _landed = new();
@@ -90,7 +115,7 @@ public partial class EntityRenderer : LoggableBehaviour
     private Camera _camera;
     private int _hiddenUid = -1;
     private bool _previewMode;
-    private bool _showTurnStartCooldowns;
+    private bool _showTriggerCooldowns;
     private int _dropsQueued;
     private string _viewsMapId;
     private string _landedMapId;
@@ -113,16 +138,16 @@ public partial class EntityRenderer : LoggableBehaviour
         }
     }
 
-    public bool ShowTurnStartCooldowns
+    public bool ShowTriggerCooldowns
     {
-        get => _showTurnStartCooldowns;
+        get => _showTriggerCooldowns;
         set
         {
-            if (_showTurnStartCooldowns == value) return;
-            _showTurnStartCooldowns = value;
+            if (_showTriggerCooldowns == value) return;
+            _showTriggerCooldowns = value;
             foreach (var view in _views.Values)
             {
-                view.Counter.SetTurnStartCooldown(_showTurnStartCooldowns ? EntityOverlayRenderer.InactiveTurnStartCooldown(view.Entity) : null);
+                view.Counter.SetTurnStartCooldown(_showTriggerCooldowns ? EntityOverlayRenderer.TriggerCooldown(view.Entity) : null);
                 ApplyCounterVisibility(view);
             }
         }
@@ -263,6 +288,8 @@ public partial class EntityRenderer : LoggableBehaviour
             Turn(view);
             _overlay.SyncMarkers(view.Markers, view.Entity, view.Model.transform, view.Guide, view.PreviewMoved);
         }
+        UpdateChasmFalls(step);
+        UpdateTreeFalls();
         CleanupDying();
     }
 
@@ -366,7 +393,7 @@ public partial class EntityRenderer : LoggableBehaviour
                 view.Counter.SetPrevious(RealHealth(entity.Uid, health.Current));
                 view.Counter.SetDead(false);
                 view.Counter.SetStatuses(entity);
-                view.Counter.SetTurnStartCooldown(_showTurnStartCooldowns ? EntityOverlayRenderer.InactiveTurnStartCooldown(entity) : null);
+                view.Counter.SetTurnStartCooldown(_showTriggerCooldowns ? EntityOverlayRenderer.TriggerCooldown(entity) : null);
             }
             ApplyCounterVisibility(view);
             UpdateMarkers(view);
@@ -401,6 +428,8 @@ public partial class EntityRenderer : LoggableBehaviour
             Destroy(view.Counter.gameObject);
             EntityOverlayRenderer.DestroyMarkers(view.Markers);
             _views.Remove(uid);
+            if (TryQueueChasmFall(view)) continue;
+            if (TryQueueTreeFall(view)) continue;
             var deathSeconds = view.Visual != null ? view.Visual.PlayDeath(RecordedHitDirection(view)) : 0f;
             if (deathSeconds > 0f) _dying.Add((view.Model, Time.time + deathSeconds + _deathHoldSeconds));
             else Destroy(view.Model);
@@ -416,7 +445,7 @@ public partial class EntityRenderer : LoggableBehaviour
             _previewMode,
             view.Shown,
             _showHealthCounters,
-            _showTurnStartCooldowns);
+            _showTriggerCooldowns);
     }
 
     private void UpdateMarkers(EntityView view)
@@ -522,6 +551,16 @@ public partial class EntityRenderer : LoggableBehaviour
             if (model != null) Destroy(model);
         }
         _dying.Clear();
+        foreach (var fall in _chasmFalls)
+        {
+            if (fall.Model != null) Destroy(fall.Model);
+        }
+        _chasmFalls.Clear();
+        foreach (var fall in _treeFalls)
+        {
+            if (fall.Model != null) Destroy(fall.Model);
+        }
+        _treeFalls.Clear();
     }
 
     private void ShowDeath(EntityView view, Entity real)

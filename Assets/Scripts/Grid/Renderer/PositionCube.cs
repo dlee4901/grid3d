@@ -18,8 +18,10 @@ public class PositionCube : LoggableBehaviour
     private Material _face;
     private Material _overlay;
     private bool _danger;
+    private bool _dangerFocused;
     private bool _captureZone;
     private bool _spawnSquare;
+    private TerrainType _terrain = TerrainType.Plain;
     private int _captureSide;
     private int _viewerSide = 1;
     private Color? _unitEdge;
@@ -78,10 +80,11 @@ public class PositionCube : LoggableBehaviour
         _overlay.SetColor(EdgeEmissionId, emission);
     }
 
-    public void SetDanger(bool danger)
+    public void SetDanger(bool danger, bool focused = false)
     {
-        if (_danger == danger) return;
+        if (_danger == danger && _dangerFocused == focused) return;
         _danger = danger;
+        _dangerFocused = focused;
         ApplyFaces();
     }
 
@@ -115,32 +118,56 @@ public class PositionCube : LoggableBehaviour
         ApplyFaceColors();
     }
 
+    public void SetTerrain(TerrainType terrain)
+    {
+        if (_terrain == terrain) return;
+        _terrain = terrain;
+        Apply();
+    }
+
     private void ApplyFaceColors()
     {
+        if (_terrain == TerrainType.Chasm)
+        {
+            _face.SetColor(TopColorId, Color.black);
+            _face.SetColor(SideColorId, Color.black);
+            return;
+        }
         Color topColor = _palette.TileFace;
         if (_captureSide != 0)
         {
             topColor = _palette.TeamColorForSide(_captureSide, _viewerSide);
+        }
+        else if (_terrain == TerrainType.Water)
+        {
+            topColor = _palette.WaterFace;
         }
         else if (_spawnSquare)
         {
             topColor = _palette.CaptureFace;
         }
         _face.SetColor(TopColorId, topColor);
-        _face.SetColor(SideColorId, _palette.TileFace);
+        _face.SetColor(SideColorId, _terrain == TerrainType.Water ? _palette.WaterFace : _palette.TileFace);
     }
 
     private void ApplyFaces()
     {
         var top = _topEmission;
-        if (_danger) top += _palette.DangerFace;
+        if (_dangerFocused)
+        {
+            top += _palette.DangerSelectedFace;
+        }
+        else if (_danger)
+        {
+            top += _palette.DangerFace;
+        }
         _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Top], top);
         _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Side], _sideEmission);
     }
 
     private void Apply()
     {
-        _overlay.SetColor(OutlineColorId, _palette.TileEdge);
+        _overlay.SetColor(OutlineColorId, _terrain == TerrainType.Chasm ? Color.black : _palette.TileEdge);
         ApplyEdge();
         _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Bottom], _bottomEmission);
         ApplyFaceColors();

@@ -10,7 +10,7 @@ public static partial class NewUnitConfigs
         Health = 3,
         Abilities = new List<string>
         {
-            "MoveAll3",
+            "MoveOrthogonal3",
             "PirateSummon",
             "PirateMove",
             "PirateTurnStart"
@@ -24,7 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "PirateSummon",
         DisplayName = "Broadside",
-        Description = "On summon, deal {Damage} damage in a 3x3 area centered 2 squares ahead.",
+        Description = "Deal {Damage} damage to all units in area.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -43,13 +43,14 @@ public static partial class NewAbilityConfigs
                 FromPrevious = true,
                 Target = new ShapeTargeting
                 {
-                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0)
+                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0),
+                    ApplyRangeBonus = false
                 },
                 Effects = new List<AbilityEffect>
                 {
                     new DamageEffect
                     {
-                        Relation = Occupant.Units & ~Occupant.Self,
+                        Relation = Occupant.Occupied & ~Occupant.Self,
                         Amount = 2
                     }
                 }
@@ -62,7 +63,7 @@ public static partial class NewAbilityConfigs
         Id = "PirateMove",
         DisplayName = "Pistol Shot",
         Cooldown = 1,
-        Description = "On move, deal {Damage} damage to the lowest-health enemy within 2 orthogonal steps.",
+        Description = "1. Target lowest-HP enemy in range.\n2. Deal {Damage} damage.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -70,14 +71,14 @@ public static partial class NewAbilityConfigs
         EffectTarget = new SeekTargeting
         {
             Range = GridSelection.Steps(GridDirection.Orthogonal, 2),
-            Filter = Occupant.Enemy,
+            Filter = Occupant.Hostile,
             Rule = SeekTargeting.SeekRule.LowestHealth
         },
         Effects = new List<AbilityEffect>
         {
             new DamageEffect
             {
-                Relation = Occupant.Enemy,
+                Relation = Occupant.Hostile,
                 Amount = 2
             }
         }
@@ -88,7 +89,7 @@ public static partial class NewAbilityConfigs
         Id = "PirateTurnStart",
         DisplayName = "Cutlass",
         Cooldown = 1,
-        Description = "At the start of turn, deal {Damage} damage to the unit ahead.",
+        Description = "Deal {Damage} damage to unit ahead.",
         Trigger = new Trigger
         {
             On = GameEvent.TurnStart
@@ -101,7 +102,7 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
             }
         }

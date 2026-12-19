@@ -32,6 +32,7 @@ public sealed class DamageEffect : AbilityEffect
             if (hit.Prevented || hit.Amount <= 0) continue;
             state.RecordHit(ctx.Target.Uid, direction);
             var killed = health.ApplyDamage(hit.Amount);
+            if (!killed) state.RefreshAuras();
             state.Triggers.Emit(new TriggerEvent(GameEvent.HealthReduced, ctx.Target, ctx.Source, distance, hit));
             if (!killed) continue;
             state.Kill(ctx.Target, ctx.Source, distance, hit);

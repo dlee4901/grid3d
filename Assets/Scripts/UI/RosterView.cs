@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -6,12 +7,17 @@ using UnityEngine.UI;
 
 public class RosterView : StateView
 {
+    private const float OverflowGap = 8f;
+    private const float OverflowBottomMargin = 16f;
 
     [SerializeField] private LayoutGroup _container;
     [SerializeField] private LayoutGroup _overflowContainer;
     [SerializeField] private GameObject _overflowPanel;
+    [SerializeField] private RectTransform[] _bottomObstacles;
     [SerializeField] private InteractableUI _expandButton;
     [SerializeField] private RectTransform _expandArrow;
+    [SerializeField] private InteractableUI _shuffleButton;
+    [SerializeField] private TMP_Text _shuffleLabel;
     [SerializeField] private SquarePortrait _iconPrefab;
     [SerializeField] private PortraitElements _iconElements = PortraitElements.Health;
     [SerializeField] private GridPalette _palette;
@@ -25,8 +31,10 @@ public class RosterView : StateView
     private readonly List<SquarePortrait> _overflowIcons = new();
     private readonly List<string> _rosterUnitIds = new();
     private readonly Dictionary<SquarePortrait, Vector2> _slideVelocities = new();
-
-    private ScrollRect _overflowScroll;
+    private int _handCount;
+    private int _reserveCount;
+    private Vector2 _lastCanvasSize;
+    private bool _hadReserves;
     private bool _expanded;
     private bool _dragging;
     private bool _dragMoved;
@@ -60,10 +68,10 @@ public class RosterView : StateView
 
     protected override void OnGameStarted()
     {
-        if (_overflowPanel != null) _overflowScroll = _overflowPanel.GetComponentInChildren<ScrollRect>(true);
         _gridManager.Player.TargetingChanged += RenderShown;
         _gridManager.StateChanged += OnStateChanged;
         if (_expandButton != null) _expandButton.OnClickCompleted += ToggleExpand;
+        if (_shuffleButton != null) _shuffleButton.OnClickCompleted += OnShuffleClicked;
         ApplyExpandState();
         base.OnGameStarted();
     }
@@ -78,6 +86,7 @@ public class RosterView : StateView
         base.OnDestroy();
         EndDrag(clearHighlights: false);
         if (_expandButton != null) _expandButton.OnClickCompleted -= ToggleExpand;
+        if (_shuffleButton != null) _shuffleButton.OnClickCompleted -= OnShuffleClicked;
         if (_gridManager != null)
         {
             _gridManager.StateChanged -= OnStateChanged;
@@ -95,6 +104,7 @@ public class RosterView : StateView
 
     private void Update()
     {
+        UpdateOverflowLayoutForScreenSize();
         if (_dragging)
         {
             if (Pointer.current == null || ResolveSeat() != _gridManager.LocalSeat || !_gridManager.Player.CanAct)
@@ -119,6 +129,7 @@ public class RosterView : StateView
             EndDrag(clearHighlights: false);
             if (_overflowPanel != null) _overflowPanel.SetActive(false);
             if (_expandButton != null) _expandButton.gameObject.SetActive(false);
+            if (_shuffleButton != null) _shuffleButton.gameObject.SetActive(false);
             return;
         }
 
@@ -126,7 +137,8 @@ public class RosterView : StateView
         ResizeActiveRail(_summonWindow);
 
         var seat = ResolveSeat();
-        var roster = _gridManager.GridState.GetRoster(seat);
+        var hand = shown.GetHand(seat);
+        var reserves = shown.GetReserves(seat);
         var isLocalOwner = seat == _gridManager.LocalSeat;
         var activeUnitId = isLocalOwner ? _gridManager.Player.ActiveSummonUnitId : null;
         var inspectedUnitId = _gridManager.Player.InspectedRosterSeat == seat ? _gridManager.Player.InspectedRosterUnitId : null;
@@ -142,24 +154,58 @@ public class RosterView : StateView
         }
 
         _rosterUnitIds.Clear();
-        for (var i = 0; i < roster.Count; i++) _rosterUnitIds.Add(roster[i]);
+        for (var i = 0; i < hand.Count; i++) _rosterUnitIds.Add(hand[i]);
+        for (var i = 0; i < reserves.Count; i++) _rosterUnitIds.Add(reserves[i]);
+        _handCount = hand.Count;
 
-        var splitCount = _overflowContainer != null
-            ? Mathf.Min(_summonWindow, roster.Count)
-            : roster.Count;
-        var overflowCount = _overflowContainer != null
-            ? Mathf.Max(0, roster.Count - splitCount)
-            : 0;
-
-        RenderSlotGroup(_activeIcons, _container, roster, 0, splitCount, teamColor, activeUnitId, previewedUnitId, isLocalOwner, false);
+        var activeSelectedId = activeUnitId ?? inspectedUnitId;
+        RenderSlotGroup(_activeIcons, _container, hand, 0, hand.Count, teamColor, activeSelectedId, previewedUnitId, true, false);
         if (_overflowContainer != null)
         {
-            RenderSlotGroup(_overflowIcons, _overflowContainer, roster, splitCount, overflowCount, teamColor, inspectedUnitId, null, true, true);
+            RenderSlotGroup(_overflowIcons, _overflowContainer, reserves, 0, reserves.Count, teamColor, inspectedUnitId, null, true, true);
         }
 
-        if (_expandButton != null) _expandButton.gameObject.SetActive(overflowCount > 0);
-        if (overflowCount == 0 && _expanded) _expanded = false;
+        _reserveCount = reserves.Count;
+        if (reserves.Count > 0)
+        {
+            LayoutOverflowPanel();
+        }
+        else
+        {
+            _expanded = false;
+        }
+        _hadReserves = reserves.Count > 0;
+        if (_expandButton != null) _expandButton.gameObject.SetActive(reserves.Count > 0);
         ApplyExpandState();
+        RenderShuffleButton(shown, seat, isLocalOwner);
+    }
+
+    private void RenderShuffleButton(GridState shown, int seat, bool isLocalOwner)
+    {
+        if (_shuffleButton == null) return;
+        _shuffleButton.gameObject.SetActive(isLocalOwner);
+        if (!isLocalOwner) return;
+
+        var canShuffle = _gridManager.Player.CanAct && shown.CanShuffle(seat);
+        if (_shuffleLabel == null) return;
+        _shuffleLabel.text = shown.HasFreeShuffle(seat) ? "Shuffle (Free)" : "Shuffle (1)";
+        Color labelColor;
+        if (_uiPalette != null)
+        {
+            labelColor = canShuffle ? _uiPalette.SelectedText : _uiPalette.UnselectedText;
+        }
+        else
+        {
+            labelColor = canShuffle ? Color.white : Color.gray;
+        }
+        _shuffleLabel.color = labelColor;
+    }
+
+    private void OnShuffleClicked()
+    {
+        var seat = ResolveSeat();
+        if (seat != _gridManager.LocalSeat) return;
+        _gridManager.Player.ShuffleHand();
     }
 
     private void ResizeActiveRail(int slots)
@@ -188,7 +234,14 @@ public class RosterView : StateView
             var portrait = Instantiate(_iconPrefab, container.transform);
             portrait.Configure(_iconElements);
             portrait.Button.OnPressStarted += () => BeginCardPress(isOverflow, slotIndex);
-            if (isOverflow) portrait.Button.OnClickCompleted += () => OnBackupCardClicked(slotIndex);
+            if (isOverflow)
+            {
+                portrait.Button.OnClickCompleted += () => OnBackupCardClicked(slotIndex);
+            }
+            else
+            {
+                portrait.Button.OnClickCompleted += () => OnActiveCardClicked(slotIndex);
+            }
             icons.Add(portrait);
         }
 
@@ -220,12 +273,21 @@ public class RosterView : StateView
         }
     }
 
+    private void OnActiveCardClicked(int slotIndex)
+    {
+        var seat = ResolveSeat();
+        if (seat == _gridManager.LocalSeat && _gridManager.Player.CanAct) return;
+        if (slotIndex < 0 || slotIndex >= _handCount || slotIndex >= _rosterUnitIds.Count) return;
+        _gridManager.Player.InspectRosterUnit(_rosterUnitIds[slotIndex], seat);
+    }
+
     private void OnBackupCardClicked(int slotIndex)
     {
-        if (_allowReorder) return;
+        var seat = ResolveSeat();
+        if (_allowReorder && seat == _gridManager.LocalSeat && _gridManager.Player.CanAct) return;
         var rosterIndex = ActiveSlotCount() + slotIndex;
         if (rosterIndex < 0 || rosterIndex >= _rosterUnitIds.Count) return;
-        _gridManager.Player.InspectRosterUnit(_rosterUnitIds[rosterIndex], ResolveSeat());
+        _gridManager.Player.InspectRosterUnit(_rosterUnitIds[rosterIndex], seat);
     }
 
     private void BeginCardPress(bool isOverflow, int slotIndex)
@@ -248,7 +310,6 @@ public class RosterView : StateView
         _previewHoverPosition = SavedUnit.Unplaced;
         _showingSummonHighlights = false;
 
-        if (_overflowScroll != null) _overflowScroll.enabled = false;
         CreateDragPortrait(unitId, seat);
         if (!isOverflow) CreateGhost(unitId, seat);
     }
@@ -387,7 +448,6 @@ public class RosterView : StateView
         _previewHoverPosition = SavedUnit.Unplaced;
         _showingSummonHighlights = false;
 
-        if (_overflowScroll != null) _overflowScroll.enabled = true;
         SetSourceCardVisible(true);
         _dragSourceCard = null;
         if (_ghost != null)
@@ -438,7 +498,7 @@ public class RosterView : StateView
     private int ActiveSlotCount()
     {
         if (_overflowContainer == null) return _rosterUnitIds.Count;
-        return Mathf.Min(_summonWindow, _rosterUnitIds.Count);
+        return _handCount;
     }
 
     private SquarePortrait CardAt(int rosterIndex)
@@ -570,16 +630,46 @@ public class RosterView : StateView
     private void ToggleExpand()
     {
         _expanded = !_expanded;
+        if (_expanded) LayoutOverflowPanel();
+        ApplyExpandState();
+    }
+
+    private void LayoutOverflowPanel()
+    {
+        if (_overflowPanel == null || _reserveCount <= 0) return;
+        PortraitRailUtil.ResizeOverflowPanelToFit(
+            (RectTransform)_overflowPanel.transform,
+            _overflowContainer,
+            _reserveCount,
+            _bottomObstacles,
+            OverflowBottomMargin);
+    }
+
+    private void UpdateOverflowLayoutForScreenSize()
+    {
+        var canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) return;
+        var rootRect = canvas.rootCanvas.transform as RectTransform;
+        if (rootRect == null) return;
+        var currentSize = rootRect.rect.size;
+        if (currentSize == _lastCanvasSize) return;
+        _lastCanvasSize = currentSize;
+        if (_reserveCount <= 0) return;
+        LayoutOverflowPanel();
         ApplyExpandState();
     }
 
     private void ApplyExpandState()
     {
-        if (_overflowPanel != null) _overflowPanel.SetActive(_expanded);
+        var showOverflow = _expanded && _hadReserves;
+        if (_overflowPanel != null) _overflowPanel.SetActive(showOverflow);
+        var expandsLeft = ((RectTransform)transform).pivot.x > 0.5f;
+        var expandRect = _expandButton != null ? (RectTransform)_expandButton.transform : null;
+        var overflowRect = _overflowPanel != null ? (RectTransform)_overflowPanel.transform : null;
+        PortraitRailUtil.PositionExpandButton(expandRect, overflowRect, showOverflow, expandsLeft, OverflowGap);
         if (_expandArrow != null)
         {
-            var expandLeft = ((RectTransform)transform).pivot.x > 0.5f;
-            var angle = _expanded == expandLeft ? -90f : 90f;
+            var angle = showOverflow == expandsLeft ? -90f : 90f;
             _expandArrow.localRotation = Quaternion.Euler(0f, 0f, angle);
         }
     }

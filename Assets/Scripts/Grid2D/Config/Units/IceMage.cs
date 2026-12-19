@@ -13,7 +13,7 @@ public static partial class NewUnitConfigs
             "MoveOrthogonal3",
             "IceMageSummon",
             "IceMageMove",
-            "IceMageTurnEnd"
+            "IceMagePassive"
         }
     };
 }
@@ -24,7 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "IceMageSummon",
         DisplayName = "Flash Freeze",
-        Description = "On summon, apply {Stun} to self and orthogonally adjacent units.",
+        Description = "Apply {Stun} to self and units in area.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -49,7 +49,7 @@ public static partial class NewAbilityConfigs
         Id = "IceMageMove",
         DisplayName = "Frost Nova",
         Cooldown = 1,
-        Description = "On move, deal {Damage} damage to units within 2 squares in straight lines.",
+        Description = "Deal {Damage} damage to all units in area.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -62,33 +62,29 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
             }
         }
     };
 
-    public static readonly AbilityConfig IceMageTurnEnd = new()
+    public static readonly AbilityConfig IceMagePassive = new()
     {
-        Id = "IceMageTurnEnd",
+        Id = "IceMagePassive",
         DisplayName = "Permafrost",
-        Cooldown = 1,
-        Description = "At the start of turn, freeze surrounding squares for 2 rounds.",
-        Trigger = new Trigger
+        Description = "Surrounding units have -1 Speed.",
+        Auras = new List<StatusAura>
         {
-            On = GameEvent.TurnStart
-        },
-        EffectTarget = new ShapeTargeting
-        {
-            Shape = GridSelection.Steps(GridDirection.All, 1)
-        },
-        Effects = new List<AbilityEffect>
-        {
-            new TerrainEffect
+            new StatusAura
             {
-                Relation = Occupant.Any,
-                Terrain = TerrainType.Freezing,
-                Rounds = 2
+                Status = "Speed",
+                Amount = -1,
+                Relation = Occupant.Units & ~Occupant.Self,
+                EffectTarget = new ShapeTargeting
+                {
+                    Shape = GridSelection.Steps(GridDirection.All, 1),
+                    ApplyRangeBonus = false
+                }
             }
         }
     };

@@ -16,7 +16,7 @@ public sealed class DisplaceEffect : AbilityEffect
         var dy = Math.Sign(ctx.Targets[1].Dim2.y - anchor.Dim2.y);
         if (dx == 0 && dy == 0) return false;
         var next = new GridPosition(ctx.State, (anchor.Dim2.x + dx, anchor.Dim2.y + dy));
-        return ctx.State.IsTraversable(next);
+        return ctx.State.CanForceMoveInto(next);
     }
 
     internal override void Apply(in EffectContext ctx)
@@ -32,8 +32,9 @@ public sealed class DisplaceEffect : AbilityEffect
         var current = anchor;
         for (var i = Distance; i > 0; i--)
         {
+            if (!ctx.State.IsOnBoard(target)) break;
             var next = new GridPosition(ctx.State, (current.Dim2.x + dx, current.Dim2.y + dy));
-            if (!ctx.State.IsTraversable(next)) break;
+            if (!ctx.State.CanForceMoveInto(next)) break;
             ctx.State.ChangeEntityPosition(current, next, forced: true, forceSource: ctx.Origin.Position);
             current = next;
         }

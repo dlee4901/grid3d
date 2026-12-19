@@ -17,6 +17,10 @@ public static class Is
     public static readonly Condition SourceIgnoresFrost = new FuncCondition(ctx => ctx.Source != null && ctx.State.IgnoresFrost(ctx.Source));
     public static readonly Condition SourceIsKiller = new FuncCondition(ctx => ctx.Source != null && ctx.Event?.Other == ctx.Source);
     public static readonly Condition SourceIsOther = new FuncCondition(ctx => ctx.Source != null && ctx.Event?.Other == ctx.Source);
+    public static readonly Condition SourceDamaged = new FuncCondition(ctx =>
+        ctx.Source != null
+        && ctx.Source.TryGetComponent<HealthComponent>(out var hp)
+        && hp.Current < hp.Starting);
 
     public static readonly Condition FirstInLine = new FuncCondition(ctx =>
     {

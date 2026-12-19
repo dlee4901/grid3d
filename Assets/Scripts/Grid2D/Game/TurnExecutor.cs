@@ -65,11 +65,21 @@ public sealed class TurnExecutor
     public bool UndoTurn()
     {
         if (!CanUndo) return false;
-        var target = _commandTurns[_log.Count - 1];
-        while (_log.Count > _seedCount && _commandTurns[_log.Count - 1] == target)
+        while (_log.Count > _seedCount && !_log[_log.Count - 1].RequiresActiveTurn)
         {
             _log.RemoveAt(_log.Count - 1);
             _commandTurns.RemoveAt(_commandTurns.Count - 1);
+        }
+        if (_log.Count > _seedCount)
+        {
+            var target = _commandTurns[_log.Count - 1];
+            while (_log.Count > _seedCount
+                && _commandTurns[_log.Count - 1] == target
+                && _log[_log.Count - 1].RequiresActiveTurn)
+            {
+                _log.RemoveAt(_log.Count - 1);
+                _commandTurns.RemoveAt(_commandTurns.Count - 1);
+            }
         }
         var rebuilt = new GridState(_state.Definition, _state.StartingTimeMs);
         foreach (var logged in _log)

@@ -45,7 +45,8 @@ public class MultiplayerMenu : LoggableBehaviour
     [SerializeField] private UIPalette _uiPalette;
     [SerializeField] private GameObject _teamListsPanel;
     [SerializeField] private TeamListSlot[] _teamListSlots;
-    [SerializeField] private int _teamListColumnCapacity = 3;
+    [SerializeField] private int _teamListColumnCapacity = 4;
+    [SerializeField] private int _teamListMainColumns = 2;
     [SerializeField] private SquarePortrait _unitCardPrefab;
 
     private static bool _online;
@@ -293,7 +294,6 @@ public class MultiplayerMenu : LoggableBehaviour
         if (_teamListsPanel == null || _teamListSlots == null || _teamRails == null) return;
         var map = Map;
         var shownRows = ShownRows;
-        var activeCap = map != null && map.ActiveRosterSize > 0 ? map.ActiveRosterSize : _teamListColumnCapacity;
         var anyShown = false;
         for (var i = 0; i < _teamListSlots.Length; i++)
         {
@@ -304,7 +304,8 @@ public class MultiplayerMenu : LoggableBehaviour
             if (!shown || _teamRails[i] == null) continue;
             anyShown = true;
             var units = team.Units != null ? (IReadOnlyList<SavedUnit>)team.Units : _emptyUnits;
-            _teamRails[i].Refresh(units, activeCap, null, SideColor(i));
+            var mainCapacity = _teamListColumnCapacity * Mathf.Max(1, _teamListMainColumns);
+            _teamRails[i].Refresh(units, mainCapacity, null, SideColor(i));
         }
         _teamListsPanel.SetActive(anyShown);
     }

@@ -7,15 +7,15 @@ SPREAD:<filters> - propogate effect to orthogonally adjacent squares that match 
 
 STATUSES
 
-ATTACK [signed counter] - damage dealt by this unit's abilities is modified by counter
-DEFENSE [signed counter] - damage taken from abilities is reduced by counter
-SPEED [signed counter] - move distance is modified by counter
+ATTACK [signed counter] - damage dealt by abilities
+DEFENSE [signed counter] - damage taken from abilities
+SPEED [signed counter] - move distance
+RANGE [signed counter] - ability distance
 
-BARRIER - blocks the next instance of damage (does not stack)
-BLOCK [counter] - when this unit takes damage, absorb up to counter for the rest of the turn, then remove at the end of the turn
-SHIELD - block the next instance of non-area ability damage from the front
-STUN - cannot use abilities (passives still work); removed at end of this unit's turn
-ROOT - cannot use move abilities; removed at end of this unit's turn
+BARRIER - blocks instance of damage
+SHIELD - blocks instance of non-area ability damage from the front
+STUN - cannot use abilities this turn
+ROOT - cannot move this turn
 
 REVIVE [counter] - on death, summon a new copy of this unit where it died with health equal to counter (or full health if no counter / 0; capped at full health)
 SLOW [counter] - costs COUNTER more to move through square
@@ -23,17 +23,6 @@ SLOW [counter] - costs COUNTER more to move through square
 ##########################################
 
 TERRAIN
-
 PLAIN - default square with no effect
-WATER - no effect
-FIRE - ON TURN END, DMG:1
-THORNS - ON LEAVE, DMG:1
-ICE - SPEED:-1
-
-INTERACTIONS
-WATER + FIRE = PLAIN
-THORNS + FIRE = FIRE SPREAD:THORNS
-ICE + FIRE = WATER
-ICE + WATER = ICE+1
-THORNS + WATER = THORNS+1
-THORNS + ICE = ICE
+WATER - stops movement and on move triggers
+CHASM - kills entities that are pushed into it

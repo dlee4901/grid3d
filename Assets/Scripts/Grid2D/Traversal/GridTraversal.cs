@@ -34,6 +34,7 @@ public class GridTraversal
     public bool DiagonalWidth { get; init; } = false;
 
     public Occupant Passthrough { get; init; } = Occupant.Empty;
+    public bool GroundMove { get; init; } = false;
 
     public GridTraversal? Chain { get; init; }
     public bool ChainAll { get; init; } = false;
@@ -95,7 +96,13 @@ public class GridTraversal
             {
                 expanded = true;
                 if (!steps.Add(nextStep)) continue;
-                queue.Enqueue(nextStep);
+                var stifledByWater = GroundMove
+                    && !source.Grid.IgnoresWater(source.Entity)
+                    && (source.Grid.IsWater(source.Position) || source.Grid.IsWater(nextStep.Position));
+                if (!stifledByWater)
+                {
+                    queue.Enqueue(nextStep);
+                }
                 yield return steps;
             }
             if (Chain != null && currentStep.Distance > 0 && (ChainAll || !expanded)) chained.Add(currentStep);
@@ -139,7 +146,10 @@ public class GridTraversal
     }
 
     private bool CanEnter(GridState grid, GridPosition position, Entity? sourceEntity)
-        => (Passthrough & Occupants.At(grid, position, sourceEntity)) != 0;
+    {
+        if (GroundMove && grid.IsChasm(position)) return false;
+        return (Passthrough & Occupants.At(grid, position, sourceEntity)) != 0;
+    }
 
     private List<GridPosition> GetWidthPositions(GridSource source, int width, GridPosition startPosition, GridDirection gridDirection)//(int, int)[] directionVectors)
     {

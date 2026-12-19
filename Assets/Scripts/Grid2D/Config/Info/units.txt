@@ -4,13 +4,13 @@
 default cooldowns: 1/0/0
 
 Pirate 2/3
-- MOVE (all 3 nonlinear passthru:none)
+- MOVE (orthogonal 3 nonlinear passthru:none)
 - ON SUMMON (north 2 linear exact chain:(all 1 nonlinear)) DMG:2
 - ON MOVE (orthogonal nonlinear 2 seek:enemy,lowest) DMG:2
 - ON TURN START (north 1 linear) DMG:1
 
 Rogue 2/3
-- MOVE (all 4 nonlinear passthru:none)
+- MOVE (all 3 nonlinear passthru:none)
 - ON SUMMON (north 3 linear projectile:1) DMG:1 ROOT:1
 - ON MOVE 0/0/0 (orthogonal linear 1 seek:enemy,lowest) DMG:2
 - PASSIVE (self) ON KILL, ENERGY:1
@@ -23,13 +23,15 @@ Knight 2/3
 
 Archer 2/3
 - MOVE (orthogonal 3 nonlinear passthru:none)
-
+- ON SUMMON (north 3 linear projectile:1) DMG:2
+- ON MOVE (orthogonal linear 1 seek:enemy,lowest) DMG:3
+- PASSIVE (self) ON KILL, RANGE:1
 
 Fire Mage 3/3
 - MOVE (orthogonal 3 nonlinear passthru:none)
-- ON SUMMON (north 1 linear chain:(north cone 1 nonlinear)) DMG:2 FIRE:2
-- ON MOVE (orthogonal nonlinear 2 seek:enemy,lowest area:(all nonlinear 1)) DMG:2 FIRE:2
-- PASSIVE (self) ATK:BURN. immune to BURN DMG
+- ON SUMMON (north 1 linear chain:(north cone 1 nonlinear)) DMG:2
+- ON MOVE (orthogonal nonlinear 2 seek:enemy,lowest area:(all nonlinear 1)) DMG:2
+- PASSIVE (self) if HP < STARTHP, RANGE:1
 
 Wind Mage 3/3
 - MOVE fly (orthogonal 3 nonlinear) ignore TERRAIN while traversing
@@ -39,14 +41,14 @@ Wind Mage 3/3
 
 Water Mage 3/3
 - MOVE (orthogonal linear passthru:none)
-- ON MOVE (north X=traversed linear width:1 projectile) DMG:1 WATER:3 
+- ON MOVE (north X=traversed linear width:1 projectile) DMG:1
 - ON SUMMON (orthogonal 2 nonlinear seek:closest filter:allies) grant BUBBLE BARRIER to self and closest ally. 
-    - BUBBLE BARRIER: grants BARRIER and passive ability of caster while active. when broken, (all 1 nonlinear) DMG:1 and (all 0:1 nonlinear) WATER:3
-- PASSIVE (self) when on WATER, ATK:1 DEF:1 SPD:1
+    - BUBBLE BARRIER: grants BARRIER and passive ability of caster while active. when broken, (all 1 nonlinear) DMG:1
+- PASSIVE (self) when in WATER, ATK:1 DEF:1 SPD:1. ignore WATER terrain effects
 
 Earth Mage 3/3
 - MOVE (orthogonal 3 nonlinear passthru:none)
-- ON SUMMON (north 1 linear width:2) DMG:1 PUSH:1 SUMMON:Stone
+- ON SUMMON 1/1 (north 1 linear width:2) DMG:1 PUSH:1 SUMMON:Stone
 - ON MOVE (north 2 linear projectile:1) DMG:2 PUSH:1 SUMMON:Stone
 - PASSIVE (self) immune to PUSH and PULL
 
@@ -54,7 +56,7 @@ Ice Mage 3/3
 - MOVE (orthogonal 3 nonlinear passthru:none)
 - ON SUMMON (orthogonal 0:1 nonlinear) STUN:1
 - ON MOVE (all 2 linear) DMG:1 
-- ON TURN START 1/0 (all 1 nonlinear) ICE:2
+- PASSIVE (all 1 nonlinear) SPD:-1
 
 Lightning Mage 3/3
 - MOVE teleport (orthogonal 3 nonlinear) 

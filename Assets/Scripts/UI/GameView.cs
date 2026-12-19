@@ -63,6 +63,7 @@ public class GameView : StateView
         if (_endTurn != null) _endTurn.OnClickCompleted += OnEndTurnClicked;
         if (_endTurnPreview != null) _endTurnPreview.OnClickCompleted += _gridManager.Player.ToggleEndTurnPreview;
         _gridManager.Player.TargetingChanged += RenderShown;
+        _gridManager.Player.SelectionChanged += OnSelectionChanged;
         if (_toggleHealth != null) _toggleHealth.OnClickCompleted += ToggleHealth;
         if (_toggleDanger != null) _toggleDanger.OnClickCompleted += ToggleDanger;
         if (_toggleTurnEnd != null) _toggleTurnEnd.OnClickCompleted += ToggleTurnEnd;
@@ -81,7 +82,11 @@ public class GameView : StateView
         if (_endTurn != null) _endTurn.OnClickCompleted -= OnEndTurnClicked;
         if (_endTurnPreview != null && _gridManager != null && _gridManager.Player != null)
             _endTurnPreview.OnClickCompleted -= _gridManager.Player.ToggleEndTurnPreview;
-        if (_gridManager != null && _gridManager.Player != null) _gridManager.Player.TargetingChanged -= RenderShown;
+        if (_gridManager != null && _gridManager.Player != null)
+        {
+            _gridManager.Player.TargetingChanged -= RenderShown;
+            _gridManager.Player.SelectionChanged -= OnSelectionChanged;
+        }
         if (_toggleHealth != null) _toggleHealth.OnClickCompleted -= ToggleHealth;
         if (_toggleDanger != null) _toggleDanger.OnClickCompleted -= ToggleDanger;
         if (_toggleTurnEnd != null) _toggleTurnEnd.OnClickCompleted -= ToggleTurnEnd;
@@ -211,6 +216,8 @@ public class GameView : StateView
         ShowToggles();
     }
 
+    private void OnSelectionChanged(GridSource? source) => RefreshDanger();
+
     private void RefreshDanger()
     {
         if (!_gridManager.IsGameStarted) return;
@@ -219,10 +226,48 @@ public class GameView : StateView
         var overlay = new HashSet<GridPosition>();
         if (_showDanger)
         {
-            foreach (var pos in ThreatMap.For(state, _gridManager.LocalSeat)) overlay.Add(pos);
+            foreach (var pos in ThreatMap.For(state, _gridManager.LocalSeat, _showTurnEndTelegraphs)) overlay.Add(pos);
         }
         foreach (var pos in telegraphState.GetTelegraphedPositions(_showTurnEndTelegraphs)) overlay.Add(pos);
-        _gridManager.Renderer.Highlights.SetDanger(overlay.Count > 0 ? overlay : null);
+
+        HashSet<GridPosition> focused = null;
+        if (_gridManager.Player.CurrentSelection is { Entity: { } selected })
+        {
+            focused = new HashSet<GridPosition>();
+            if (_showDanger)
+            {
+                var selectedInState = FindEntity(state, selected);
+                if (selectedInState != null
+                    && selectedInState.TryGetComponent<ControlComponent>(out var control)
+                    && control.PlayerController != 0
+                    && control.Side != state.Definition.SideOf(_gridManager.LocalSeat))
+                {
+                    foreach (var pos in ThreatMap.ForUnit(state, selectedInState, _showTurnEndTelegraphs)) focused.Add(pos);
+                }
+            }
+            var selectedInTelegraph = FindEntity(telegraphState, selected);
+            if (selectedInTelegraph != null)
+            {
+                foreach (var pos in telegraphState.GetTelegraphedPositionsFor(selectedInTelegraph, _showTurnEndTelegraphs))
+                {
+                    focused.Add(pos);
+                }
+            }
+        }
+
+        _gridManager.Renderer.Highlights.SetDanger(
+            overlay.Count > 0 ? overlay : null,
+            focused is { Count: > 0 } ? focused : null);
+    }
+
+    private static Entity FindEntity(GridState state, Entity target)
+    {
+        if (state == null || target == null) return null;
+        foreach (var entity in state.ResolutionOrder.Entities)
+        {
+            if (entity.Uid == target.Uid) return entity;
+        }
+        return null;
     }
 
     private void ToggleTurnEnd()
@@ -230,7 +275,7 @@ public class GameView : StateView
         if (_gridManager.IsGameStarted && _gridManager.GridState.Definition.RosterMode)
         {
             _showTurnEndTelegraphs = !_showTurnEndTelegraphs;
-            _entityRenderer.ShowTurnStartCooldowns = _showTurnEndTelegraphs;
+            _entityRenderer.ShowTriggerCooldowns = _showTurnEndTelegraphs;
             RefreshDanger();
             ShowToggles();
             return;

@@ -149,9 +149,9 @@ MonoBehaviour:
   _header: {fileID: 7158667221797139360}
   _body: {fileID: 2804092307918063857}
   _prefab: {fileID: 6337862615327162934, guid: b7695defaeafd44f29d3e08bba3f9620, type: 3}
-  _manaStyle: 1
-  _cooldownStyle: 3
   _shapeGlyphPrefab: {fileID: 4412039847120394824, guid: 5e1d9c8b7a6f4e3d2c1b0a9f8e7d6c5b, type: 3}
+  _cooldownSprite: {fileID: 21300000, guid: 11a2b3c4d5e64f708192a3b4c5d6e701, type: 3}
+  _delaySprite: {fileID: 21300000, guid: 11a2b3c4d5e64f708192a3b4c5d6e702, type: 3}
   _counterSize: 48
   _gap: 0
   _frameInset: 0

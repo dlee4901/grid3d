@@ -31,7 +31,8 @@ public class TeamBuilder : LoggableBehaviour
     [SerializeField] private GameObject _teamListOverflowPanel;
     [SerializeField] private InteractableUI _teamListExpandButton;
     [SerializeField] private RectTransform _teamListExpandArrow;
-    [SerializeField] private int _teamListColumnCapacity = 5;
+    [SerializeField] private int _teamListColumnCapacity = 6;
+    [SerializeField] private int _teamListMainColumns = 2;
     [SerializeField] private UIPalette _uiPalette;
     [SerializeField] private SquarePortrait _unitCardPrefab;
     [SerializeField] private PortraitElements _unitCardElements = PortraitElements.Cost;
@@ -257,8 +258,11 @@ public class TeamBuilder : LoggableBehaviour
             var existing = _units.Find(u => u.UnitId == config.Id);
             if (existing != null)
             {
-                if (existing == _selected) Deselect();
-                else Select(existing);
+                _teamList.ResetSlide();
+                _units.Remove(existing);
+                if (_selected == existing) _selected = null;
+                Save();
+                Rebuild();
                 return;
             }
             if (Cost() + config.Cost > _map.MaxTeamCost) return;
@@ -983,8 +987,8 @@ public class TeamBuilder : LoggableBehaviour
                 : PlacedUnit(config.Id) != null;
             card.SetPlaced(drafted);
         }
-        var activeCap = _map != null && _map.ActiveRosterSize > 0 ? _map.ActiveRosterSize : _teamListColumnCapacity;
-        _teamList.Refresh(_units, activeCap, _selected, CurrentTeamColor());
+        var mainCapacity = _teamListColumnCapacity * Mathf.Max(1, _teamListMainColumns);
+        _teamList.Refresh(_units, mainCapacity, _selected, CurrentTeamColor());
         RefreshTeamOptions();
     }
 

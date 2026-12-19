@@ -76,8 +76,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ShapeGlyph
   _grid: {fileID: 4412039847120394823}
   _cell: {fileID: 5512039847120394814}
-  _size: 48
-  _spacing: 2
+  _arrowSprite: {fileID: 6495259721762226987, guid: 7a3e91c4b2d84f6e9c1a5b8d0e2f4a63, type: 3}
+  _chevronSprite: {fileID: 21300000, guid: 11a2b3c4d5e64f708192a3b4c5d6e704, type: 3}
+  _originSprite: {fileID: 21300000, guid: 11a2b3c4d5e64f708192a3b4c5d6e705, type: 3}
+  _spacing: 3
   _emptyColor:
     serializedVersion: 2
     rgba: 687865855

@@ -9,7 +9,7 @@ public static partial class NewUnitConfigs
         Cost = 0,
         Health = 5,
         HasFacing = false,
-        Neutral = true,
+        IsObstacle = true,
         Abilities = new List<string>
         {
             "Unmovable"

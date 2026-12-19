@@ -1271,6 +1271,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ffdc622af3fc345ba91dea1f70af759f, type: 2}
   - {fileID: 11400000, guid: a5a73e1cefee14393b0d1692249ef06a, type: 2}
   - {fileID: 11400000, guid: 2d827f176c79547e288eb658d19de2c6, type: 2}
+  - {fileID: 11400000, guid: b8d5f02e4c394e719f62a30b5d7c9123, type: 2}
   - {fileID: 11400000, guid: d6145b6d416db48d49576e0e498cbf86, type: 2}
   - {fileID: 11400000, guid: 25d2245517c824b3cb985499d25e58f8, type: 2}
   - {fileID: 11400000, guid: d2e733f0135724ad8a054f7e37737b18, type: 2}
@@ -1387,12 +1388,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 356d09aa2d961457b9ad09a964a5fbb8, type: 2}
   - {fileID: 11400000, guid: a6321308b51f1484ca48073979c95333, type: 2}
   - {fileID: 11400000, guid: ef0455b84fd5b49abbb3f6f5359e49f5, type: 2}
-  _terrainAssets:
-  - {fileID: 11400000, guid: 9e4f5a6b7c8d40e1b2c3d4e5f6a7b8c9, type: 2}
-  - {fileID: 11400000, guid: 5ad2d39c286e74df891b80c6af63a6d3, type: 2}
-  - {fileID: 11400000, guid: 8d3e4f5a6b7c49d0a1b2c3d4e5f6a7b8, type: 2}
-  - {fileID: 11400000, guid: 566418e3563f844ebb4abf9a5f34ed57, type: 2}
-  - {fileID: 11400000, guid: d545f08ddf8c64761a0a78110aa18b74, type: 2}
   _autoStart: 0
   _mapId: KOTH_8x8
   _team1Id: 
@@ -6869,7 +6864,7 @@ MonoBehaviour:
     OverflowPanel: {fileID: 8100000000000000230}
     ExpandButton: {fileID: 8100000000000000223}
     ExpandArrow: {fileID: 8100000000000000226}
-  _teamListColumnCapacity: 3
+  _teamListColumnCapacity: 4
   _unitCardPrefab: {fileID: 7311822645093315002, guid: 4526baadcccdf43b29ffb6937e6e491e, type: 3}
   _selectedColor:
     serializedVersion: 2
@@ -7401,7 +7396,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 336, y: -16}
-  m_SizeDelta: {x: 144, y: 400}
+  m_SizeDelta: {x: 272, y: 516}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &8100000000000000102
 GameObject:
@@ -7549,13 +7544,13 @@ MonoBehaviour:
     m_Right: 16
     m_Top: 16
     m_Bottom: 16
-  m_ChildAlignment: 1
+  m_ChildAlignment: 0
   m_StartCorner: 0
-  m_StartAxis: 0
+  m_StartAxis: 1
   m_CellSize: {x: 112, y: 112}
-  m_Spacing: {x: 0, y: 16}
-  m_Constraint: 1
-  m_ConstraintCount: 1
+  m_Spacing: {x: 16, y: 12}
+  m_Constraint: 2
+  m_ConstraintCount: 4
 --- !u!1 &8100000000000000120
 GameObject:
   m_ObjectHideFlags: 0
@@ -7758,8 +7753,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 40, y: 0}
-  m_SizeDelta: {x: 144, y: 400}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 144, y: 516}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &8100000000000000132
 GameObject:
@@ -7959,13 +7954,13 @@ MonoBehaviour:
     m_Right: 16
     m_Top: 16
     m_Bottom: 16
-  m_ChildAlignment: 1
+  m_ChildAlignment: 0
   m_StartCorner: 0
-  m_StartAxis: 0
+  m_StartAxis: 1
   m_CellSize: {x: 112, y: 112}
-  m_Spacing: {x: 0, y: 16}
-  m_Constraint: 1
-  m_ConstraintCount: 1
+  m_Spacing: {x: 16, y: 12}
+  m_Constraint: 2
+  m_ConstraintCount: 4
 --- !u!1 &8100000000000000200
 GameObject:
   m_ObjectHideFlags: 0
@@ -8004,7 +7999,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 336, y: 16}
-  m_SizeDelta: {x: 144, y: 400}
+  m_SizeDelta: {x: 272, y: 516}
   m_Pivot: {x: 0, y: 0}
 --- !u!1 &8100000000000000202
 GameObject:
@@ -8152,13 +8147,13 @@ MonoBehaviour:
     m_Right: 16
     m_Top: 16
     m_Bottom: 16
-  m_ChildAlignment: 1
+  m_ChildAlignment: 0
   m_StartCorner: 0
-  m_StartAxis: 0
+  m_StartAxis: 1
   m_CellSize: {x: 112, y: 112}
-  m_Spacing: {x: 0, y: 16}
-  m_Constraint: 1
-  m_ConstraintCount: 1
+  m_Spacing: {x: 16, y: 12}
+  m_Constraint: 2
+  m_ConstraintCount: 4
 --- !u!1 &8100000000000000220
 GameObject:
   m_ObjectHideFlags: 0
@@ -8361,8 +8356,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: 40, y: 0}
-  m_SizeDelta: {x: 144, y: 400}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 144, y: 516}
   m_Pivot: {x: 0, y: 0}
 --- !u!1 &8100000000000000232
 GameObject:
@@ -8562,13 +8557,13 @@ MonoBehaviour:
     m_Right: 16
     m_Top: 16
     m_Bottom: 16
-  m_ChildAlignment: 1
+  m_ChildAlignment: 0
   m_StartCorner: 0
-  m_StartAxis: 0
+  m_StartAxis: 1
   m_CellSize: {x: 112, y: 112}
-  m_Spacing: {x: 0, y: 16}
-  m_Constraint: 1
-  m_ConstraintCount: 1
+  m_Spacing: {x: 16, y: 12}
+  m_Constraint: 2
+  m_ConstraintCount: 4
 --- !u!1 &8100000000000000300
 GameObject:
   m_ObjectHideFlags: 0

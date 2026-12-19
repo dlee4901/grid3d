@@ -2,12 +2,37 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
+public enum TooltipTagKind
+{
+    Trigger,
+    Passive,
+    Move,
+    Keyword,
+    Cooldown,
+    Delay
+}
+
+public readonly struct TooltipTag
+{
+    public string Label { get; }
+    public string LinkId { get; }
+    public TooltipTagKind Kind { get; }
+
+    public TooltipTag(string label, string linkId, TooltipTagKind kind)
+    {
+        Label = label;
+        LinkId = linkId;
+        Kind = kind;
+    }
+}
+
 public sealed class TooltipContent
 {
     public string Title;
-    public int? Cooldown;
+    public TooltipTagKind? TitleIcon;
     public int? Cost;
-    public GlyphShape Glyph;
+    public readonly List<TooltipTag> Tags = new();
+    public readonly List<GlyphShape> Shapes = new();
     public string Body;
     public readonly Dictionary<string, TooltipContent> Links = new();
 }
@@ -18,34 +43,59 @@ public static class TooltipText
     private static string NerfedColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipNerfed : new Color(1f, 128f / 255f, 112f / 255f, 1f));
     private static string LinkColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipLink : new Color(176f / 255f, 216f / 255f, 1f, 1f));
     private static string KindColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipKind : new Color(160f / 255f, 160f / 255f, 168f / 255f, 1f));
-    private const string Separator = "  ·  ";
 
     public static TooltipContent ForAbility(Ability ability, GridState state, Entity caster)
     {
         var config = ability.Config;
         var content = new TooltipContent
         {
-            Title = Title(config),
-            Cooldown = ability.IsCastable && config.Cooldown > 1 ? config.Cooldown : null
+            Title = Title(config)
         };
-        if (ability.IsCastable) content.Glyph = GlyphOf(ability);
-        var keywords = new List<string>();
+
+        AddTriggerTag(ability, content);
+
+        if (config.Cooldown > 0)
+        {
+            content.Links["tm:cd"] = new TooltipContent
+            {
+                Title = $"Cooldown {config.Cooldown}",
+                TitleIcon = TooltipTagKind.Cooldown,
+                Body = $"{Kind("Timing")}\nAfter firing, waits {TurnsLabel(config.Cooldown)} before it can trigger again."
+            };
+            content.Tags.Add(new TooltipTag(config.Cooldown.ToString(), "tm:cd", TooltipTagKind.Cooldown));
+        }
+
+        if (config.Windup > 0)
+        {
+            content.Links["tm:delay"] = new TooltipContent
+            {
+                Title = $"Delay {config.Windup}",
+                TitleIcon = TooltipTagKind.Delay,
+                Body = $"{Kind("Timing")}\nTelegraphs its area when triggered and fires after {TurnsLabel(config.Windup)}."
+            };
+            content.Tags.Add(new TooltipTag(config.Windup.ToString(), "tm:delay", TooltipTagKind.Delay));
+        }
+
         foreach (var keyword in KeywordText.All)
         {
             if ((config.Keywords & keyword) == 0) continue;
-            keywords.Add(KeywordLink(keyword, content));
+            var id = $"kw:{keyword}";
+            content.Links[id] = new TooltipContent
+            {
+                Title = keyword.ToString(),
+                Body = $"{Kind("Keyword")}\n{KeywordText.Describe(keyword)}"
+            };
+            content.Tags.Add(new TooltipTag(keyword.ToString(), id, TooltipTagKind.Keyword));
         }
-        var body = Body(config, state, caster, content);
-        content.Body = keywords.Count > 0 ? string.Join(Separator, keywords) + "\n" + body : body;
-        return content;
-    }
 
-    private static GlyphShape GlyphOf(Ability ability)
-    {
-        var targeting = ability.Targeting;
-        if (targeting == null || TargetingShape.ReachesAnywhere(ability)) return null;
-        if (TargetingShape.TryGetArea(targeting, out var cells, out var fromCaster)) return GlyphShape.FromArea(cells, fromCaster);
-        return GlyphShape.FromDirections(TargetingShape.DirectionMask(targeting));
+        var panels = TargetingShape.BuildPanels(ability);
+        for (var i = 0; i < panels.Count; i++)
+        {
+            content.Shapes.Add(GlyphShape.FromPanel(panels[i]));
+        }
+
+        content.Body = Body(config, state, caster, content);
+        return content;
     }
 
     public static TooltipContent ForStatus(Status status, GridState state)
@@ -91,16 +141,87 @@ public static class TooltipText
         return content;
     }
 
-    public static TooltipContent ForTerrain(TerrainType terrain, GridState state, int turns, bool captureZone = false)
+    public static TooltipContent ForTerrain(TerrainType terrain, GridState state, bool captureZone = false)
     {
         IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config);
         var title = config != null ? Title(config) : Humanize(terrain.ToString());
         var content = new TooltipContent { Title = title };
-        var kind = turns > 0 ? $"{Kind("Terrain")}{Separator}{Kind("Fades in")} {turns} {Kind("turns")}" : Kind("Terrain");
+        var kind = Kind("Terrain");
         var body = config != null ? Body(config, state, null, content) : "";
         content.Body = string.IsNullOrEmpty(body) ? kind : $"{kind}\n{body}";
         if (captureZone) content.Body += $"\n\n{Kind("Capture Zone")}\n{CaptureRules(state.Definition, content)}";
         return content;
+    }
+
+    private static void AddTriggerTag(Ability ability, TooltipContent content)
+    {
+        if (ability.Targeting != null)
+        {
+            RegisterTrigger("move", "Move", "Action", "Player-targeted movement ability.", TooltipTagKind.Move, content);
+            return;
+        }
+
+        if (ability.Trigger != null)
+        {
+            switch (ability.Trigger.On)
+            {
+                case GameEvent.Summoned:
+                    RegisterTrigger("summon", "On Summon", "Trigger", "Triggers immediately when this unit is placed on the board.", TooltipTagKind.Trigger, content);
+                    return;
+                case GameEvent.Moved:
+                    RegisterTrigger("moved", "On Move", "Trigger", "Triggers after this unit finishes a voluntary move. Disabled while in Water.", TooltipTagKind.Trigger, content);
+                    return;
+                case GameEvent.TurnStart:
+                    RegisterTrigger("turnstart", "On Turn Start", "Trigger", "Triggers at the start of your turn in priority order.", TooltipTagKind.Trigger, content);
+                    return;
+                case GameEvent.TurnEnd:
+                    RegisterTrigger("turnend", "On Turn End", "Trigger", "Triggers at the end of your turn in priority order.", TooltipTagKind.Trigger, content);
+                    return;
+                case GameEvent.Died:
+                    RegisterTrigger("death", "On Death", "Trigger", "Triggers when this unit dies.", TooltipTagKind.Trigger, content);
+                    return;
+                case GameEvent.DamageTaken:
+                    RegisterTrigger("damaged", "On Damaged", "Trigger", "Triggers when this unit takes damage.", TooltipTagKind.Trigger, content);
+                    return;
+                case GameEvent.DamageDealt:
+                    RegisterTrigger("hit", "On Hit", "Trigger", "Triggers when this unit deals damage.", TooltipTagKind.Trigger, content);
+                    return;
+                case GameEvent.GameStart:
+                    RegisterTrigger("gamestart", "On Game Start", "Trigger", "Triggers at the start of the match.", TooltipTagKind.Trigger, content);
+                    return;
+            }
+        }
+
+        if (ability.Config.Reactions is { Count: > 0 })
+        {
+            foreach (var reaction in ability.Config.Reactions)
+            {
+                if (reaction.Trigger == null) continue;
+                if (reaction.Trigger.On == GameEvent.Died && reaction.Trigger.Subject != Occupant.Self)
+                {
+                    RegisterTrigger("kill", "On Kill", "Trigger", "Triggers when this unit kills another unit.", TooltipTagKind.Trigger, content);
+                    return;
+                }
+            }
+        }
+
+        RegisterTrigger("passive", "Passive", "Trigger", "Always active while this unit is on the board.", TooltipTagKind.Passive, content);
+    }
+
+    private static void RegisterTrigger(string key, string label, string kind, string description, TooltipTagKind tagKind, TooltipContent content)
+    {
+        var id = $"tr:{key}";
+        content.Links[id] = new TooltipContent
+        {
+            Title = label,
+            Body = $"{Kind(kind)}\n{description}"
+        };
+        content.Tags.Add(new TooltipTag(label, id, tagKind));
+    }
+
+    private static string TurnsLabel(int count)
+    {
+        return count == 1 ? "1 of your turns" : $"{count} of your turns";
     }
 
     private static string CaptureRules(GridDefinition definition, TooltipContent content)
@@ -134,13 +255,6 @@ public static class TooltipText
         return Descriptions.Replace(config.Description, token =>
         {
             if (!Descriptions.TryGetEffect(config, token, out var effect)) return $"{{{token}}}";
-            if (effect is TerrainEffect terrainEffect && IdRegistry<TerrainConfig>.TryGet(terrainEffect.Terrain.ToString(), out var terrainConfig))
-            {
-                var id = $"tr:{terrainConfig.Id}";
-                terrainEffect.TryGetValueRange(state, out var turns, out _);
-                content.Links[id] = ForTerrain(terrainEffect.Terrain, state, turns);
-                return Link(id, LinkColor, DisplayNames.Of(terrainConfig));
-            }
             if (caster != null && effect is DamageEffect damage && damage.Amount.TryGetConstant(out var baseAmount))
             {
                 var roll = DamageBreakdown.ForCaster(state, caster, baseAmount);
@@ -182,7 +296,6 @@ public static class TooltipText
     private static string Humanize(string token) => Regex.Replace(token, "(?<=[a-z])(?=[A-Z])", " ");
 
     private static string Kind(string text) => $"<color=#{KindColor}>{text}</color>";
-
 
     private static string Link(string id, string color, string text) => $"<link=\"{id}\"><color=#{color}>{text}</color></link>";
 }

@@ -17,7 +17,7 @@ public abstract class PlayerInputState
     {
         if (string.IsNullOrEmpty(unitId)) return;
         if (!Ctx.Controller.CanAct) return;
-        if (!Ctx.Grid.HasRosterUnit(Ctx.Dispatcher.LocalSeat, unitId)) return;
+        if (!Ctx.Grid.HasHandUnit(Ctx.Dispatcher.LocalSeat, unitId)) return;
         Ctx.Controller.TransitionTo(new SummonSelectedState(Ctx, unitId));
     }
 

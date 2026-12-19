@@ -86,7 +86,11 @@ public class Health : LoggableBehaviour
 
     public void SetOwner(Entity entity, int viewerSide)
     {
-        _ownerColor = _uiPalette.TeamColorFor(entity, viewerSide);
+        var isAlly = entity != null
+            && entity.TryGetComponent<ControlComponent>(out var control)
+            && control.PlayerController != 0
+            && control.Side == viewerSide;
+        _ownerColor = isAlly ? _uiPalette.Shared.Ally : _uiPalette.Shared.Enemy;
         ApplyIconColor();
     }
 

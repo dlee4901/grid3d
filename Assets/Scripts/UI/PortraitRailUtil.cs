@@ -48,6 +48,135 @@ public static class PortraitRailUtil
         }
     }
 
+    public static void ResizeOverflowPanelWidth(
+        RectTransform overflowPanel,
+        LayoutGroup container,
+        int itemCount,
+        int rowsPerColumn)
+    {
+        if (overflowPanel == null || container is not GridLayoutGroup grid) return;
+        var rows = Mathf.Max(1, rowsPerColumn);
+        var columns = Mathf.Max(1, Mathf.CeilToInt(itemCount / (float)rows));
+        var width = grid.padding.left + grid.padding.right + columns * grid.cellSize.x + (columns - 1) * grid.spacing.x;
+        var size = overflowPanel.sizeDelta;
+        if (!Mathf.Approximately(size.x, width))
+        {
+            overflowPanel.sizeDelta = new Vector2(width, size.y);
+        }
+    }
+
+    public static int ResizeOverflowPanelToFit(
+        RectTransform overflowPanel,
+        LayoutGroup container,
+        int itemCount,
+        IReadOnlyList<RectTransform> bottomObstacles,
+        float bottomMargin)
+    {
+        if (overflowPanel == null || container is not GridLayoutGroup grid) return 1;
+        var parent = overflowPanel.parent as RectTransform;
+        if (parent == null) return 1;
+
+        var corners = new Vector3[4];
+        var overflowTopY = MaxLocalY(overflowPanel, parent, corners);
+        var hasFloor = false;
+        var floorY = float.NegativeInfinity;
+
+        var canvas = overflowPanel.GetComponentInParent<Canvas>();
+        var rootRect = canvas != null ? canvas.rootCanvas.transform as RectTransform : null;
+        if (rootRect != null)
+        {
+            floorY = MinLocalY(rootRect, parent, corners);
+            hasFloor = true;
+        }
+
+        if (bottomObstacles != null)
+        {
+            for (var i = 0; i < bottomObstacles.Count; i++)
+            {
+                var obstacle = bottomObstacles[i];
+                if (obstacle == null) continue;
+                var obstacleTopY = MaxLocalY(obstacle, parent, corners);
+                if (!hasFloor || obstacleTopY > floorY)
+                {
+                    floorY = obstacleTopY;
+                    hasFloor = true;
+                }
+            }
+        }
+
+        var availableHeight = hasFloor ? overflowTopY - (floorY + bottomMargin) : overflowPanel.sizeDelta.y;
+        var verticalPad = grid.padding.top + grid.padding.bottom;
+        var cellY = grid.cellSize.y;
+        var spacingY = grid.spacing.y;
+        var strideY = cellY + spacingY;
+        var maxRows = 1;
+        if (strideY > 0f)
+        {
+            var computed = Mathf.FloorToInt((availableHeight - verticalPad + spacingY + 0.01f) / strideY);
+            maxRows = Mathf.Max(1, computed);
+        }
+
+        grid.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+        grid.constraintCount = maxRows;
+
+        var count = Mathf.Max(1, itemCount);
+        var usedRows = Mathf.Min(count, maxRows);
+        var columns = Mathf.Max(1, Mathf.CeilToInt(count / (float)maxRows));
+        var width = grid.padding.left + grid.padding.right + columns * grid.cellSize.x + (columns - 1) * grid.spacing.x;
+        var height = verticalPad + usedRows * cellY + (usedRows - 1) * spacingY;
+        var size = overflowPanel.sizeDelta;
+        if (!Mathf.Approximately(size.x, width) || !Mathf.Approximately(size.y, height))
+        {
+            overflowPanel.sizeDelta = new Vector2(width, height);
+        }
+        return maxRows;
+    }
+
+    private static float MaxLocalY(RectTransform target, RectTransform referenceSpace, Vector3[] corners)
+    {
+        target.GetWorldCorners(corners);
+        var maxY = float.NegativeInfinity;
+        for (var i = 0; i < 4; i++)
+        {
+            var localY = referenceSpace.InverseTransformPoint(corners[i]).y;
+            if (localY > maxY) maxY = localY;
+        }
+        return maxY;
+    }
+
+    private static float MinLocalY(RectTransform target, RectTransform referenceSpace, Vector3[] corners)
+    {
+        target.GetWorldCorners(corners);
+        var minY = float.PositiveInfinity;
+        for (var i = 0; i < 4; i++)
+        {
+            var localY = referenceSpace.InverseTransformPoint(corners[i]).y;
+            if (localY < minY) minY = localY;
+        }
+        return minY;
+    }
+
+    public static void PositionExpandButton(
+        RectTransform expandButton,
+        RectTransform overflowPanel,
+        bool overflowOpen,
+        bool expandsLeft,
+        float gap)
+    {
+        if (expandButton == null) return;
+        var offsetX = 0f;
+        if (overflowOpen && overflowPanel != null)
+        {
+            var distance = gap + overflowPanel.sizeDelta.x;
+            offsetX = expandsLeft ? -distance : distance;
+        }
+        var pos = expandButton.anchoredPosition;
+        if (!Mathf.Approximately(pos.x, offsetX))
+        {
+            expandButton.anchoredPosition = new Vector2(offsetX, pos.y);
+        }
+    }
+
     public static int DropIndexInColumn(
         IReadOnlyList<SquarePortrait> cards,
         int baseIndex,
@@ -57,6 +186,44 @@ public static class PortraitRailUtil
     {
         var targetIndex = baseIndex;
         var corners = new Vector3[4];
+        var bestDistSq = float.PositiveInfinity;
+        var multiColumn = false;
+        var firstX = 0f;
+        var firstSet = false;
+        for (var i = 0; i < cards.Count; i++)
+        {
+            if (!cards[i].gameObject.activeInHierarchy) continue;
+            var rect = (RectTransform)cards[i].transform;
+            rect.GetWorldCorners(corners);
+            var midX = (corners[0].x + corners[2].x) * 0.5f;
+            if (!firstSet)
+            {
+                firstX = midX;
+                firstSet = true;
+            }
+            else if (Mathf.Abs(midX - firstX) > 1f)
+            {
+                multiColumn = true;
+                break;
+            }
+        }
+        if (multiColumn)
+        {
+            for (var i = 0; i < cards.Count; i++)
+            {
+                if (!cards[i].gameObject.activeInHierarchy) continue;
+                var rect = (RectTransform)cards[i].transform;
+                rect.GetWorldCorners(corners);
+                var center = new Vector2((corners[0].x + corners[2].x) * 0.5f, (corners[0].y + corners[1].y) * 0.5f);
+                var distSq = (screenPoint - center).sqrMagnitude;
+                if (distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    targetIndex = baseIndex + i;
+                }
+            }
+            return Mathf.Clamp(targetIndex, 0, Mathf.Max(0, totalCount - 1));
+        }
         for (var i = 0; i < cards.Count; i++)
         {
             if (!cards[i].gameObject.activeInHierarchy) continue;

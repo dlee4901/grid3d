@@ -18,7 +18,9 @@ public class TerrainView : StateView
     private RawImage _swatchTexture;
     private GridPosition? _tooltipCell;
 
-    private GridPosition? ShownCell => _gridManager.Player.CurrentSelection?.Position;
+    private GridPosition? ShownCell =>
+        _gridManager.Player.CurrentSelection?.Position
+        ?? (_gridManager.Player.State as SummonPreviewState)?.Target;
 
     protected override void OnGameStarted()
     {
@@ -39,6 +41,7 @@ public class TerrainView : StateView
         _swatchTexture.raycastTarget = false;
         _swatch.Button.OnClickCompleted += ToggleTooltip;
         _gridManager.Player.SelectionChanged += OnSelectionChanged;
+        _gridManager.Player.TargetingChanged += RenderShown;
         base.OnGameStarted();
     }
 
@@ -47,7 +50,11 @@ public class TerrainView : StateView
         base.OnDestroy();
         foreach (var snapshot in _snapshots.Values) Destroy(snapshot);
         if (_gridManager == null) return;
-        if (_gridManager.Player != null) _gridManager.Player.SelectionChanged -= OnSelectionChanged;
+        if (_gridManager.Player != null)
+        {
+            _gridManager.Player.SelectionChanged -= OnSelectionChanged;
+            _gridManager.Player.TargetingChanged -= RenderShown;
+        }
     }
 
     private void OnSelectionChanged(GridSource? source) => RenderShown();
@@ -60,12 +67,10 @@ public class TerrainView : StateView
         if (!cell.HasValue) return;
 
         shown.TryGetTerrain(cell.Value, out var terrain);
-        IdRegistry<TerrainAssets>.TryGet(terrain.ToString(), out var assets);
-        var turns = shown.GetTerrainTurns(cell.Value);
-        _swatchTexture.texture = SnapshotFor(terrain, assets);
+        _swatchTexture.texture = SnapshotFor(terrain);
         _swatch.Init(null);
         _swatch.SetImageColor(Color.black);
-        _swatch.SetCount(turns > 0 ? turns : null);
+        _swatch.SetCount(null);
     }
 
     private void ToggleTooltip()
@@ -85,7 +90,7 @@ public class TerrainView : StateView
         var swatchCorners = new Vector3[4];
         rect.GetWorldCorners(swatchCorners);
         var anchor = Rect.MinMaxRect(panelCorners[0].x, swatchCorners[0].y, panelCorners[2].x, swatchCorners[2].y);
-        _tooltips.OpenRoot(this, TooltipText.ForTerrain(terrain, shown, shown.GetTerrainTurns(cell), shown.Definition.IsCaptureZone(cell)), rect, anchor, TooltipSide.RightBottom);
+        _tooltips.OpenRoot(this, TooltipText.ForTerrain(terrain, shown, shown.Definition.IsCaptureZone(cell)), rect, anchor, TooltipSide.RightBottom);
         _tooltipCell = cell;
     }
 
@@ -95,20 +100,25 @@ public class TerrainView : StateView
         _tooltipCell = null;
     }
 
-    private Texture2D SnapshotFor(TerrainType terrain, TerrainAssets assets)
+    private Texture2D SnapshotFor(TerrainType terrain)
     {
         if (_snapshots.TryGetValue(terrain, out var cached)) return cached;
         var snapshot = new Texture2D(_snapshotResolution, _snapshotResolution, TextureFormat.RGBA32, false);
         _snapshots[terrain] = snapshot;
-        StartCoroutine(RenderSnapshot(snapshot, terrain, assets));
+        StartCoroutine(RenderSnapshot(snapshot, terrain));
         return snapshot;
     }
 
-    private IEnumerator RenderSnapshot(Texture2D snapshot, TerrainType terrain, TerrainAssets assets)
+    private IEnumerator RenderSnapshot(Texture2D snapshot, TerrainType terrain)
     {
-        var cube = Instantiate(_gridManager.Renderer.PositionCubePrefab, _studioPosition, Quaternion.identity);
-        var top = _studioPosition + Vector3.up * (cube.transform.localScale.y * 0.5f);
-        var prop = assets != null && assets.Prop != null ? Instantiate(assets.Prop, top, Quaternion.identity) : null;
+        PositionCube cube = null;
+        var top = _studioPosition + Vector3.up * 0.5f;
+        if (terrain != TerrainType.Chasm)
+        {
+            cube = Instantiate(_gridManager.Renderer.PositionCubePrefab, _studioPosition, Quaternion.identity);
+            cube.SetTerrain(terrain);
+            top = _studioPosition + Vector3.up * (cube.transform.localScale.y * 0.5f);
+        }
         var target = new RenderTexture(_snapshotResolution, _snapshotResolution, 24);
 
         var camera = new GameObject("TerrainSnapshotCamera").AddComponent<Camera>();
@@ -133,8 +143,7 @@ public class TerrainView : StateView
 
         camera.targetTexture = null;
         Destroy(camera.gameObject);
-        Destroy(cube.gameObject);
-        if (prop != null) Destroy(prop);
+        if (cube != null) Destroy(cube.gameObject);
         target.Release();
         Destroy(target);
     }

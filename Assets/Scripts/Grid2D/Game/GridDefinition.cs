@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-public enum TerrainType { Plain, Burning, Thorns, Freezing, Wet }
+public enum TerrainType { Plain, Water, Chasm }
 
 public enum SeatTransform { Identity, Rotate180, MirrorX, MirrorY }
 
@@ -14,7 +14,6 @@ public class PositionConfig
 public class TerrainPlacement : PositionConfig
 {
     public string TerrainType { get; init; }
-    public int Turns { get; init; }
 }
 
 public class EntityStartConfig : PositionConfig
@@ -49,7 +48,6 @@ public sealed class GridDefinition : IDisplayNamed
 
     public GridShape Shape { get; private set; }
     public TerrainType[] TerrainMap { get; private set; }
-    public int[] TerrainTurns { get; private set; }
     public IReadOnlyDictionary<int, int> SpawnPlayers => _spawnPlayers;
     public IReadOnlyDictionary<int, HashSet<int>> PlayerSpawns => _playerSpawns;
     public IReadOnlyDictionary<int, int> CapturePlayers => _capturePlayers;
@@ -77,13 +75,13 @@ public sealed class GridDefinition : IDisplayNamed
 
     public Entity CreateEntity(EntityConfig config, int player)
     {
-        var owner = config.Neutral ? 0 : player;
+        var owner = config.IsObstacle ? 0 : player;
         return Entity.Create(config, owner, SideOf(owner), FacingOf(owner));
     }
 
     public Entity CreateEntity(EntityConfig config, int player, GridDirectionFacing facing)
     {
-        var owner = config.Neutral ? 0 : player;
+        var owner = config.IsObstacle ? 0 : player;
         return Entity.Create(config, owner, SideOf(owner), facing);
     }
 
@@ -91,7 +89,6 @@ public sealed class GridDefinition : IDisplayNamed
     {
         Shape = new GridShape(X, Y, Layout);
         TerrainMap = new TerrainType[Size];
-        TerrainTurns = new int[Size];
         if (Terrain != null)
         {
             foreach (var spec in Terrain)
@@ -101,7 +98,6 @@ public sealed class GridDefinition : IDisplayNamed
                 {
                     if (TerrainMap[pos.Dim1] != TerrainType.Plain) continue;
                     TerrainMap[pos.Dim1] = t;
-                    TerrainTurns[pos.Dim1] = spec.Turns;
                 }
             }
         }
@@ -151,7 +147,15 @@ public sealed class GridDefinition : IDisplayNamed
 
     public bool IsBonusActionSquare(GridPosition position) => position.IsValid() && _bonusActionSquares.Contains(position.Dim1);
 
-    public bool IsSummonable(GridPosition position) => position.IsValid() && !IsCaptureZone(position);
+    public TerrainType GetTerrain(GridPosition position)
+    {
+        if (!position.IsValid() || TerrainMap == null) return TerrainType.Plain;
+        return TerrainMap[position.Dim1];
+    }
+
+    public bool IsChasm(GridPosition position) => GetTerrain(position) == TerrainType.Chasm;
+
+    public bool IsSummonable(GridPosition position) => position.IsValid() && !IsCaptureZone(position) && GetTerrain(position) == TerrainType.Plain;
 
     public int GetCapturePlayer(GridPosition position) => position.IsValid() ? _capturePlayers.GetValueOrDefault(position.Dim1, 0) : 0;
 

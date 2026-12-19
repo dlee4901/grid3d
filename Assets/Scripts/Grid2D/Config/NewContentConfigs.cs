@@ -8,14 +8,15 @@ public static partial class NewAbilityConfigs
         GridDirection direction,
         int distance,
         bool linear,
-        Occupant passthrough = Occupant.Empty)
+        Occupant passthrough = Occupant.Empty,
+        bool groundMove = true)
     {
         return new PositionTargeting
         {
             DistanceBonus = Var.SourceStatus("Speed") - Value.If(Is.SourceIgnoresFrost, 0, Var.SourceStatus("Frost")),
             SelectableArea = linear
-                ? GridSelection.Ray(direction, distance, passthrough: passthrough)
-                : GridSelection.Steps(direction, distance, passthrough: passthrough)
+                ? GridSelection.Ray(direction, distance, passthrough: passthrough, groundMove: groundMove)
+                : GridSelection.Steps(direction, distance, passthrough: passthrough, groundMove: groundMove)
         };
     }
 
@@ -48,7 +49,7 @@ public static partial class NewAbilityConfigs
     public static readonly AbilityConfig MoveOrthogonal3 = new()
     {
         Id = "MoveOrthogonal3",
-        DisplayName = "Move",
+        DisplayName = "Run",
         Cooldown = 0,
         Description = "Move up to 3 orthogonal steps.",
         Effects = new List<AbilityEffect>
@@ -74,7 +75,7 @@ public static partial class NewAbilityConfigs
     public static readonly AbilityConfig MoveAll3 = new()
     {
         Id = "MoveAll3",
-        DisplayName = "Move",
+        DisplayName = "Run",
         Cooldown = 0,
         Description = "Move up to 3 steps in any direction.",
         Effects = new List<AbilityEffect>
@@ -102,7 +103,7 @@ public static partial class NewAbilityConfigs
         Id = "MoveFlyOrthogonal3",
         DisplayName = "Fly",
         Cooldown = 0,
-        Description = "Fly up to 3 orthogonal steps, ignoring terrain while traversing.",
+        Description = "Fly up to 3 orthogonal steps, ignoring water and chasms.",
         Effects = new List<AbilityEffect>
         {
             new MoveEffect
@@ -110,7 +111,7 @@ public static partial class NewAbilityConfigs
                 Flying = true
             }
         },
-        Targeting = MovePattern(GridDirection.Orthogonal, 3, linear: false, passthrough: Occupant.Any)
+        Targeting = MovePattern(GridDirection.Orthogonal, 3, linear: false, passthrough: Occupant.Any, groundMove: false)
     };
 
     public static readonly AbilityConfig MoveOrthogonalUnlimited = new()
@@ -139,7 +140,7 @@ public static partial class NewAbilityConfigs
                 Teleport = true
             }
         },
-        Targeting = MovePattern(GridDirection.Orthogonal, 3, linear: false, passthrough: Occupant.Any)
+        Targeting = MovePattern(GridDirection.Orthogonal, 3, linear: false, passthrough: Occupant.Any, groundMove: false)
     };
 
     public static readonly AbilityConfig MoveLinear2 = new()
@@ -216,6 +217,14 @@ public static partial class NewStatusConfigs
         Id = "Speed",
         DisplayName = "Speed",
         Description = "Move distance is modified by the counter.",
+        Counter = StatusCounter.Signed
+    };
+
+    public static readonly StatusConfig Range = new()
+    {
+        Id = "Range",
+        DisplayName = "Range",
+        Description = "Ability range is modified by the counter.",
         Counter = StatusCounter.Signed
     };
 
@@ -399,7 +408,8 @@ public static partial class NewStatusConfigs
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = GridSelection.Steps(GridDirection.Orthogonal, 0, minDistance: 0)
+            Shape = GridSelection.Steps(GridDirection.Orthogonal, 0, minDistance: 0),
+            ApplyRangeBonus = false
         },
         Effects = new List<AbilityEffect>
         {
@@ -420,35 +430,37 @@ public static partial class NewStatusConfigs
 
     private static readonly EffectTargeting BubbleBurstTarget = new ShapeTargeting
     {
-        Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0)
+        Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0),
+        ApplyRangeBonus = false
     };
 
     public static readonly StatusConfig BubbleBarrier = new()
     {
         Id = "BubbleBarrierStatus",
         DisplayName = "Bubble Barrier",
-        Description = "Blocks the next instance of damage and grants Water Mage's passive while active. When broken, deals 1 damage to surrounding units and wets current and surrounding squares for 3 rounds.",
+        Description = "Blocks the next instance of damage and grants Water Mage's passive while active. When broken, deals 1 damage to surrounding units.",
         Counter = StatusCounter.None,
         Polarity = StatusPolarity.Buff,
+        IgnoresWater = true,
         Auras = new List<StatusAura>
         {
             new StatusAura
             {
                 Status = "Strength",
                 Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Wet)
+                When = Is.SourceOnTerrain(TerrainType.Water)
             },
             new StatusAura
             {
                 Status = "Defense",
                 Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Wet)
+                When = Is.SourceOnTerrain(TerrainType.Water)
             },
             new StatusAura
             {
                 Status = "Speed",
                 Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Wet)
+                When = Is.SourceOnTerrain(TerrainType.Water)
             }
         },
         Reactions = new List<Reaction>
@@ -478,12 +490,6 @@ public static partial class NewStatusConfigs
                     {
                         Relation = Occupant.Units & ~Occupant.Self,
                         Amount = 1
-                    },
-                    new TerrainEffect
-                    {
-                        Relation = Occupant.Any,
-                        Terrain = TerrainType.Wet,
-                        Rounds = 3
                     }
                 }
             }
@@ -500,64 +506,18 @@ public static partial class NewTerrainConfigs
         Description = "No effect."
     };
 
-    public static readonly TerrainConfig Wet = new()
+    public static readonly TerrainConfig Water = new()
     {
-        Id = "Wet",
+        Id = "Water",
         DisplayName = "Water",
-        Description = "Extinguishes Fire into Plain. Extends Ice and Thorns by 1 round.",
-        AppliesOnPlace = false
+        Description = "Stops movement for non-flying units and disables On Move triggers while in water."
     };
 
-    public static readonly TerrainConfig Burning = new()
+    public static readonly TerrainConfig Chasm = new()
     {
-        Id = "Burning",
-        DisplayName = "Fire",
-        Description = "When a unit ends its turn on this square, it takes {Damage} damage.",
-        AppliesOnPlace = false,
-        AppliesOnTurnEnd = true,
-        Effects = new List<AbilityEffect>
-        {
-            new DamageEffect
-            {
-                Relation = Occupant.Self,
-                Amount = 1
-            }
-        }
-    };
-
-    public static readonly TerrainConfig Thorns = new()
-    {
-        Id = "Thorns",
-        DisplayName = "Thorns",
-        Description = "When a unit moves off this square, it takes {Damage} damage.",
-        AppliesOnPlace = false,
-        AppliesOnLeave = true,
-        Effects = new List<AbilityEffect>
-        {
-            new DamageEffect
-            {
-                Relation = Occupant.Self,
-                Amount = 1
-            }
-        }
-    };
-
-    public static readonly TerrainConfig Freezing = new()
-    {
-        Id = "Freezing",
-        DisplayName = "Ice",
-        Description = "When a unit ends its turn on this square, apply {Frost}.",
-        AppliesOnPlace = false,
-        AppliesOnTurnEnd = true,
-        Effects = new List<AbilityEffect>
-        {
-            new StatusEffect
-            {
-                Relation = Occupant.Self,
-                Status = "Frost",
-                Amount = 1
-            }
-        }
+        Id = "Chasm",
+        DisplayName = "Chasm",
+        Description = "Impassable to non-flying units. Non-flying units pushed into a chasm die immediately."
     };
 }
 

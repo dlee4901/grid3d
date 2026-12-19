@@ -39,6 +39,7 @@ public class HighlightRenderer : LoggableBehaviour
     private readonly Dictionary<int, HighlightType> _highlights = new();
     private int? _selectedIndex;
     private readonly HashSet<int> _danger = new();
+    private readonly HashSet<int> _dangerFocused = new();
 
     private const float DirectionalArrowHeight = 0.02f;
     private const float GridLineHeight = 0.05f;
@@ -55,6 +56,7 @@ public class HighlightRenderer : LoggableBehaviour
         DestroyArrows();
         _highlights.Clear();
         _danger.Clear();
+        _dangerFocused.Clear();
         _selectedIndex = null;
         _positionCubes = positionCubes;
         var state = _gridManager.GridState;
@@ -238,13 +240,25 @@ public class HighlightRenderer : LoggableBehaviour
         HideSquareDirections();
     }
 
-    public void SetDanger(IEnumerable<GridPosition> positions)
+    public void SetDanger(IEnumerable<GridPosition> positions, IEnumerable<GridPosition> focused = null)
     {
         _danger.Clear();
+        _dangerFocused.Clear();
         if (positions != null)
+        {
             foreach (var position in positions) _danger.Add(position.Dim1);
+        }
+        if (focused != null)
+        {
+            foreach (var position in focused) _dangerFocused.Add(position.Dim1);
+        }
         for (var i = 0; i < _positionCubes.Length; i++)
-            if (_positionCubes[i] != null) _positionCubes[i].SetDanger(_danger.Contains(i));
+        {
+            if (_positionCubes[i] != null)
+            {
+                _positionCubes[i].SetDanger(_danger.Contains(i), _dangerFocused.Contains(i));
+            }
+        }
     }
 
     public void SetSelected(GridPosition? position)
@@ -260,6 +274,7 @@ public class HighlightRenderer : LoggableBehaviour
     {
         if (!index.HasValue) return;
         var cube = _positionCubes[index.Value];
+        if (cube == null) return;
         if (_highlights.TryGetValue(index.Value, out var type)) cube.SetHighlight(type);
         else if (index == _selectedIndex) cube.SetHighlight(HighlightType.PositionSelected);
         else cube.ClearHighlight();
@@ -422,7 +437,8 @@ public class HighlightRenderer : LoggableBehaviour
 
     private void SetHighlight(GridPosition position, HighlightType type)
     {
-        _positionCubes[position.Dim1].SetHighlight(type);
+        var cube = _positionCubes[position.Dim1];
+        if (cube != null) cube.SetHighlight(type);
         _highlights[position.Dim1] = type;
     }
 }

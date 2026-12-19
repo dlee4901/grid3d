@@ -4,7 +4,7 @@ using System.Text;
 
 public static class CommandCodec
 {
-    public const byte Version = 7;
+    public const byte Version = 8;
     public const int MaxTargets = 64;
 
     private const byte AbilityTag = 1;
@@ -12,6 +12,8 @@ public static class CommandCodec
     private const byte ForfeitTag = 3;
     private const byte SummonUnitTag = 4;
     private const byte ReorderRosterTag = 5;
+    private const byte DrawUnitsTag = 6;
+    private const byte ShuffleHandTag = 7;
 
     public static byte[] Encode(Command command)
     {
@@ -52,6 +54,16 @@ public static class CommandCodec
                     writer.Write(reorder.FromIndex);
                     writer.Write(reorder.ToIndex);
                     break;
+                case DrawUnitsCommand draw:
+                    writer.Write(DrawUnitsTag);
+                    writer.Write(draw.Count);
+                    WriteSeed(writer, draw.Seed);
+                    break;
+                case ShuffleHandCommand shuffle:
+                    writer.Write(ShuffleHandTag);
+                    WriteSeed(writer, shuffle.Seed);
+                    writer.Write(shuffle.ElapsedMs);
+                    break;
                 default:
                     throw new NotSupportedException($"{command.GetType().Name} has no wire format");
             }
@@ -72,6 +84,8 @@ public static class CommandCodec
             ForfeitTag => new ForfeitCommand(issuer),
             SummonUnitTag => ReadSummonUnit(reader, issuer),
             ReorderRosterTag => new ReorderRosterCommand(issuer, reader.ReadInt32(), reader.ReadInt32()),
+            DrawUnitsTag => ReadDrawUnits(reader, issuer),
+            ShuffleHandTag => ReadShuffleHand(reader, issuer),
             _ => null
         };
     }
@@ -102,5 +116,48 @@ public static class CommandCodec
         if (facingByte > (byte)GridDirectionFacing.West) return null;
         var elapsedMs = reader.ReadInt32();
         return new SummonUnitCommand(issuer, unitId, target, (GridDirectionFacing)facingByte, elapsedMs);
+    }
+
+    private static Command ReadDrawUnits(BinaryReader reader, int issuer)
+    {
+        var count = reader.ReadInt32();
+        if (count <= 0) return null;
+        if (!TryReadSeed(reader, out var seed)) return null;
+        return new DrawUnitsCommand(issuer, count, seed);
+    }
+
+    private static Command ReadShuffleHand(BinaryReader reader, int issuer)
+    {
+        if (!TryReadSeed(reader, out var seed)) return null;
+        var elapsedMs = reader.ReadInt32();
+        return new ShuffleHandCommand(issuer, seed, elapsedMs);
+    }
+
+    private static void WriteSeed(BinaryWriter writer, byte[] seed)
+    {
+        if (seed == null || seed.Length == 0)
+        {
+            writer.Write((byte)0);
+            return;
+        }
+        writer.Write((byte)seed.Length);
+        writer.Write(seed);
+    }
+
+    private static bool TryReadSeed(BinaryReader reader, out byte[] seed)
+    {
+        var length = reader.ReadByte();
+        if (length == 0)
+        {
+            seed = null;
+            return true;
+        }
+        if (length != DeckRng.SeedSize)
+        {
+            seed = null;
+            return false;
+        }
+        seed = reader.ReadBytes(length);
+        return seed.Length == DeckRng.SeedSize;
     }
 }

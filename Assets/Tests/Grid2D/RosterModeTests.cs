@@ -53,8 +53,10 @@ public class RosterModeTests
         var state = executor.State;
 
         Assert.AreEqual(0, state.ResolutionOrder.Entities.Count);
-        CollectionAssert.AreEqual(new[] { "Knight", "Archer" }, state.GetRoster(1));
-        CollectionAssert.AreEqual(new[] { "Rogue", "Paladin" }, state.GetRoster(2));
+        CollectionAssert.AreEqual(new[] { "Archer", "Knight" }, state.GetHand(1));
+        CollectionAssert.AreEqual(new[] { "Paladin", "Rogue" }, state.GetHand(2));
+        Assert.AreEqual(0, state.GetReserves(1).Count);
+        Assert.AreEqual(0, state.GetReserves(2).Count);
         Assert.AreEqual(1, state.ActivePlayer);
         Assert.AreEqual(1, state.ActionPoints);
         Assert.IsFalse(state.IsGameOver);
@@ -78,7 +80,7 @@ public class RosterModeTests
         var knight = executor.State.GetEntity(10);
         Assert.NotNull(knight);
         Assert.AreEqual(GridDirectionFacing.North, knight.Facing);
-        CollectionAssert.AreEqual(new[] { "Archer" }, executor.State.GetRoster(1));
+        CollectionAssert.AreEqual(new[] { "Archer" }, executor.State.GetHand(1));
         Assert.AreEqual(2, executor.State.ActivePlayer);
         Assert.AreEqual(1, executor.State.ActionPoints);
 
@@ -86,7 +88,7 @@ public class RosterModeTests
         var rogue = executor.State.GetEntity(50);
         Assert.NotNull(rogue);
         Assert.AreEqual(GridDirectionFacing.South, rogue.Facing);
-        Assert.AreEqual(0, executor.State.GetRoster(2).Count);
+        Assert.AreEqual(0, executor.State.GetHand(2).Count);
         Assert.AreEqual(1, executor.State.ActivePlayer);
     }
 
@@ -306,7 +308,7 @@ public class RosterModeTests
         Assert.IsNull(executor.State.GetEntity(27));
         Assert.IsFalse(executor.State.IsGameOver);
         Assert.IsFalse(executor.State.IsEliminated(2));
-        CollectionAssert.AreEqual(new[] { "Paladin" }, executor.State.GetRoster(2));
+        CollectionAssert.AreEqual(new[] { "Paladin" }, executor.State.GetHand(2));
     }
 
     [Test]
@@ -322,6 +324,34 @@ public class RosterModeTests
         Assert.AreEqual(27, summon.TargetPosition);
         Assert.AreEqual(GridDirectionFacing.East, summon.Facing);
         Assert.AreEqual(450, summon.ElapsedMs);
+    }
+
+    [Test]
+    public void PirateTurnStart_DamagesUnitSummonedIntoTelegraphedSquare()
+    {
+        var executor = StartRosterMatch(new[] { "Pirate", "Knight" }, new[] { "Devil", "Rogue" });
+        var piratePos = new GridPosition(executor.State, (2, 2));
+        var aheadPos = new GridPosition(executor.State, (2, 3));
+
+        Assert.IsTrue(executor.Apply(SummonUnitCommand.From(1, "Pirate", piratePos, GridDirectionFacing.North)));
+        var pirate = executor.State.GetEntity(piratePos);
+        Assert.NotNull(pirate);
+
+        var telegraphs = executor.State.GetTelegraphedPositionsFor(pirate, includeTurnEnd: false);
+        Assert.IsTrue(telegraphs.Contains(aheadPos));
+
+        var preview = executor.Preview(SummonUnitCommand.From(2, "Devil", aheadPos, GridDirectionFacing.South));
+        Assert.NotNull(preview);
+        var previewDevil = preview.GetEntity(aheadPos);
+        Assert.NotNull(previewDevil);
+        Assert.IsTrue(previewDevil.TryGetComponent<HealthComponent>(out var previewHealth));
+        Assert.AreEqual(1, previewHealth.Current);
+
+        Assert.IsTrue(executor.Apply(SummonUnitCommand.From(2, "Devil", aheadPos, GridDirectionFacing.South)));
+        var devil = executor.State.GetEntity(aheadPos);
+        Assert.NotNull(devil);
+        Assert.IsTrue(devil.TryGetComponent<HealthComponent>(out var health));
+        Assert.AreEqual(1, health.Current);
     }
 
     [Test]

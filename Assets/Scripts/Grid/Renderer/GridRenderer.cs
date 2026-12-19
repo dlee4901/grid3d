@@ -14,14 +14,14 @@ public class GridRenderer : LoggableBehaviour
     [SerializeField] private HighlightRenderer _highlights;
     [SerializeField] private MovePathRenderer _movePaths;
     [SerializeField] private float _boardHeight;
+    [SerializeField] private float _waterDepth = 0.14f;
+    [SerializeField] private float _chasmFloorThickness = 0.02f;
     [SerializeField] private float _fallHeight = 2f;
     [SerializeField] private float _fallGravity = 30f;
     [SerializeField] private float _fallStagger = 0.01f;
     [SerializeField] private float _captureOutlineWidth = 0.036f;
 
     private PositionCube[] _positionCubes;
-    private GameObject[] _terrainProps;
-    private TerrainType[] _propTerrain;
     private GameObject _captureZoneOutline;
     private Mesh _captureZoneMesh;
     private Material _captureZoneMaterial;
@@ -52,7 +52,6 @@ public class GridRenderer : LoggableBehaviour
         if (_captureZoneMaterial != null) Destroy(_captureZoneMaterial);
         if (_gridManager == null) return;
         _gridManager.GameStarted -= OnGameStarted;
-        _gridManager.DisplayChanged -= RefreshTerrain;
         _gridManager.DisplayChanged -= RefreshUnitEdges;
     }
 
@@ -67,35 +66,13 @@ public class GridRenderer : LoggableBehaviour
         _highlights.Build(_positionCubes);
         _movePaths.Build();
         _entityRenderer.Build();
-        RefreshTerrain();
         RefreshUnitEdges();
-        _gridManager.DisplayChanged += RefreshTerrain;
         _gridManager.DisplayChanged += RefreshUnitEdges;
     }
 
     public void RefreshUnitEdges()
     {
         _highlights.SetUnitEdges(_gridManager.DisplayedState, _gridManager.ViewerSide, _gridManager.BoardPreview);
-    }
-
-    private void RefreshTerrain()
-    {
-        var state = _gridManager.DisplayedState;
-        for (var i = 0; i < _positionCubes.Length; i++)
-        {
-            if (_positionCubes[i] == null) continue;
-            var position = new GridPosition(state, i);
-            state.TryGetTerrain(position, out var terrain);
-            if (_propTerrain[i] != terrain)
-            {
-                IdRegistry<TerrainAssets>.TryGet(terrain.ToString(), out var assets);
-                _propTerrain[i] = terrain;
-                if (_terrainProps[i] != null) Destroy(_terrainProps[i]);
-                _terrainProps[i] = assets != null && assets.Prop != null
-                    ? Instantiate(assets.Prop, CellCenter(position), Quaternion.identity, _positionCubes[i].transform)
-                    : null;
-            }
-        }
     }
 
     public void Rebuild()
@@ -105,7 +82,6 @@ public class GridRenderer : LoggableBehaviour
         InitRendering();
         _cameraRig.Retarget(BoardBounds());
         _highlights.Build(_positionCubes);
-        RefreshTerrain();
         RefreshUnitEdges();
     }
 
@@ -114,8 +90,6 @@ public class GridRenderer : LoggableBehaviour
         StopAllCoroutines();
         foreach (var cube in _positionCubes)
             if (cube != null) Destroy(cube.gameObject);
-        foreach (var prop in _terrainProps)
-            if (prop != null) Destroy(prop);
         if (_captureZoneOutline != null) Destroy(_captureZoneOutline);
         if (_captureZoneMesh != null) Destroy(_captureZoneMesh);
         _captureZoneOutline = null;
@@ -141,17 +115,31 @@ public class GridRenderer : LoggableBehaviour
         _gridGroundLevel = _boardHeight;
         var cubeHeight = _positionCubePrefab.transform.localScale.y;
         _positionCubes = new PositionCube[GridState.Size];
-        _terrainProps = new GameObject[GridState.Size];
-        _propTerrain = new TerrainType[GridState.Size];
+        var definition = GridState.Definition;
         for (var x = 0; x < GridState.X; x++)
         {
             for (var y = 0; y < GridState.Y; y++)
             {
                 var gridPosition = new GridPosition(GridState, (x, y));
                 if (!gridPosition.IsValid()) continue;
-                var cube = Instantiate(_positionCubePrefab, CellCenter(gridPosition, -cubeHeight / 2f), Quaternion.identity, gameObject.transform);
+                var terrain = definition.GetTerrain(gridPosition);
+                var heightOffset = -cubeHeight / 2f;
+                if (terrain == TerrainType.Water)
+                {
+                    heightOffset -= _waterDepth;
+                }
+                else if (terrain == TerrainType.Chasm)
+                {
+                    heightOffset = -cubeHeight + _chasmFloorThickness * 0.5f;
+                }
+                var cube = Instantiate(_positionCubePrefab, CellCenter(gridPosition, heightOffset), Quaternion.identity, gameObject.transform);
+                if (terrain == TerrainType.Chasm)
+                {
+                    var scale = cube.transform.localScale;
+                    cube.transform.localScale = new Vector3(scale.x, _chasmFloorThickness, scale.z);
+                }
                 _positionCubes[gridPosition.Dim1] = cube;
-                var definition = GridState.Definition;
+                cube.SetTerrain(terrain);
                 if (definition.HasPlayerCaptures)
                 {
                     var capturePlayer = definition.GetCapturePlayer(gridPosition);

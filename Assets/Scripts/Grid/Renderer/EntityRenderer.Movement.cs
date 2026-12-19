@@ -399,4 +399,129 @@ public partial class EntityRenderer : LoggableBehaviour
         if (angle >= -67.5f && angle < -22.5f) return EntityModel.HitDirection.ForwardLeft;
         return EntityModel.HitDirection.Back;
     }
+
+    private bool TryQueueChasmFall(EntityView view)
+    {
+        var uid = view.Entity.Uid;
+        var allMoves = Displayed.Moves;
+        List<EntityMove> moves = null;
+        for (var i = 0; i < allMoves.Count; i++)
+        {
+            var move = allMoves[i];
+            if (move.Uid != uid) continue;
+            moves ??= new List<EntityMove>();
+            moves.Add(move);
+        }
+        if (moves == null || !Displayed.IsChasm(moves[^1].To)) return false;
+        if (moves[^1].Forced)
+        {
+            view.Visual?.PlayStagger(ForcedHitDirectionOf(view, moves));
+        }
+        var fall = new ChasmFall
+        {
+            Model = view.Model,
+            Guide = view.Model.transform.position,
+            Velocity = view.MoveVelocity,
+            DestroyY = _gridRenderer.CellCenter(moves[^1].To).y - _chasmFallDepth
+        };
+        for (var i = 0; i < moves.Count; i++)
+        {
+            fall.Waypoints.Enqueue(_gridRenderer.CellCenter(moves[i].To));
+        }
+        _chasmFalls.Add(fall);
+        return true;
+    }
+
+    private bool TryQueueTreeFall(EntityView view)
+    {
+        var fallDirection = Displayed.FallDirectionOf(view.Entity.Uid);
+        if (!fallDirection.HasValue) return false;
+        var vector = DirectionVector(fallDirection.Value);
+        if (vector.sqrMagnitude < 0.0001f) return false;
+        var axis = Vector3.Cross(Vector3.up, vector).normalized;
+        var start = view.Model.transform.rotation;
+        _treeFalls.Add(new TreeFall
+        {
+            Model = view.Model,
+            StartRotation = start,
+            EndRotation = Quaternion.AngleAxis(90f, axis) * start
+        });
+        return true;
+    }
+
+    private void UpdateChasmFalls(float step)
+    {
+        for (var i = _chasmFalls.Count - 1; i >= 0; i--)
+        {
+            var fall = _chasmFalls[i];
+            if (fall.Model == null)
+            {
+                _chasmFalls.RemoveAt(i);
+                continue;
+            }
+            if (!fall.Falling)
+            {
+                if (fall.Waypoints.Count > 0)
+                {
+                    var next = fall.Waypoints.Peek();
+                    fall.Guide = Vector3.MoveTowards(fall.Guide, next, step);
+                    if (fall.Guide == next) fall.Waypoints.Dequeue();
+                }
+                fall.Model.transform.position = Vector3.SmoothDamp(fall.Model.transform.position, fall.Guide, ref fall.Velocity, _moveSmoothTime);
+                var delta = fall.Model.transform.position - fall.Guide;
+                if (fall.Waypoints.Count == 0 && delta.sqrMagnitude <= 0.04f)
+                {
+                    fall.Model.transform.position = fall.Guide;
+                    fall.Falling = true;
+                }
+                continue;
+            }
+            fall.FallSpeed += _chasmFallGravity * Time.deltaTime;
+            var pos = fall.Model.transform.position;
+            pos.y -= fall.FallSpeed * Time.deltaTime;
+            fall.Model.transform.position = pos;
+            if (pos.y <= fall.DestroyY)
+            {
+                Destroy(fall.Model);
+                _chasmFalls.RemoveAt(i);
+            }
+        }
+    }
+
+    private void UpdateTreeFalls()
+    {
+        for (var i = _treeFalls.Count - 1; i >= 0; i--)
+        {
+            var fall = _treeFalls[i];
+            if (fall.Model == null)
+            {
+                _treeFalls.RemoveAt(i);
+                continue;
+            }
+            fall.Elapsed += Time.deltaTime;
+            var t = _treeFallSeconds > 0f ? Mathf.Clamp01(fall.Elapsed / _treeFallSeconds) : 1f;
+            fall.Model.transform.rotation = Quaternion.Slerp(fall.StartRotation, fall.EndRotation, t * t);
+            if (fall.Elapsed >= _treeFallSeconds + _treeFallHoldSeconds)
+            {
+                Destroy(fall.Model);
+                _treeFalls.RemoveAt(i);
+            }
+        }
+    }
+
+    private static Vector3 DirectionVector(GridDirection direction)
+    {
+        switch (direction)
+        {
+            case GridDirection.North: return Vector3.forward;
+            case GridDirection.NorthEast: return new Vector3(1f, 0f, 1f).normalized;
+            case GridDirection.East: return Vector3.right;
+            case GridDirection.SouthEast: return new Vector3(1f, 0f, -1f).normalized;
+            case GridDirection.South: return Vector3.back;
+            case GridDirection.SouthWest: return new Vector3(-1f, 0f, -1f).normalized;
+            case GridDirection.West: return Vector3.left;
+            case GridDirection.NorthWest: return new Vector3(-1f, 0f, 1f).normalized;
+            default: return Vector3.zero;
+        }
+    }
 }

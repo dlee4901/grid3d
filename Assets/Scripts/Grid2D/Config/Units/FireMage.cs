@@ -24,7 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "FireMageSummon",
         DisplayName = "Firebreath",
-        Description = "On summon, deal {Damage} damage and ignite a cone ahead for 2 rounds.",
+        Description = "Deal {Damage} damage to all units in cone.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -57,14 +57,8 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 2
-            },
-            new TerrainEffect
-            {
-                Relation = Occupant.Any,
-                Terrain = TerrainType.Burning,
-                Rounds = 2
             }
         }
     };
@@ -74,7 +68,7 @@ public static partial class NewAbilityConfigs
         Id = "FireMageMove",
         DisplayName = "Fireball",
         Cooldown = 1,
-        Description = "On move, blast the lowest-health enemy within 2 squares for {Damage} damage and ignite the area for 2 rounds.",
+        Description = "1. Target lowest-HP enemy in range.\n2. Deal {Damage} damage in area around target.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -86,7 +80,7 @@ public static partial class NewAbilityConfigs
                 Target = new SeekTargeting
                 {
                     Range = GridSelection.Steps(GridDirection.Orthogonal, 2),
-                    Filter = Occupant.Enemy,
+                    Filter = Occupant.Hostile,
                     Rule = SeekTargeting.SeekRule.LowestHealth
                 }
             },
@@ -95,20 +89,15 @@ public static partial class NewAbilityConfigs
                 FromPrevious = true,
                 Target = new ShapeTargeting
                 {
-                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0)
+                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0),
+                    ApplyRangeBonus = false
                 },
                 Effects = new List<AbilityEffect>
                 {
                     new DamageEffect
                     {
-                        Relation = Occupant.Units & ~Occupant.Self,
+                        Relation = Occupant.Occupied & ~Occupant.Self,
                         Amount = 2
-                    },
-                    new TerrainEffect
-                    {
-                        Relation = Occupant.Any,
-                        Terrain = TerrainType.Burning,
-                        Rounds = 2
                     }
                 }
             }
@@ -119,32 +108,14 @@ public static partial class NewAbilityConfigs
     {
         Id = "FireMagePassive",
         DisplayName = "Blaze",
-        Description = "Immune to Burn damage. Gain Attack equal to Burn stacks.",
-        CounterStatus = "Burn",
+        Description = "While below starting health, gain +1 Range.",
         Auras = new List<StatusAura>
         {
             new StatusAura
             {
-                Status = "Strength",
-                Amount = Var.SourceStatus("Burn")
-            }
-        },
-        Reactions = new List<Reaction>
-        {
-            new Reaction
-            {
-                Trigger = new Trigger
-                {
-                    On = GameEvent.DamageTaken,
-                    When = Is.DamageFrom("Burn")
-                },
-                Effects = new List<AbilityEffect>
-                {
-                    new ModifyDamageEffect
-                    {
-                        Prevent = true
-                    }
-                }
+                Status = "Range",
+                Amount = 1,
+                When = Is.SourceDamaged
             }
         }
     };

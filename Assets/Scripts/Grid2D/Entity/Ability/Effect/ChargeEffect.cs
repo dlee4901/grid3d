@@ -22,9 +22,10 @@ public sealed class ChargeEffect : AbilityEffect
         for (var i = Distance.Eval(ctx); i > 0; i--)
         {
             var next = new GridPosition(ctx.State, (current.Dim2.x + dx, current.Dim2.y + dy));
-            if (!ctx.State.IsTraversable(next)) break;
+            if (!ctx.State.IsTraversable(next, ctx.State.IsFlying(ctx.Source))) break;
             stepped.Add(next);
             current = next;
+            if (!ctx.State.IsFlying(ctx.Source) && !ctx.State.IgnoresWater(ctx.Source) && ctx.State.IsWater(next)) break;
         }
 
         if (stepped.Count > 1)

@@ -13,7 +13,6 @@ public class GameBootstrap : LoggableBehaviour
     [SerializeField] private List<EntityAssets> _entityAssets;
     [SerializeField] private List<StatusAssets> _statusAssets;
     [SerializeField] private List<AbilityVisuals> _abilityVisuals;
-    [SerializeField] private List<TerrainAssets> _terrainAssets;
     [SerializeField] private bool _autoStart = true;
     [SerializeField] private string _mapId = "Arena_8x8";
     [SerializeField] private string _team1Id;
@@ -122,7 +121,6 @@ public class GameBootstrap : LoggableBehaviour
         RegistryManager.Register(_entityAssets);
         RegistryManager.Register(_statusAssets);
         RegistryManager.Register(_abilityVisuals);
-        RegistryManager.Register(_terrainAssets);
         ValidateEntityModels();
     }
 

@@ -10,6 +10,27 @@ public static partial class NewMapConfigs
         Y = 8,
         MaxTeamCost = 16,
         RosterMode = true,
-        CaptureTurns = 3
+        CaptureTurns = 3,
+        Terrain = new List<TerrainPlacement>
+        {
+            new TerrainPlacement
+            {
+                TerrainType = "Water",
+                PositionValues = new List<int> { 25, 33, 30, 38 }
+            },
+            new TerrainPlacement
+            {
+                TerrainType = "Chasm",
+                PositionValues = new List<int> { 18, 45 }
+            }
+        },
+        EntityStartPositions = new List<EntityStartConfig>
+        {
+            new EntityStartConfig
+            {
+                EntityId = "Tree",
+                PositionValues = new List<int> { 21, 42 }
+            }
+        }
     };
 }

@@ -3,44 +3,58 @@ using NUnit.Framework;
 
 public class TerrainTests
 {
-    private static TurnExecutor StartOnBurning(int turns, int position = 0)
+    private static TurnExecutor StartWithTerrain(
+        string terrainType,
+        int terrainPos,
+        string p1Unit,
+        string p2Unit,
+        int p1Pos = 0,
+        int p2Pos = 4
+    )
     {
         var map = new GridDefinition
         {
-            Id = "Test.Map.Burning", X = 5, Y = 1, MaxTeamCost = 10,
+            Id = "Test.Map." + terrainType,
+            X = 5,
+            Y = 1,
+            MaxTeamCost = 10,
             Terrain = new List<TerrainPlacement>
             {
-                new() { TerrainType = "Burning", Turns = turns, PositionValues = new List<int> { position } }
+                new TerrainPlacement
+                {
+                    TerrainType = terrainType,
+                    PositionValues = new List<int> { terrainPos }
+                }
             },
             PlayerStartPositions = new List<PositionConfig>
             {
-                new() { PositionValues = new List<int> { 0 } },
-                new() { PositionValues = new List<int> { 4 } }
+                new PositionConfig
+                {
+                    PositionValues = new List<int> { p1Pos }
+                },
+                new PositionConfig
+                {
+                    PositionValues = new List<int> { p2Pos }
+                }
             }
         };
         map.Init();
         var executor = TurnExecutor.ForDefinition(map);
-        executor.Apply(new LoadTeamCommand(1, TestGame.Team(map, 0, TestContent.Tough)));
-        executor.Apply(new LoadTeamCommand(2, TestGame.Team(map, 4, TestContent.Tough)));
+        executor.Apply(new LoadTeamCommand(1, TestGame.Team(map, p1Pos, p1Unit)));
+        executor.Apply(new LoadTeamCommand(2, TestGame.Team(map, p2Pos, p2Unit)));
         executor.Apply(new SpawnTeamsCommand());
         return executor;
-    }
-
-
-    private static int Health(TurnExecutor executor, int position)
-    {
-        executor.State.GetEntity(position).TryGetComponent<HealthComponent>(out var health);
-        return health.Current;
     }
 
     private static int StatusCount(TurnExecutor executor, int position, string id)
     {
         executor.State.GetEntity(position).TryGetComponent<StatusComponent>(out var statuses);
-        foreach (var status in statuses.Statuses) if (status.Id == id) return status.Count;
+        foreach (var status in statuses.Statuses)
+        {
+            if (status.Id == id) return status.Count;
+        }
         return 0;
     }
-
-    private static int Burn(TurnExecutor executor, int position) => StatusCount(executor, position, "Burn");
 
     private static int Frost(TurnExecutor executor, int position) => StatusCount(executor, position, "Frost");
 
@@ -50,90 +64,92 @@ public class TerrainTests
         return terrain;
     }
 
-    private static int TerrainTurnsAt(TurnExecutor executor, int position)
-        => executor.State.GetTerrainTurns(new GridPosition(executor.State, position));
-
     private static void EndTurn(TurnExecutor executor, int player)
         => Assert.IsTrue(executor.Apply(new EndTurnCommand(player)));
 
     [Test]
-    public void UnitStartingOnBurning_GainsBurnImmediately_AndFireGoesOut()
+    public void Water_StopsGroundMovementOnEntry()
     {
-        var executor = StartOnBurning(6);
-        Assert.AreEqual(1, Burn(executor, 0));
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 0));
-        EndTurn(executor, 1);
-        Assert.AreEqual(9, Health(executor, 0));
-        Assert.AreEqual(0, Burn(executor, 0));
+        var executor = StartWithTerrain("Water", 1, TestContent.GroundedKit, TestContent.Tough);
+        Assert.AreEqual(TerrainType.Water, TerrainAt(executor, 1));
+        Assert.IsFalse(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, new[] { 2 })));
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, new[] { 1 })));
+        Assert.NotNull(executor.State.GetEntity(1));
     }
 
     [Test]
-    public void IgnitingOccupiedSquare_AppliesBurningWithoutBurn()
+    public void Water_DisablesOnMoveTriggers_WhenEnteringAndLeaving()
     {
-        var executor = TestGame.Start(TestContent.Ignite, TestContent.Tough, player2Position: 1);
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Ignite, TestGame.Player1Position, new[] { 1 })));
-        Assert.AreEqual(10, Health(executor, 1));
-        Assert.AreEqual(0, Burn(executor, 1));
-        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 1));
-    }
+        TestContent.ResetCounters();
+        var executor = StartWithTerrain("Water", 1, TestContent.MovePulseKit, TestContent.Tough);
 
-    [Test]
-    public void EnteringBurningSquare_AppliesBurn_AndExtinguishesFire()
-    {
-        var executor = TestGame.Start(TestContent.Step, TestContent.Tough, player2Position: 4);
-        executor.State.SetTerrain(new GridPosition(executor.State, 1), TerrainType.Burning, 4);
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, TestGame.Player1Position, new[] { 1 })));
-        Assert.AreEqual(1, Burn(executor, 1));
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 1));
-    }
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, new[] { 1 })));
+        Assert.AreEqual(0, TestContent.Counter.Hits);
 
-    [Test]
-    public void BurningTile_CountsDownEachTurnEnd_ThenReverts()
-    {
-        var executor = StartOnBurning(2, 2);
-        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 2));
-        EndTurn(executor, 1);
-        Assert.AreEqual(1, TerrainTurnsAt(executor, 2));
         EndTurn(executor, 2);
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 1, new[] { 2 })));
+        Assert.AreEqual(0, TestContent.Counter.Hits);
+
+        EndTurn(executor, 2);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 2, new[] { 3 })));
+        Assert.AreEqual(1, TestContent.Counter.Hits);
     }
 
     [Test]
-    public void TerrainEffect_LastsThreeRoundsOfTurns()
+    public void Fly_IgnoresWaterStop()
     {
-        var executor = TestGame.Start(TestContent.Ignite, TestContent.Tough);
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Ignite, TestGame.Player1Position, new[] { 1 })));
-        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 1));
-        Assert.AreEqual(5, TerrainTurnsAt(executor, 1));
-        EndTurn(executor, 2);
-        EndTurn(executor, 1);
-        EndTurn(executor, 2);
-        EndTurn(executor, 1);
-        Assert.AreEqual(TerrainType.Burning, TerrainAt(executor, 1));
-        EndTurn(executor, 2);
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 1));
+        var executor = StartWithTerrain("Water", 1, TestContent.FlyKit, TestContent.Tough);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveFlyOrthogonal3.Id, 0, new[] { 3 })));
+        Assert.NotNull(executor.State.GetEntity(3));
     }
 
     [Test]
-    public void UnlimitedTraversal_SelectsEveryReachableSquare()
+    public void Chasm_BlocksGroundMovement_AndSummoning()
     {
-        var executor = StartOnBurning(4, 2);
-        var selection = new GridSelection
-        {
-            Traversals = new List<GridTraversal> { new() { Direction = GridDirection.Orthogonal, Linear = false, MaxDistance = GridTraversal.Unlimited, Passthrough = Occupant.Any } }
-        };
-        var source = new GridSource(executor.State, new GridPosition(executor.State, 0), executor.State.GetEntity(0));
-        Assert.AreEqual(5, selection.GetGridSteps(source).GetPositions().Count);
+        var executor = StartWithTerrain("Chasm", 2, TestContent.GroundedKit, TestContent.Tough);
+        Assert.AreEqual(TerrainType.Chasm, TerrainAt(executor, 2));
+        Assert.IsFalse(executor.State.Definition.IsSummonable(new GridPosition(executor.State, 2)));
+        Assert.IsFalse(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, new[] { 2 })));
+        Assert.IsFalse(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, new[] { 3 })));
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, new[] { 1 })));
+    }
+
+    [Test]
+    public void PushIntoChasm_KillsGroundUnit()
+    {
+        var executor = StartWithTerrain("Chasm", 2, TestContent.Shove, TestContent.Tough, p1Pos: 0, p2Pos: 1);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Shove, 0, new[] { 1 })));
+        Assert.IsNull(executor.State.GetEntity(1));
+        Assert.IsNull(executor.State.GetEntity(2));
+        Assert.IsNull(executor.State.GetEntity(3));
+    }
+
+    [Test]
+    public void PushIntoChasm_FlyingUnitSurvives()
+    {
+        var executor = StartWithTerrain("Chasm", 2, TestContent.Shove, TestContent.FlyKit, p1Pos: 0, p2Pos: 1);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Shove, 0, new[] { 1 })));
+        Assert.IsNull(executor.State.GetEntity(1));
+        Assert.NotNull(executor.State.GetEntity(4));
     }
 
     [Test]
     public void SelectionTerrainFilter_KeepsOnlyMatchingSquares()
     {
-        var executor = StartOnBurning(4, 2);
+        var executor = StartWithTerrain("Water", 2, TestContent.Tough, TestContent.Tough);
         var selection = new GridSelection
         {
-            Traversals = new List<GridTraversal> { new() { Direction = GridDirection.Orthogonal, Linear = false, MaxDistance = 4, Passthrough = Occupant.Any } },
-            Terrain = new[] { TerrainType.Burning }
+            Traversals = new List<GridTraversal>
+            {
+                new GridTraversal
+                {
+                    Direction = GridDirection.Orthogonal,
+                    Linear = false,
+                    MaxDistance = 4,
+                    Passthrough = Occupant.Any
+                }
+            },
+            Terrain = new[] { TerrainType.Water }
         };
         var source = new GridSource(executor.State, new GridPosition(executor.State, 0), executor.State.GetEntity(0));
         var positions = selection.GetGridSteps(source).GetPositions();
@@ -143,141 +159,12 @@ public class TerrainTests
     [Test]
     public void OnTerrainCondition_MatchesEffectSquare()
     {
-        var executor = StartOnBurning(4, 2);
+        var executor = StartWithTerrain("Water", 2, TestContent.Tough, TestContent.Tough);
         var state = executor.State;
         var origin = new GridSource(state, new GridPosition(state, 0), state.GetEntity(0));
         var ctx = new EffectContext(origin, null);
-        Assert.IsTrue(Is.OnTerrain(TerrainType.Burning).Eval(ctx.At(new GridPosition(state, 2), null, 2)));
-        Assert.IsFalse(Is.OnTerrain(TerrainType.Burning).Eval(ctx.At(new GridPosition(state, 1), null, 1)));
-    }
-
-    [Test]
-    public void BurningTile_ChangesStateHash()
-    {
-        var burning = StartOnBurning(2, 2).State.ComputeHash();
-        var longer = StartOnBurning(3, 2).State.ComputeHash();
-        Assert.AreNotEqual(burning, longer);
-    }
-
-    [Test]
-    public void PlainTerrainEffect_ReportsNoTurns()
-    {
-        var state = TestGame.Start(TestContent.Tough, TestContent.Tough).State;
-        new TerrainEffect { Terrain = TerrainType.Plain }.TryGetValueRange(state, out var plain, out _);
-        new TerrainEffect { Terrain = TerrainType.Burning }.TryGetValueRange(state, out var burning, out _);
-        Assert.AreEqual(0, plain);
-        Assert.AreEqual(6, burning);
-    }
-
-    [Test]
-    public void TerrainInteractions_BurningWithWetAndThornsBecomePlain()
-    {
-        var executor = TestGame.Start(TestContent.Tough, TestContent.Tough);
-        var tile = new GridPosition(executor.State, 2);
-
-        executor.State.SetTerrain(tile, TerrainType.Wet, 6);
-        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
-        Assert.AreEqual(0, TerrainTurnsAt(executor, 2));
-
-        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
-        executor.State.SetTerrain(tile, TerrainType.Wet, 6);
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
-        Assert.AreEqual(0, TerrainTurnsAt(executor, 2));
-
-        executor.State.SetTerrain(tile, TerrainType.Thorns, 6);
-        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
-        Assert.AreEqual(0, TerrainTurnsAt(executor, 2));
-
-        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
-        executor.State.SetTerrain(tile, TerrainType.Thorns, 6);
-        Assert.AreEqual(TerrainType.Plain, TerrainAt(executor, 2));
-        Assert.AreEqual(0, TerrainTurnsAt(executor, 2));
-    }
-
-    [Test]
-    public void TerrainInteractions_FreezingAndBurningBecomeWet()
-    {
-        var executor = TestGame.Start(TestContent.Tough, TestContent.Tough);
-        var tile = new GridPosition(executor.State, 2);
-
-        executor.State.SetTerrain(tile, TerrainType.Freezing, 6);
-        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
-        Assert.AreEqual(TerrainType.Wet, TerrainAt(executor, 2));
-        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
-
-        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
-        executor.State.SetTerrain(tile, TerrainType.Burning, 6);
-        executor.State.SetTerrain(tile, TerrainType.Freezing, 6);
-        Assert.AreEqual(TerrainType.Wet, TerrainAt(executor, 2));
-        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
-    }
-
-    [Test]
-    public void TerrainInteractions_WetExtendsFreezingAndThornsByOneRound()
-    {
-        var executor = TestGame.Start(TestContent.Tough, TestContent.Tough);
-        var tile = new GridPosition(executor.State, 2);
-
-        executor.State.SetTerrain(tile, TerrainType.Freezing, 4);
-        executor.State.SetTerrain(tile, TerrainType.Wet, 6);
-        Assert.AreEqual(TerrainType.Freezing, TerrainAt(executor, 2));
-        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
-
-        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
-        executor.State.SetTerrain(tile, TerrainType.Wet, 4);
-        executor.State.SetTerrain(tile, TerrainType.Freezing, 6);
-        Assert.AreEqual(TerrainType.Freezing, TerrainAt(executor, 2));
-        Assert.AreEqual(8, TerrainTurnsAt(executor, 2));
-
-        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
-        executor.State.SetTerrain(tile, TerrainType.Thorns, 4);
-        executor.State.SetTerrain(tile, TerrainType.Wet, 6);
-        Assert.AreEqual(TerrainType.Thorns, TerrainAt(executor, 2));
-        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
-
-        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
-        executor.State.SetTerrain(tile, TerrainType.Wet, 4);
-        executor.State.SetTerrain(tile, TerrainType.Thorns, 6);
-        Assert.AreEqual(TerrainType.Thorns, TerrainAt(executor, 2));
-        Assert.AreEqual(8, TerrainTurnsAt(executor, 2));
-    }
-
-    [Test]
-    public void TerrainInteractions_ThornsAndFreezingBecomeFreezing()
-    {
-        var executor = TestGame.Start(TestContent.Tough, TestContent.Tough);
-        var tile = new GridPosition(executor.State, 2);
-
-        executor.State.SetTerrain(tile, TerrainType.Thorns, 4);
-        executor.State.SetTerrain(tile, TerrainType.Freezing, 6);
-        Assert.AreEqual(TerrainType.Freezing, TerrainAt(executor, 2));
-        Assert.AreEqual(6, TerrainTurnsAt(executor, 2));
-
-        executor.State.SetTerrain(tile, TerrainType.Plain, 0);
-        executor.State.SetTerrain(tile, TerrainType.Freezing, 4);
-        executor.State.SetTerrain(tile, TerrainType.Thorns, 6);
-        Assert.AreEqual(TerrainType.Freezing, TerrainAt(executor, 2));
-        Assert.AreEqual(4, TerrainTurnsAt(executor, 2));
-    }
-
-    [Test]
-    public void FreezingTerrain_AppliesFrostAtTurnEnd_AndDecaysWhenLeaving()
-    {
-        var executor = TestGame.Start(TestContent.Step, TestContent.Tough, player2Position: 4);
-        var start = new GridPosition(executor.State, 0);
-        var next = new GridPosition(executor.State, 1);
-        executor.State.SetTerrain(start, TerrainType.Freezing, 6);
-
-        Assert.AreEqual(0, Frost(executor, 0));
-        EndTurn(executor, 1);
-        Assert.AreEqual(1, Frost(executor, 0));
-
-        EndTurn(executor, 2);
-        Assert.AreEqual(1, Frost(executor, 0));
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, 0, new[] { 1 })));
-        Assert.AreEqual(0, Frost(executor, 1));
+        Assert.IsTrue(Is.OnTerrain(TerrainType.Water).Eval(ctx.At(new GridPosition(state, 2), null, 2)));
+        Assert.IsFalse(Is.OnTerrain(TerrainType.Water).Eval(ctx.At(new GridPosition(state, 1), null, 1)));
     }
 
     [Test]
@@ -301,5 +188,110 @@ public class TerrainTests
             new[] { new GridPosition(executor.State, 1), new GridPosition(executor.State, 2) },
             stepsWithOneFrost
         );
+    }
+
+    [Test]
+    public void Water_BlocksSummoning()
+    {
+        var executor = StartWithTerrain("Water", 1, TestContent.GroundedKit, TestContent.Tough);
+        Assert.IsFalse(executor.State.Definition.IsSummonable(new GridPosition(executor.State, 1)));
+        Assert.IsTrue(executor.State.Definition.IsSummonable(new GridPosition(executor.State, 0)));
+    }
+
+    private static int Health(TurnExecutor executor, int position)
+    {
+        executor.State.GetEntity(position).TryGetComponent<HealthComponent>(out var health);
+        return health.Current;
+    }
+
+    private static TurnExecutor StartTreeGrid(int x, int y, int[] treePositions, (int pos, string unit)[] p1, (int pos, string unit)[] p2)
+    {
+        var p1Starts = new List<int>();
+        foreach (var (pos, _) in p1) p1Starts.Add(pos);
+        var p2Starts = new List<int>();
+        foreach (var (pos, _) in p2) p2Starts.Add(pos);
+        var map = new GridDefinition
+        {
+            Id = "Test.Map.Trees",
+            X = x,
+            Y = y,
+            MaxTeamCost = 20,
+            EntityStartPositions = new List<EntityStartConfig>
+            {
+                new EntityStartConfig
+                {
+                    EntityId = "Tree",
+                    PositionValues = new List<int>(treePositions)
+                }
+            },
+            PlayerStartPositions = new List<PositionConfig>
+            {
+                new PositionConfig { PositionValues = p1Starts },
+                new PositionConfig { PositionValues = p2Starts }
+            }
+        };
+        map.Init();
+        var p1Placements = new List<(int, string)>();
+        foreach (var (pos, unit) in p1) p1Placements.Add((pos, TestContent.UnitWith(unit)));
+        var p2Placements = new List<(int, string)>();
+        foreach (var (pos, unit) in p2) p2Placements.Add((pos, TestContent.UnitWith(unit)));
+        var executor = TurnExecutor.ForDefinition(map);
+        executor.Apply(new LoadTeamCommand(1, new TeamData("p1", map.Id, p1Placements)));
+        executor.Apply(new LoadTeamCommand(2, new TeamData("p2", map.Id, p2Placements)));
+        executor.Apply(new SpawnTeamsCommand());
+        return executor;
+    }
+
+    [Test]
+    public void Tree_FallsStraightThreeSquares_InAttackDirection()
+    {
+        var executor = StartTreeGrid(
+            6, 1,
+            new[] { 1 },
+            new[] { (0, TestContent.Hit3) },
+            new[] { (2, TestContent.Tough), (4, TestContent.Tough), (5, TestContent.Tough) }
+        );
+        var tree = executor.State.GetEntity(1);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Hit3, 0, new[] { 1 })));
+        Assert.IsNull(executor.State.GetEntity(1));
+        Assert.AreEqual(GridDirection.East, executor.State.FallDirectionOf(tree.Uid));
+        Assert.AreEqual(8, Health(executor, 2));
+        Assert.AreEqual(8, Health(executor, 4));
+        Assert.AreEqual(10, Health(executor, 5));
+    }
+
+    [Test]
+    public void Tree_FallsDiagonalTwoSquares_InAttackDirection()
+    {
+        var executor = StartTreeGrid(
+            5, 5,
+            new[] { 6 },
+            new[] { (0, TestContent.DiagHit3) },
+            new[] { (12, TestContent.Tough), (18, TestContent.Tough), (24, TestContent.Tough) }
+        );
+        var tree = executor.State.GetEntity(6);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.DiagHit3, 0, new[] { 6 })));
+        Assert.IsNull(executor.State.GetEntity(6));
+        Assert.AreEqual(GridDirection.NorthEast, executor.State.FallDirectionOf(tree.Uid));
+        Assert.AreEqual(8, Health(executor, 12));
+        Assert.AreEqual(8, Health(executor, 18));
+        Assert.AreEqual(10, Health(executor, 24));
+    }
+
+    [Test]
+    public void Tree_KilledByBurn_DoesNotFallInLine()
+    {
+        var executor = StartTreeGrid(
+            5, 1,
+            new[] { 1 },
+            new[] { (0, TestContent.Tough) },
+            new[] { (2, TestContent.Tough) }
+        );
+        var tree = executor.State.GetEntity(1);
+        executor.State.ApplyStatus(tree, NewStatusConfigs.Burn, 3);
+        executor.State.Triggers.Emit(new TriggerEvent(GameEvent.TurnEnd, tree));
+        executor.State.Triggers.Resolve();
+        Assert.AreEqual(10, Health(executor, 2));
+        Assert.IsNull(executor.State.FallDirectionOf(tree.Uid));
     }
 }

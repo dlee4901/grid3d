@@ -24,7 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "WaterMageSummon",
         DisplayName = "Bubble Barrier",
-        Description = "On summon, grant Bubble Barrier to self and the closest ally within 2 orthogonal steps.",
+        Description = "1. Grant {BubbleBarrierStatus} to self.\n2. Grant Bubble Barrier to closest ally in range.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -70,7 +70,7 @@ public static partial class NewAbilityConfigs
         Id = "WaterMageMove",
         DisplayName = "Tidal Wave",
         Cooldown = 1,
-        Description = "On move, send a 3-wide wave forward equal to the distance moved, dealing {Damage} damage and wetting squares for 3 rounds.",
+        Description = "1. Send a 3-wide wave forward equal to distance moved.\n2. Deal {Damage} damage to all units hit.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -84,14 +84,8 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
-            },
-            new TerrainEffect
-            {
-                Relation = Occupant.Any,
-                Terrain = TerrainType.Wet,
-                Rounds = 3
             }
         }
     };
@@ -100,26 +94,27 @@ public static partial class NewAbilityConfigs
     {
         Id = "WaterMagePassive",
         DisplayName = "High Tide",
-        Description = "While standing on Water, gain +1 Attack, +1 Defense, and +1 Speed.",
+        Description = "While standing on Water, gain +1 Attack, +1 Defense, and +1 Speed. Ignore Water terrain effects.",
+        IgnoresWater = true,
         Auras = new List<StatusAura>
         {
             new StatusAura
             {
                 Status = "Strength",
                 Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Wet)
+                When = Is.SourceOnTerrain(TerrainType.Water)
             },
             new StatusAura
             {
                 Status = "Defense",
                 Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Wet)
+                When = Is.SourceOnTerrain(TerrainType.Water)
             },
             new StatusAura
             {
                 Status = "Speed",
                 Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Wet)
+                When = Is.SourceOnTerrain(TerrainType.Water)
             }
         }
     };

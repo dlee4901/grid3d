@@ -61,10 +61,12 @@ public sealed class MatchSetup
         if (team.UnitStartPositions.Count == 0) return "team has no units";
         var cost = 0;
         var occupied = new HashSet<int>();
+        var seenUnits = new HashSet<string>(System.StringComparer.Ordinal);
         foreach (var unit in team.UnitStartPositions)
         {
             if (!IdRegistry<EntityConfig>.TryGet(unit.UnitId, out var config)) return $"unknown unit '{unit.UnitId}'";
             if (config.Cost <= 0) return $"unit '{unit.UnitId}' cannot be drafted";
+            if (map.RosterMode && !seenUnits.Add(unit.UnitId)) return $"duplicate unit '{unit.UnitId}'";
             if (!map.RosterMode)
             {
                 var gridPosition = new GridPosition(map.Shape, unit.Position);

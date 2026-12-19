@@ -48,6 +48,7 @@ public class TargetingDisplay
             return;
         }
         ShowSummonEffectArea(_highlights, _manager.GridState, _manager.LocalSeat, unitId, target, facing);
+        ShowPreviewedTreeFalls();
         _highlights.Highlight(new HashSet<GridPosition> { target }, HighlightType.ConfirmTarget);
         var facingSteps = DirectionTargeting.SummonFacing.GetSelectableSteps(new GridSource(_manager.GridState, target));
         var summonSide = _manager.GridState.Definition.SideOf(_manager.LocalSeat);
@@ -83,8 +84,12 @@ public class TargetingDisplay
     {
         var sourceEntity = snapshot.Source.Entity;
         if (sourceEntity == null || !sourceEntity.TryGetComponent<AbilityComponent>(out var abilities)) return;
-        var moved = _manager.DisplayedState.GetEntityByUid(sourceEntity.Uid);
+        var displayed = _manager.DisplayedState;
+        var moved = displayed.GetEntityByUid(sourceEntity.Uid);
         if (moved == null) return;
+        if (moved.Position.Equals(snapshot.Source.Position)) return;
+        var ignoresWater = IsFlyingMove(snapshot.Ability) || displayed.IsFlying(moved) || displayed.IgnoresWater(moved);
+        if (!ignoresWater && (displayed.IsWater(snapshot.Source.Position) || displayed.IsWater(moved.Position))) return;
         var traversed = snapshot.Path is { Count: > 0 }
             ? snapshot.Path.Count
             : snapshot.Source.Position.StepsTo(moved.Position);
@@ -103,6 +108,40 @@ public class TargetingDisplay
         foreach (var (from, to) in seekLines) _highlights.Line(from, to, HighlightType.EffectArea);
     }
 
+    private static bool IsFlyingMove(Ability ability)
+    {
+        if (ability.Effects == null) return false;
+        for (var i = 0; i < ability.Effects.Count; i++)
+        {
+            if (ability.Effects[i] is MoveEffect { Flying: true }) return true;
+        }
+        return false;
+    }
+
+    private void ShowPreviewedTreeFalls()
+    {
+        var falls = _manager.DisplayedState.FallDirections;
+        if (falls.Count == 0) return;
+        var fallTiles = new HashSet<GridPosition>();
+        foreach (var kvp in falls)
+        {
+            var entity = _manager.GridState.GetEntityByUid(kvp.Key);
+            if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) continue;
+            foreach (var ability in abilities.List)
+            {
+                if (ability.Effects == null) continue;
+                foreach (var effect in ability.Effects)
+                {
+                    if (effect is TreeFallEffect treeFall)
+                    {
+                        treeFall.CollectFallTiles(_manager.GridState, entity.Position, kvp.Value, fallTiles);
+                    }
+                }
+            }
+        }
+        if (fallTiles.Count > 0) _highlights.Highlight(fallTiles, HighlightType.EffectArea);
+    }
+
     private static void AddTriggeredEffectTiles(Ability ability, GridSource origin, int distance,
                                                 HashSet<GridPosition> rangeTiles, HashSet<GridPosition> effectTiles,
                                                 List<(GridPosition From, GridPosition To)> previewLines)
@@ -118,7 +157,7 @@ public class TargetingDisplay
             {
                 if (seek.Range != null)
                 {
-                    foreach (var pos in seek.Range.GetGridSteps(origin).GetPositions()) rangeTiles.Add(pos);
+                    foreach (var pos in seek.GetRangeSteps(origin).GetPositions()) rangeTiles.Add(pos);
                 }
                 if (seek.Pick(origin) is { } picked) previewLines.Add((origin.Position, picked.Position));
             }
@@ -133,10 +172,23 @@ public class TargetingDisplay
             foreach (var pos in ability.Area.GetGridSteps(origin).GetPositions()) effectTiles.Add(pos);
             return;
         }
-        foreach (var effect in ability.Effects)
+        if (ability.Effects != null)
         {
-            if (effect is BoulderEffect boulder) boulder.CollectPreview(origin, effectTiles, previewLines);
-            else if (effect is SpreadDamageEffect spread) spread.CollectPreview(origin, effectTiles, previewLines);
+            foreach (var effect in ability.Effects)
+            {
+                if (effect is BoulderEffect boulder) boulder.CollectPreview(origin, effectTiles, previewLines);
+                else if (effect is SpreadDamageEffect spread) spread.CollectPreview(origin, effectTiles, previewLines);
+                else if (effect is TreeFallEffect treeFall) treeFall.CollectPreview(origin, effectTiles);
+            }
+        }
+        if (ability.Config.Auras != null)
+        {
+            foreach (var aura in ability.Config.Auras)
+            {
+                if (aura.EffectTarget == null) continue;
+                var auraSteps = aura.EffectTarget.Resolve(origin, distance);
+                foreach (var pos in auraSteps.GetPositions()) effectTiles.Add(pos);
+            }
         }
     }
 
@@ -149,7 +201,14 @@ public class TargetingDisplay
         if (targeting == null)
         {
             _manager.ClearPreview();
-            _highlights.Highlight(snapshot.Selectable, HighlightType.EffectArea);
+            var rangeTiles = new HashSet<GridPosition>();
+            var effectTiles = new HashSet<GridPosition>();
+            var previewLines = new List<(GridPosition From, GridPosition To)>();
+            AddTriggeredEffectTiles(snapshot.Ability, snapshot.Source, 0, rangeTiles, effectTiles, previewLines);
+            foreach (var pos in snapshot.Selectable.GetPositions()) effectTiles.Add(pos);
+            if (rangeTiles.Count > 0) _highlights.Highlight(rangeTiles, HighlightType.EffectRange);
+            if (effectTiles.Count > 0) _highlights.Highlight(effectTiles, HighlightType.EffectArea);
+            foreach (var (from, to) in previewLines) _highlights.Line(from, to, HighlightType.EffectArea);
             return;
         }
         _highlights.Highlight(snapshot.Selectable, HighlightType.PossibleTargets);
@@ -176,6 +235,7 @@ public class TargetingDisplay
             return;
         }
         if (snapshot.Ability.HasMoveEffect) ShowOnMoveEffectArea(snapshot);
+        ShowPreviewedTreeFalls();
         _highlights.Highlight(new HashSet<GridPosition> { snapshot.LastTarget }, HighlightType.ConfirmTarget);
         if (snapshot.NextSteps != null)
         {

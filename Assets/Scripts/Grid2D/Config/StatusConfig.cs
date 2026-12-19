@@ -19,6 +19,7 @@ public sealed class StatusConfig : EffectConfig
     public bool RemoveOnSourceDeath { get; init; }
     public bool PreventsAct { get; init; }
     public bool PreventsMove { get; init; }
+    public bool IgnoresWater { get; init; }
     public bool ExpireAfterTriggered { get; init; }
     public List<AbilityEffect> OnExpire { get; init; } = new();
 }

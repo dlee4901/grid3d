@@ -24,7 +24,7 @@ public sealed class StoneWallEffect : AbilityEffect
             if (occupant == null) return true;
             if (ctx.State.IsUnmovable(occupant)) continue;
             var pushDest = new GridPosition(ctx.State, (tile.Dim2.x + dx, tile.Dim2.y + dy));
-            if (ctx.State.IsTraversable(pushDest)) return true;
+            if (ctx.State.CanForceMoveInto(pushDest)) return true;
         }
         return false;
     }
@@ -45,7 +45,7 @@ public sealed class StoneWallEffect : AbilityEffect
             if (!tile.IsValid() || !ctx.State.TryGetEntity(tile, out var occupant)) continue;
             if (ctx.State.IsUnmovable(occupant)) continue;
             var pushDest = new GridPosition(ctx.State, (tile.Dim2.x + dx, tile.Dim2.y + dy));
-            if (ctx.State.IsTraversable(pushDest))
+            if (ctx.State.CanForceMoveInto(pushDest))
                 ctx.State.ChangeEntityPosition(tile, pushDest, forced: true, forceSource: ctx.Origin.Position);
         }
 

@@ -3,7 +3,16 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public enum CounterStyle { Default = 0, Cost = 2, Clock = 3, Ring = 4, Square = 5 }
+public enum CounterStyle
+{
+    Default = 0,
+    Cost = 2,
+    Clock = 3,
+    Ring = 4,
+    Square = 5,
+    Delay = 6,
+    StartCooldown = 7
+}
 
 public class Counter : MonoBehaviour
 {
@@ -15,6 +24,8 @@ public class Counter : MonoBehaviour
     [SerializeField] private Sprite _clockSprite;
     [SerializeField] private Sprite _ringSprite;
     [SerializeField] private Sprite _squareSprite;
+    [SerializeField] private Sprite _delaySprite;
+    [SerializeField] private Sprite _lockSprite;
 
     private readonly List<Graphic> _graphics = new();
 
@@ -43,28 +54,29 @@ public class Counter : MonoBehaviour
     public void SetDimmed(bool dimmed)
     {
         var palette = UIPalette.Active;
-        var tint = dimmed && palette != null ? (Color)palette.CounterDimmed : Color.white;
+        Color tint = Color.white;
+        if (dimmed && palette != null) tint = palette.CounterDimmed;
         GetComponentsInChildren(_graphics);
         for (var i = 0; i < _graphics.Count; i++) _graphics[i].canvasRenderer.SetColor(tint);
     }
 
     private void ApplyStyle()
     {
-        var sprite = _style switch
-        {
-            CounterStyle.Clock => _clockSprite,
-            CounterStyle.Ring => _ringSprite,
-            CounterStyle.Square => _squareSprite,
-            _ => _circleSprite,
-        };
+        Sprite sprite = _circleSprite;
+        if (_style == CounterStyle.Clock) sprite = _clockSprite;
+        else if (_style == CounterStyle.Ring) sprite = _ringSprite;
+        else if (_style == CounterStyle.Square) sprite = _squareSprite;
+        else if (_style == CounterStyle.Delay) sprite = _delaySprite;
+        else if (_style == CounterStyle.StartCooldown) sprite = _lockSprite;
         _icon.sprite = sprite;
+
         var palette = UIPalette.Active;
         if (palette == null) return;
-        _icon.color = _style switch
-        {
-            CounterStyle.Cost => palette.CounterCost,
-            CounterStyle.Clock or CounterStyle.Ring => palette.CounterCooldown,
-            _ => palette.CounterDefault,
-        };
+        if (_style == CounterStyle.Cost) _icon.color = palette.CounterCost;
+        else if (_style == CounterStyle.Clock) _icon.color = palette.CooldownBadge;
+        else if (_style == CounterStyle.Ring) _icon.color = palette.CounterCooldown;
+        else if (_style == CounterStyle.Delay) _icon.color = palette.DelayBadge;
+        else if (_style == CounterStyle.StartCooldown) _icon.color = palette.StartCooldownBadge;
+        else _icon.color = palette.CounterDefault;
     }
 }

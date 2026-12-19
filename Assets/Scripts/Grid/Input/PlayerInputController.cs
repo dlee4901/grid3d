@@ -128,6 +128,16 @@ public class PlayerInputController : LoggableBehaviour
         return _ctx.Dispatcher.Submit(seat => new ReorderRosterCommand(seat, fromIndex, toIndex));
     }
 
+    public bool ShuffleHand()
+    {
+        if (!CanAct) return false;
+        var seat = _ctx.Dispatcher.LocalSeat;
+        if (!_ctx.Grid.CanShuffle(seat)) return false;
+        if (_ctx.Manager.IsNetworked) return false;
+        var seed = _ctx.Grid.ShuffleNeedsSeed(seat) ? DeckRng.CreateLocalSeed() : null;
+        return _ctx.Dispatcher.Submit(s => new ShuffleHandCommand(s, seed, _ctx.Turns.ElapsedMs(s)));
+    }
+
     public void Confirm()
     {
         if (State is AbilityPreviewState ability) ability.Confirm();

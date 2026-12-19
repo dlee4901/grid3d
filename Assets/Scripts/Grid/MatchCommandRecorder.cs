@@ -152,7 +152,9 @@ public sealed class MatchCommandRecorder
             or EndTurnCommand
             or ForfeitCommand
             or SummonUnitCommand
-            or ReorderRosterCommand;
+            or ReorderRosterCommand
+            or DrawUnitsCommand
+            or ShuffleHandCommand;
     }
 
     private static Dictionary<string, object> ExtractDetails(Command command)
@@ -187,6 +189,18 @@ public sealed class MatchCommandRecorder
                 {
                     ["fromIndex"] = reorder.FromIndex,
                     ["toIndex"] = reorder.ToIndex
+                };
+            case DrawUnitsCommand draw:
+                return new Dictionary<string, object>
+                {
+                    ["count"] = draw.Count,
+                    ["seed"] = draw.Seed != null ? Convert.ToBase64String(draw.Seed) : null
+                };
+            case ShuffleHandCommand shuffle:
+                return new Dictionary<string, object>
+                {
+                    ["seed"] = shuffle.Seed != null ? Convert.ToBase64String(shuffle.Seed) : null,
+                    ["elapsedMs"] = shuffle.ElapsedMs
                 };
             case LoadTeamCommand loadTeam:
                 var units = new List<Dictionary<string, object>>();
@@ -230,6 +244,10 @@ public sealed class MatchCommandRecorder
                 return $"P{forfeit.IssuingPlayer} Forfeit";
             case ReorderRosterCommand reorder:
                 return $"P{reorder.IssuingPlayer} ReorderRoster {reorder.FromIndex} -> {reorder.ToIndex}";
+            case DrawUnitsCommand draw:
+                return $"P{draw.IssuingPlayer} DrawUnits ({draw.Count})";
+            case ShuffleHandCommand shuffle:
+                return $"P{shuffle.IssuingPlayer} ShuffleHand ({shuffle.ElapsedMs}ms)";
             case LoadTeamCommand loadTeam:
                 return $"P{loadTeam.Player} LoadTeam '{loadTeam.TeamData?.Id}' ({loadTeam.TeamData?.UnitStartPositions?.Count ?? 0} units)";
             case SpawnTeamsCommand:

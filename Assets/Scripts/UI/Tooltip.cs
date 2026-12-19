@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,16 +8,24 @@ public enum TooltipSide { Right, Left, Below, Above, RightBottom }
 
 public class Tooltip : MonoBehaviour
 {
+    private static readonly Regex NumberedLinePattern = new(@"^(\d+)\.\s+(.*)$");
+    private const float RangePanelGap = 4f;
+
     [SerializeField] private TMP_Text _title;
     [SerializeField] private RectTransform _header;
     [SerializeField] private TMP_Text _body;
     [SerializeField] private Counter _prefab;
-    [SerializeField] private CounterStyle _cooldownStyle = CounterStyle.Clock;
     [SerializeField] private ShapeGlyph _shapeGlyphPrefab;
+    [SerializeField] private Sprite _cooldownSprite;
+    [SerializeField] private Sprite _delaySprite;
     [SerializeField] private float _counterSize = 48f;
     [SerializeField] private float _gap;
     [SerializeField] private float _frameInset;
     [SerializeField] private float _minWidth = 384f;
+
+    private readonly List<(RectTransform Rect, string LinkId)> _badgeLinks = new();
+    private readonly List<TMP_Text> _bodyTexts = new();
+    private RectTransform _rangePanel;
 
     public RectTransform Panel => (RectTransform)transform;
     public TooltipSide Side { get; private set; }
@@ -25,44 +35,465 @@ public class Tooltip : MonoBehaviour
     {
         Content = content;
         _title.text = content.Title;
-        var icons = 0;
-        if (content.Glyph != null) { AddGlyph(content.Glyph); icons++; }
-        if (content.Cooldown.HasValue) { AddCounter(_cooldownStyle, content.Cooldown.Value); icons++; }
-        if (content.Cost.HasValue) { AddCounter(CounterStyle.Cost, content.Cost.Value); icons++; }
-        _body.text = content.Body;
-        FitWidth(icons);
+        var extraHeaderWidth = 0f;
+        var headerSpacing = _header.GetComponent<HorizontalLayoutGroup>().spacing;
+
+        if (content.TitleIcon.HasValue)
+        {
+            extraHeaderWidth += AddHeaderIconBadge(content.TitleIcon.Value) + headerSpacing;
+        }
+        if (content.Cost.HasValue)
+        {
+            AddCounter(CounterStyle.Cost, content.Cost.Value);
+            extraHeaderWidth += _counterSize + headerSpacing;
+        }
+
+        var tagRowWidth = 0f;
+        if (content.Tags.Count > 0)
+        {
+            tagRowWidth = BuildTagRow(content.Tags);
+        }
+
+        BuildBody(content.Body);
+        FitWidth(extraHeaderWidth, tagRowWidth);
         Side = side;
         LayoutRebuilder.ForceRebuildLayoutImmediate(Panel);
+
+        if (content.Shapes.Count > 0 && _shapeGlyphPrefab != null)
+        {
+            BuildRangePanel(content.Shapes);
+        }
+
         Place(anchor, side);
     }
 
-    public bool Contains(Vector2 screenPoint) => RectTransformUtility.RectangleContainsScreenPoint(Panel, screenPoint, null);
-
-    public bool TryGetLink(Vector2 screenPoint, out string id, out Rect bounds)
-        => TryGetLink(_body, screenPoint, out id, out bounds);
-
-    private void FitWidth(int icons)
+    public bool Contains(Vector2 screenPoint)
     {
-        var spacing = _header.GetComponent<HorizontalLayoutGroup>().spacing;
-        var padding = Panel.GetComponent<VerticalLayoutGroup>().padding.horizontal;
-        var title = _title.GetPreferredValues(_title.text, float.PositiveInfinity, float.PositiveInfinity).x;
-        var header = title + icons * (_counterSize + spacing);
-        Panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(_minWidth, Mathf.Ceil(header) + padding));
+        if (RectTransformUtility.RectangleContainsScreenPoint(Panel, screenPoint, null)) return true;
+        if (_rangePanel != null && RectTransformUtility.RectangleContainsScreenPoint(_rangePanel, screenPoint, null)) return true;
+        return false;
     }
 
-    private void AddGlyph(GlyphShape shape)
+    public bool TryGetLink(Vector2 screenPoint, out string id, out Rect bounds)
     {
-        var glyph = Instantiate(_shapeGlyphPrefab, _header);
-        glyph.Show(shape);
-        var layout = glyph.gameObject.AddComponent<LayoutElement>();
-        layout.preferredWidth = _counterSize;
-        layout.preferredHeight = _counterSize;
+        for (var i = 0; i < _badgeLinks.Count; i++)
+        {
+            var badge = _badgeLinks[i];
+            if (!RectTransformUtility.RectangleContainsScreenPoint(badge.Rect, screenPoint, null)) continue;
+            id = badge.LinkId;
+            bounds = ScreenRectOf(badge.Rect);
+            return true;
+        }
+        for (var i = 0; i < _bodyTexts.Count; i++)
+        {
+            if (TryGetLink(_bodyTexts[i], screenPoint, out id, out bounds)) return true;
+        }
+        id = null;
+        bounds = default;
+        return false;
+    }
+
+    private void FitWidth(float extraHeaderWidth, float tagRowWidth)
+    {
+        var padding = Panel.GetComponent<VerticalLayoutGroup>().padding.horizontal;
+        var titleWidth = _title.GetPreferredValues(_title.text, float.PositiveInfinity, float.PositiveInfinity).x;
+        var contentWidth = Mathf.Max(titleWidth + extraHeaderWidth, tagRowWidth);
+        Panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(_minWidth, Mathf.Ceil(contentWidth) + padding));
+    }
+
+    private float BuildTagRow(List<TooltipTag> tags)
+    {
+        var rowObj = new GameObject("TagRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+        var rowRect = (RectTransform)rowObj.transform;
+        rowRect.SetParent(Panel, false);
+        rowRect.SetSiblingIndex(_header.GetSiblingIndex() + 1);
+
+        var row = rowObj.GetComponent<HorizontalLayoutGroup>();
+        row.spacing = 8f;
+        row.childAlignment = TextAnchor.MiddleLeft;
+        row.childControlWidth = true;
+        row.childControlHeight = false;
+        row.childForceExpandWidth = false;
+        row.childForceExpandHeight = false;
+
+        var totalWidth = 0f;
+        for (var i = 0; i < tags.Count; i++)
+        {
+            if (i > 0) totalWidth += row.spacing;
+            var tag = tags[i];
+            if (IsTimingKind(tag.Kind))
+            {
+                totalWidth += AddTimingBadge(rowRect, tag.Kind, tag.Label, tag.LinkId);
+            }
+            else
+            {
+                totalWidth += AddTextPill(rowRect, tag);
+            }
+        }
+
+        var rowLayout = rowObj.GetComponent<LayoutElement>();
+        rowLayout.preferredHeight = 40f;
+        rowLayout.minHeight = 40f;
+        return totalWidth;
+    }
+
+    private void BuildBody(string body)
+    {
+        _bodyTexts.Clear();
+        if (string.IsNullOrEmpty(body))
+        {
+            _body.text = "";
+            _body.gameObject.SetActive(false);
+            return;
+        }
+
+        var lines = body.Split('\n');
+        var steps = new List<(string Number, string Text)>();
+        var allNumbered = lines.Length > 0;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var match = NumberedLinePattern.Match(lines[i]);
+            if (!match.Success)
+            {
+                allNumbered = false;
+                break;
+            }
+            steps.Add((match.Groups[1].Value, match.Groups[2].Value));
+        }
+
+        if (!allNumbered)
+        {
+            _body.gameObject.SetActive(true);
+            _body.text = body;
+            _bodyTexts.Add(_body);
+            return;
+        }
+
+        _body.gameObject.SetActive(false);
+        var listObj = new GameObject("EffectsList", typeof(RectTransform), typeof(VerticalLayoutGroup));
+        var listRect = (RectTransform)listObj.transform;
+        listRect.SetParent(Panel, false);
+        listRect.SetSiblingIndex(_body.transform.GetSiblingIndex());
+
+        var listLayout = listObj.GetComponent<VerticalLayoutGroup>();
+        listLayout.spacing = 8f;
+        listLayout.childAlignment = TextAnchor.UpperLeft;
+        listLayout.childControlWidth = true;
+        listLayout.childControlHeight = true;
+        listLayout.childForceExpandWidth = true;
+        listLayout.childForceExpandHeight = false;
+
+        for (var i = 0; i < steps.Count; i++)
+        {
+            AddEffectStepRow(listRect, steps[i].Number, steps[i].Text);
+        }
+    }
+
+    private void AddEffectStepRow(RectTransform parent, string numberText, string stepText)
+    {
+        var rowObj = new GameObject("EffectRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        var rowRect = (RectTransform)rowObj.transform;
+        rowRect.SetParent(parent, false);
+
+        var row = rowObj.GetComponent<HorizontalLayoutGroup>();
+        row.spacing = 10f;
+        row.childAlignment = TextAnchor.UpperLeft;
+        row.childControlWidth = true;
+        row.childControlHeight = true;
+        row.childForceExpandWidth = false;
+        row.childForceExpandHeight = false;
+
+        var palette = UIPalette.Active;
+        var boxFill = palette != null ? palette.StepNumberFill : new Color(50f / 255f, 52f / 255f, 58f / 255f, 1f);
+        var boxBorder = palette != null ? palette.StepNumberBorder : new Color(120f / 255f, 122f / 255f, 128f / 255f, 1f);
+        var numColor = new Color(200f / 255f, 202f / 255f, 208f / 255f, 1f);
+
+        var boxWrap = new GameObject("StepNumWrap", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+        var wrapRect = (RectTransform)boxWrap.transform;
+        wrapRect.SetParent(rowRect, false);
+        var topPad = Mathf.RoundToInt(Mathf.Max(0f, (_body.fontSize * 1.4f - 32f) * 0.5f));
+        var wrapCol = boxWrap.GetComponent<VerticalLayoutGroup>();
+        wrapCol.padding = new RectOffset(0, 0, topPad, 0);
+        wrapCol.childAlignment = TextAnchor.UpperCenter;
+        wrapCol.childControlWidth = false;
+        wrapCol.childControlHeight = false;
+        wrapCol.childForceExpandWidth = false;
+        wrapCol.childForceExpandHeight = false;
+        var wrapLayout = boxWrap.GetComponent<LayoutElement>();
+        wrapLayout.minWidth = 32f;
+        wrapLayout.preferredWidth = 32f;
+
+        var inner = CreateBorderedBox(wrapRect, "StepNum", boxFill, boxBorder, 2, out var outerRect);
+        outerRect.sizeDelta = new Vector2(32f, 32f);
+        var outerLayout = outerRect.gameObject.AddComponent<LayoutElement>();
+        outerLayout.minWidth = 32f;
+        outerLayout.preferredWidth = 32f;
+        outerLayout.minHeight = 32f;
+        outerLayout.preferredHeight = 32f;
+
+        var numObj = new GameObject("Number", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        var numRect = (RectTransform)numObj.transform;
+        numRect.SetParent(inner, false);
+        numRect.anchorMin = Vector2.zero;
+        numRect.anchorMax = Vector2.one;
+        numRect.offsetMin = Vector2.zero;
+        numRect.offsetMax = Vector2.zero;
+        var numLabel = numObj.GetComponent<TextMeshProUGUI>();
+        numLabel.font = _title.font;
+        numLabel.fontSize = 24f;
+        numLabel.alignment = TextAlignmentOptions.Center;
+        numLabel.color = numColor;
+        numLabel.text = numberText;
+        numLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        numLabel.raycastTarget = false;
+
+        var textObj = new GameObject("StepText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
+        var textRect = (RectTransform)textObj.transform;
+        textRect.SetParent(rowRect, false);
+        var text = textObj.GetComponent<TextMeshProUGUI>();
+        text.font = _body.font;
+        text.fontSize = _body.fontSize;
+        text.alignment = TextAlignmentOptions.TopLeft;
+        text.color = _body.color;
+        text.text = stepText;
+        text.textWrappingMode = TextWrappingModes.Normal;
+        text.raycastTarget = true;
+        var textLayout = textObj.GetComponent<LayoutElement>();
+        textLayout.flexibleWidth = 1f;
+
+        _bodyTexts.Add(text);
+    }
+
+    private float AddHeaderIconBadge(TooltipTagKind kind)
+    {
+        var sprite = SpriteForTiming(kind);
+        var fill = FillColorForTiming(kind);
+        var border = new Color(1f, 1f, 1f, 96f / 255f);
+
+        var inner = CreateBorderedBox(_header, "HeaderIcon", fill, border, 2, out var outerRect);
+        outerRect.sizeDelta = new Vector2(40f, 40f);
+        var outerLayout = outerRect.gameObject.AddComponent<LayoutElement>();
+        outerLayout.minWidth = 40f;
+        outerLayout.preferredWidth = 40f;
+        outerLayout.minHeight = 40f;
+        outerLayout.preferredHeight = 40f;
+
+        var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        var iconRect = (RectTransform)iconObj.transform;
+        iconRect.SetParent(inner, false);
+        iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+        iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+        iconRect.pivot = new Vector2(0.5f, 0.5f);
+        iconRect.sizeDelta = new Vector2(24f, 24f);
+        var iconImg = iconObj.GetComponent<Image>();
+        iconImg.sprite = sprite;
+        iconImg.preserveAspect = true;
+        iconImg.color = Color.white;
+        iconImg.raycastTarget = false;
+
+        return 40f;
+    }
+
+    private float AddTimingBadge(RectTransform parent, TooltipTagKind kind, string valueText, string linkId)
+    {
+        var sprite = SpriteForTiming(kind);
+        var fill = FillColorForTiming(kind);
+        var border = new Color(1f, 1f, 1f, 96f / 255f);
+
+        var inner = CreateBorderedBox(parent, "TimingBadge", fill, border, 2, out var outerRect);
+        var row = inner.gameObject.AddComponent<HorizontalLayoutGroup>();
+        row.padding = new RectOffset(8, 10, 4, 4);
+        row.spacing = 6f;
+        row.childAlignment = TextAnchor.MiddleCenter;
+        row.childControlWidth = true;
+        row.childControlHeight = true;
+        row.childForceExpandWidth = false;
+        row.childForceExpandHeight = false;
+
+        var iconWidth = 0f;
+        if (sprite != null)
+        {
+            var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+            var iconRect = (RectTransform)iconObj.transform;
+            iconRect.SetParent(inner, false);
+            iconRect.sizeDelta = new Vector2(24f, 24f);
+            var iconImg = iconObj.GetComponent<Image>();
+            iconImg.sprite = sprite;
+            iconImg.preserveAspect = true;
+            iconImg.color = Color.white;
+            iconImg.raycastTarget = false;
+            var iconLayout = iconObj.GetComponent<LayoutElement>();
+            iconLayout.minWidth = 24f;
+            iconLayout.preferredWidth = 24f;
+            iconLayout.minHeight = 24f;
+            iconLayout.preferredHeight = 24f;
+            iconWidth = 24f + row.spacing;
+        }
+
+        var textObj = new GameObject("Value", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
+        var textRect = (RectTransform)textObj.transform;
+        textRect.SetParent(inner, false);
+        var label = textObj.GetComponent<TextMeshProUGUI>();
+        label.font = _title.font;
+        label.fontSize = 26f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = Color.white;
+        label.text = valueText;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.raycastTarget = false;
+        var textWidth = Mathf.Ceil(label.GetPreferredValues(label.text, float.PositiveInfinity, float.PositiveInfinity).x);
+        var textLayout = textObj.GetComponent<LayoutElement>();
+        textLayout.minWidth = Mathf.Max(16f, textWidth);
+        textLayout.preferredWidth = Mathf.Max(16f, textWidth);
+        textLayout.minHeight = 28f;
+        textLayout.preferredHeight = 28f;
+
+        var pillWidth = 4f + 8f + iconWidth + textLayout.preferredWidth + 10f;
+        var pillHeight = 40f;
+        outerRect.sizeDelta = new Vector2(pillWidth, pillHeight);
+        var outerLayout = outerRect.gameObject.AddComponent<LayoutElement>();
+        outerLayout.minWidth = pillWidth;
+        outerLayout.preferredWidth = pillWidth;
+        outerLayout.minHeight = pillHeight;
+        outerLayout.preferredHeight = pillHeight;
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(inner);
+
+        if (!string.IsNullOrEmpty(linkId))
+        {
+            _badgeLinks.Add((outerRect, linkId));
+        }
+
+        return pillWidth;
+    }
+
+    private float AddTextPill(RectTransform parent, TooltipTag tag)
+    {
+        GetTagColors(tag.Kind, out var fill, out var border, out var textColor);
+
+        var inner = CreateBorderedBox(parent, "TagPill", fill, border, 2, out var outerRect);
+        var row = inner.gameObject.AddComponent<HorizontalLayoutGroup>();
+        row.padding = new RectOffset(10, 10, 4, 4);
+        row.childAlignment = TextAnchor.MiddleCenter;
+        row.childControlWidth = true;
+        row.childControlHeight = true;
+        row.childForceExpandWidth = false;
+        row.childForceExpandHeight = false;
+
+        var textObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
+        var textRect = (RectTransform)textObj.transform;
+        textRect.SetParent(inner, false);
+        var label = textObj.GetComponent<TextMeshProUGUI>();
+        label.font = _title.font;
+        label.fontSize = 24f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = textColor;
+        label.text = tag.Label;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.raycastTarget = false;
+        var textWidth = Mathf.Ceil(label.GetPreferredValues(label.text, float.PositiveInfinity, float.PositiveInfinity).x);
+        var textLayout = textObj.GetComponent<LayoutElement>();
+        textLayout.minWidth = textWidth;
+        textLayout.preferredWidth = textWidth;
+        textLayout.minHeight = 28f;
+        textLayout.preferredHeight = 28f;
+
+        var pillWidth = 4f + 20f + textWidth;
+        var pillHeight = 40f;
+        outerRect.sizeDelta = new Vector2(pillWidth, pillHeight);
+        var outerLayout = outerRect.gameObject.AddComponent<LayoutElement>();
+        outerLayout.minWidth = pillWidth;
+        outerLayout.preferredWidth = pillWidth;
+        outerLayout.minHeight = pillHeight;
+        outerLayout.preferredHeight = pillHeight;
+
+        if (!string.IsNullOrEmpty(tag.LinkId))
+        {
+            _badgeLinks.Add((outerRect, tag.LinkId));
+        }
+
+        return pillWidth;
+    }
+
+    private static RectTransform CreateBorderedBox(RectTransform parent, string name, Color fillColor, Color borderColor, int borderPx, out RectTransform outerRect)
+    {
+        var outerObj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        outerRect = (RectTransform)outerObj.transform;
+        outerRect.SetParent(parent, false);
+        var borderImg = outerObj.GetComponent<Image>();
+        borderImg.color = borderColor;
+        borderImg.raycastTarget = true;
+
+        var innerObj = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        var innerRect = (RectTransform)innerObj.transform;
+        innerRect.SetParent(outerRect, false);
+        innerRect.anchorMin = Vector2.zero;
+        innerRect.anchorMax = Vector2.one;
+        innerRect.offsetMin = new Vector2(borderPx, borderPx);
+        innerRect.offsetMax = new Vector2(-borderPx, -borderPx);
+        var fillImg = innerObj.GetComponent<Image>();
+        fillImg.color = fillColor;
+        fillImg.raycastTarget = false;
+
+        return innerRect;
+    }
+
+    private Sprite SpriteForTiming(TooltipTagKind kind)
+    {
+        if (kind == TooltipTagKind.Cooldown) return _cooldownSprite;
+        if (kind == TooltipTagKind.Delay) return _delaySprite;
+        return null;
+    }
+
+    private static bool IsTimingKind(TooltipTagKind kind)
+    {
+        return kind is TooltipTagKind.Cooldown or TooltipTagKind.Delay;
+    }
+
+    private static Color FillColorForTiming(TooltipTagKind kind)
+    {
+        var palette = UIPalette.Active;
+        if (kind == TooltipTagKind.Cooldown)
+        {
+            return palette != null ? palette.CooldownBadge : new Color(176f / 255f, 96f / 255f, 24f / 255f, 1f);
+        }
+        return palette != null ? palette.DelayBadge : new Color(144f / 255f, 40f / 255f, 48f / 255f, 1f);
+    }
+
+    private static void GetTagColors(TooltipTagKind kind, out Color fill, out Color border, out Color text)
+    {
+        var palette = UIPalette.Active;
+        if (kind == TooltipTagKind.Passive)
+        {
+            fill = palette != null ? palette.PassiveBadgeFill : new Color(58f / 255f, 90f / 255f, 68f / 255f, 1f);
+            border = palette != null ? palette.TooltipPassive : new Color(128f / 255f, 232f / 255f, 128f / 255f, 1f);
+            text = border;
+            return;
+        }
+        if (kind == TooltipTagKind.Move)
+        {
+            fill = palette != null ? palette.MoveBadgeFill : new Color(62f / 255f, 66f / 255f, 74f / 255f, 1f);
+            border = new Color(200f / 255f, 202f / 255f, 208f / 255f, 1f);
+            text = Color.white;
+            return;
+        }
+        if (kind == TooltipTagKind.Keyword)
+        {
+            fill = palette != null ? palette.StepNumberFill : new Color(50f / 255f, 52f / 255f, 58f / 255f, 1f);
+            border = palette != null ? palette.StepNumberBorder : new Color(120f / 255f, 122f / 255f, 128f / 255f, 1f);
+            text = palette != null ? palette.TooltipLink : new Color(176f / 255f, 216f / 255f, 1f, 1f);
+            return;
+        }
+        fill = palette != null ? palette.TriggerBadgeFill : new Color(58f / 255f, 79f / 255f, 102f / 255f, 1f);
+        border = palette != null ? palette.TooltipTrigger : new Color(176f / 255f, 216f / 255f, 1f, 1f);
+        text = border;
     }
 
     private void AddCounter(CounterStyle style, int value)
     {
         var counter = Instantiate(_prefab, _header);
-        ((RectTransform)counter.transform).sizeDelta = new Vector2(_counterSize, _counterSize);
+        var rect = (RectTransform)counter.transform;
+        rect.sizeDelta = new Vector2(_counterSize, _counterSize);
         counter.SetStyle(style);
         counter.SetValue(value);
         var layout = counter.gameObject.AddComponent<LayoutElement>();
@@ -70,24 +501,122 @@ public class Tooltip : MonoBehaviour
         layout.preferredHeight = _counterSize;
     }
 
+    private void BuildRangePanel(List<GlyphShape> shapes)
+    {
+        var panelObj = new GameObject("RangePanel", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter), typeof(LayoutElement));
+        _rangePanel = (RectTransform)panelObj.transform;
+        _rangePanel.SetParent(Panel, false);
+        _rangePanel.anchorMin = new Vector2(1f, 1f);
+        _rangePanel.anchorMax = new Vector2(1f, 1f);
+        _rangePanel.pivot = new Vector2(0f, 1f);
+        _rangePanel.anchoredPosition = new Vector2(RangePanelGap, 0f);
+
+        var ignoreLayout = panelObj.GetComponent<LayoutElement>();
+        ignoreLayout.ignoreLayout = true;
+
+        var col = panelObj.GetComponent<VerticalLayoutGroup>();
+        col.spacing = RangePanelGap;
+        col.childAlignment = TextAnchor.UpperLeft;
+        col.childControlWidth = true;
+        col.childControlHeight = true;
+        col.childForceExpandWidth = true;
+        col.childForceExpandHeight = false;
+
+        var fitter = panelObj.GetComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        for (var i = 0; i < shapes.Count; i++)
+        {
+            AddRangeSection(_rangePanel, shapes[i]);
+        }
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_rangePanel);
+    }
+
+    private void AddRangeSection(RectTransform parent, GlyphShape shape)
+    {
+        var sectionObj = new GameObject("RangeSection", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(VerticalLayoutGroup));
+        var sectionRect = (RectTransform)sectionObj.transform;
+        sectionRect.SetParent(parent, false);
+
+        var palette = UIPalette.Active;
+        var bg = sectionObj.GetComponent<Image>();
+        bg.color = palette != null ? palette.RangePanelFace : new Color(96f / 255f, 96f / 255f, 104f / 255f, 1f);
+        bg.raycastTarget = true;
+
+        var col = sectionObj.GetComponent<VerticalLayoutGroup>();
+        col.padding = new RectOffset(14, 14, 12, 12);
+        col.spacing = 6f;
+        col.childAlignment = TextAnchor.UpperCenter;
+        col.childControlWidth = true;
+        col.childControlHeight = true;
+        col.childForceExpandWidth = false;
+        col.childForceExpandHeight = false;
+
+        var labelObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
+        var labelRect = (RectTransform)labelObj.transform;
+        labelRect.SetParent(sectionRect, false);
+        var label = labelObj.GetComponent<TextMeshProUGUI>();
+        label.font = _title.font;
+        label.fontSize = 24f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = palette != null ? palette.TooltipKind : new Color(200f / 255f, 202f / 255f, 208f / 255f, 1f);
+        label.text = shape.Label;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.raycastTarget = false;
+
+        var glyph = Instantiate(_shapeGlyphPrefab, sectionRect);
+        var glyphSize = glyph.Show(shape);
+        var glyphLayout = glyph.gameObject.AddComponent<LayoutElement>();
+        glyphLayout.preferredWidth = glyphSize.x;
+        glyphLayout.preferredHeight = glyphSize.y;
+    }
+
     private void Place(Rect anchor, TooltipSide side)
     {
         var scale = GetComponentInParent<Canvas>().rootCanvas.scaleFactor;
-        var size = Panel.rect.size * scale;
+        var mainSize = Panel.rect.size * scale;
+        var extraWidth = _rangePanel != null ? (_rangePanel.rect.width + RangePanelGap) * scale : 0f;
+        var totalWidth = mainSize.x + extraWidth;
+        var totalHeight = _rangePanel != null ? Mathf.Max(mainSize.y, _rangePanel.rect.height * scale) : mainSize.y;
         var gap = _gap * scale;
         var inset = _frameInset * scale;
-        var topLeft = side switch
+
+        Vector2 topLeft;
+        switch (side)
         {
-            TooltipSide.Right => new Vector2(anchor.xMax + gap - inset, anchor.yMax + inset),
-            TooltipSide.RightBottom => new Vector2(anchor.xMax + gap - inset, anchor.yMin - inset + size.y),
-            TooltipSide.Left => new Vector2(anchor.xMin - gap - size.x + inset, anchor.yMax + inset),
-            TooltipSide.Above => new Vector2(anchor.xMin - inset, anchor.yMax + gap + size.y - inset),
-            _ => new Vector2(anchor.xMin - inset, anchor.yMin - gap + inset)
-        };
-        if (side is TooltipSide.Right or TooltipSide.Left && topLeft.y - size.y < 0f) topLeft.y = anchor.yMin - inset + size.y;
-        topLeft.x = Mathf.Clamp(topLeft.x, 0f, Mathf.Max(0f, Screen.width - size.x));
-        topLeft.y = Mathf.Clamp(topLeft.y, Mathf.Min(size.y, Screen.height), Screen.height);
+            case TooltipSide.Right:
+                topLeft = new Vector2(anchor.xMax + gap - inset, anchor.yMax + inset);
+                break;
+            case TooltipSide.RightBottom:
+                topLeft = new Vector2(anchor.xMax + gap - inset, anchor.yMin - inset + totalHeight);
+                break;
+            case TooltipSide.Left:
+                topLeft = new Vector2(anchor.xMin - gap - totalWidth + inset, anchor.yMax + inset);
+                break;
+            case TooltipSide.Above:
+                topLeft = new Vector2(anchor.xMin - inset, anchor.yMax + gap + totalHeight - inset);
+                break;
+            default:
+                topLeft = new Vector2(anchor.xMin - inset, anchor.yMin - gap + inset);
+                break;
+        }
+
+        if (side is TooltipSide.Right or TooltipSide.Left && topLeft.y - totalHeight < 0f)
+        {
+            topLeft.y = anchor.yMin - inset + totalHeight;
+        }
+        topLeft.x = Mathf.Clamp(topLeft.x, 0f, Mathf.Max(0f, Screen.width - totalWidth));
+        topLeft.y = Mathf.Clamp(topLeft.y, Mathf.Min(totalHeight, Screen.height), Screen.height);
         Panel.position = topLeft;
+    }
+
+    private static Rect ScreenRectOf(RectTransform rect)
+    {
+        var corners = new Vector3[4];
+        rect.GetWorldCorners(corners);
+        return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
     }
 
     private static bool TryGetLink(TMP_Text text, Vector2 screenPoint, out string id, out Rect bounds)

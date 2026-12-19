@@ -14,7 +14,10 @@ public sealed partial class GridState
     public GameOutcome Outcome { get; private set; } = GameOutcome.InProgress;
     public int Winner { get; private set; }
     public bool IsGameOver => Outcome != GameOutcome.InProgress;
-    public bool CanPlayerAct(int player) => !IsGameOver && ActivePlayer == player;
+    public bool HasPendingDraw => _pendingDraws.Count > 0;
+    public PendingDraw? NextPendingDraw => _pendingDraws.Count > 0 ? _pendingDraws[0] : null;
+    public IReadOnlyList<PendingDraw> PendingDraws => _pendingDraws;
+    public bool CanPlayerAct(int player) => !IsGameOver && !HasPendingDraw && ActivePlayer == player;
     public bool HasActed(Entity entity) => _acted.Contains(entity.Uid);
     public bool UsedAbilityThisTurn(Entity entity) => _usedAbilityThisTurn.Contains(entity.Uid);
     public int X => Definition.X;
@@ -24,7 +27,6 @@ public sealed partial class GridState
     internal TriggerSystem Triggers { get; }
     private readonly Entity[] _entities;
     private readonly TerrainType[] _terrain;
-    private readonly int[] _terrainTurns;
     private readonly bool[] _treasureMarks;
     private readonly int[] _timeMs;
     private readonly int[] _captureHolds;
@@ -36,11 +38,17 @@ public sealed partial class GridState
     private bool _turnUsedAbility;
     private int _nextUid;
     private readonly TeamData[] _loadedTeams;
-    private readonly List<string>[] _rosters;
+    private readonly List<string>[] _hands;
+    private readonly List<string>[] _reserves;
+    private readonly bool[] _freeShuffleUsed;
+    private readonly List<PendingDraw> _pendingDraws = new();
     private readonly List<EntityMove> _moves = new();
     private readonly Dictionary<int, GridDirection?> _hitDirections = new();
+    private readonly Dictionary<int, GridDirection> _fallDirections = new();
     public IReadOnlyList<EntityMove> Moves => _moves;
+    public IReadOnlyDictionary<int, GridDirection> FallDirections => _fallDirections;
     public GridDirection? HitDirectionOf(int uid) => _hitDirections.TryGetValue(uid, out var direction) ? direction : null;
+    public GridDirection? FallDirectionOf(int uid) => _fallDirections.TryGetValue(uid, out var direction) ? direction : null;
     private int PlayerSlots => Definition.PlayerCount + 1;
     public GridState(GridDefinition definition, int startingTimeMs = DefaultStartingTimeMs)
     {
@@ -49,10 +57,11 @@ public sealed partial class GridState
         Triggers = new TriggerSystem(this);
         _entities = new Entity[definition.Size];
         _terrain = (TerrainType[])definition.TerrainMap.Clone();
-        _terrainTurns = (int[])definition.TerrainTurns.Clone();
         _treasureMarks = new bool[definition.Size];
         _loadedTeams = new TeamData[PlayerSlots];
-        _rosters = new List<string>[PlayerSlots];
+        _hands = new List<string>[PlayerSlots];
+        _reserves = new List<string>[PlayerSlots];
+        _freeShuffleUsed = new bool[PlayerSlots];
         _captureHolds = new int[PlayerSlots];
         _eliminated = new bool[PlayerSlots];
 
@@ -60,7 +69,8 @@ public sealed partial class GridState
         for (var p = 1; p <= Definition.PlayerCount; p++)
         {
             _timeMs[p] = startingTimeMs;
-            _rosters[p] = new List<string>();
+            _hands[p] = new List<string>();
+            _reserves[p] = new List<string>();
         }
         SeedStartingEntities();
         ActionPoints = StartingActionPoints(ActivePlayer);
@@ -82,19 +92,26 @@ public sealed partial class GridState
     {
         if (Definition.RosterMode)
         {
+            _pendingDraws.Clear();
             for (var player = 1; player <= Definition.PlayerCount; player++)
             {
-                _rosters[player].Clear();
+                _hands[player].Clear();
+                _reserves[player].Clear();
+                _freeShuffleUsed[player] = false;
                 var team = _loadedTeams[player];
                 if (team == null) continue;
+                var seen = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var placement in team.UnitStartPositions)
                 {
                     if (!IdRegistry<EntityConfig>.TryGet(placement.UnitId, out var config)) continue;
-                    _rosters[player].Add(placement.UnitId);
+                    if (!seen.Add(placement.UnitId)) continue;
+                    _reserves[player].Add(placement.UnitId);
                     if (!spawnPlaced) continue;
                     var pos = new GridPosition(this, placement.Position);
                     if (pos.IsValid()) SetEntityPosition(pos, Definition.CreateEntity(config, player));
                 }
+                DeckRng.SortCanonical(_reserves[player]);
+                RequestFillHand(player);
             }
             ActionPoints = StartingActionPoints(ActivePlayer);
             foreach (var entity in ResolutionOrder.Entities) Triggers.Emit(new TriggerEvent(GameEvent.GameStart, entity));
@@ -135,10 +152,12 @@ public sealed partial class GridState
         if (Definition.RosterMode)
         {
             var totalCost = 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var unit in teamData.UnitStartPositions)
             {
                 if (!IdRegistry<EntityConfig>.TryGet(unit.UnitId, out var config)) return false;
                 if (config.Cost <= 0) return false;
+                if (!seen.Add(unit.UnitId)) return false;
                 totalCost += config.Cost;
             }
             return totalCost <= Definition.MaxTeamCost;
@@ -189,14 +208,13 @@ public sealed partial class GridState
     }
     internal bool SetEntityPosition(GridPosition position, Entity entity)
     {
-        if (entity == null || !IsTraversable(position)) return false;
+        if (entity == null || !IsTraversable(position, IsFlying(entity))) return false;
         entity.Uid = ++_nextUid;
         _entities[position.Dim1] = entity;
         entity.SetPosition(position);
         ResolutionOrder.Add(entity);
         RefreshAuras();
         TryClaimTreasure(entity, position);
-        if (GetEntity(position) == entity) ApplyTerrainAt(position);
         if (GetEntity(position) == entity) CheckPlayerCapture(entity, position);
         return true;
     }
@@ -204,13 +222,17 @@ public sealed partial class GridState
     {
         _moves.Clear();
         _hitDirections.Clear();
+        _fallDirections.Clear();
     }
     internal void RecordHit(int uid, GridDirection? direction) => _hitDirections[uid] = direction;
+    internal void RecordFall(int uid, GridDirection direction) => _fallDirections[uid] = direction;
     internal bool ChangeEntityPosition(GridPosition startPosition, GridPosition targetPosition, bool teleport = false, bool flying = false,
                                        IReadOnlyList<GridPosition> passedThrough = null, bool forced = false, GridPosition? forceSource = null)
     {
-        if (!TryGetEntity(startPosition, out var entity) || !IsTraversable(targetPosition)) return false;
-        var left = _terrain[startPosition.Dim1];
+        if (!TryGetEntity(startPosition, out var entity)) return false;
+        var canFly = flying || IsFlying(entity);
+        var canEnter = IsTraversable(targetPosition, canFly) || (forced && CanForceMoveInto(targetPosition));
+        if (!canEnter) return false;
         _entities[targetPosition.Dim1] = entity;
         _entities[startPosition.Dim1] = null;
         entity.SetPosition(targetPosition);
@@ -225,9 +247,13 @@ public sealed partial class GridState
         }
         _moves.Add(new EntityMove(entity.Uid, from, targetPosition, teleport, forced, forceSource, flying: flying));
         RefreshAuras();
+        if (!canFly && IsChasm(targetPosition))
+        {
+            var killer = forceSource.HasValue ? GetEntity(forceSource.Value) : null;
+            Kill(entity, killer, 0);
+            return true;
+        }
         TryClaimTreasure(entity, targetPosition);
-        if (GetEntity(targetPosition) == entity) ApplyLeftTerrain(left, targetPosition, flying);
-        if (GetEntity(targetPosition) == entity) ApplyTerrainAt(targetPosition, flying);
         if (GetEntity(targetPosition) == entity) CheckPlayerCapture(entity, targetPosition);
         if (!forced) Triggers.Emit(new TriggerEvent(GameEvent.TileLeft, entity, position: startPosition));
         return true;
@@ -310,7 +336,8 @@ public sealed partial class GridState
             }
             if (source.TryGetComponent<StatusComponent>(out var statuses))
             {
-                foreach (var status in statuses.Statuses)
+                var statusSnapshot = new List<Status>(statuses.Statuses);
+                foreach (var status in statusSnapshot)
                 {
                     if (status.Config.Auras.Count == 0) continue;
                     foreach (var aura in status.Config.Auras) ApplyAura(source, status.Id, aura);
@@ -361,8 +388,33 @@ public sealed partial class GridState
             }
         }
     }
-    // TODO: Terrain check
-    public bool IsTraversable(GridPosition position)
+    public bool IsFlying(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
+        for (var i = 0; i < abilities.List.Count; i++)
+        {
+            var effects = abilities.List[i].Effects;
+            for (var j = 0; j < effects.Count; j++)
+            {
+                if (effects[j] is MoveEffect { Flying: true }) return true;
+            }
+        }
+        return false;
+    }
+
+    public bool IsWater(GridPosition position) => TryGetTerrain(position, out var terrain) && terrain == TerrainType.Water;
+
+    public bool IsChasm(GridPosition position) => TryGetTerrain(position, out var terrain) && terrain == TerrainType.Chasm;
+
+    public bool IsInWater(Entity entity) => entity != null && !IsFlying(entity) && !IgnoresWater(entity) && IsWater(entity.Position);
+
+    public bool IsTraversable(GridPosition position, bool flying = false)
+    {
+        if (!position.IsValid() || _entities[position.Dim1] != null) return false;
+        return flying || !IsChasm(position);
+    }
+
+    internal bool CanForceMoveInto(GridPosition position)
     {
         return position.IsValid() && _entities[position.Dim1] == null;
     }
@@ -388,14 +440,22 @@ public sealed partial class GridState
             hash.Add(_timeMs[player]);
             hash.Add(_captureHolds[player]);
             hash.Add(_eliminated[player]);
-            hash.Add(_rosters[player].Count);
-            foreach (var unitId in _rosters[player]) hash.Add(unitId);
+            hash.Add(_freeShuffleUsed[player]);
+            hash.Add(_hands[player].Count);
+            foreach (var unitId in _hands[player]) hash.Add(unitId);
+            hash.Add(_reserves[player].Count);
+            foreach (var unitId in _reserves[player]) hash.Add(unitId);
+        }
+        hash.Add(_pendingDraws.Count);
+        foreach (var pending in _pendingDraws)
+        {
+            hash.Add(pending.Player);
+            hash.Add(pending.Count);
         }
         foreach (var entity in _entities) AddEntity(ref hash, entity);
         for (var i = 0; i < _terrain.Length; i++)
         {
             hash.Add((int)_terrain[i]);
-            hash.Add(_terrainTurns[i]);
             hash.Add(_treasureMarks[i]);
         }
         hash.Add(ResolutionOrder.Entities.Count);

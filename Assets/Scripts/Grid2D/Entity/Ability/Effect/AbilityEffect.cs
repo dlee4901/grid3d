@@ -62,7 +62,7 @@ public readonly struct EffectContext
 
 public abstract class AbilityEffect
 {
-    public Occupant Relation { get; init; } = Occupant.Units;
+    public Occupant Relation { get; init; } = Occupant.Occupied;
     public Condition When { get; init; } = Condition.Always;
     public string DescriptionToken { get; init; }
     protected virtual string DefaultDescriptionToken => null;

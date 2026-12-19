@@ -61,7 +61,7 @@ public sealed partial class GridState
 
     internal void ResolveForcedPasses()
     {
-        while (!IsGameOver && GetAvailableEntityPositions().Count == 0 && !CanSummonAny(ActivePlayer))
+        while (!IsGameOver && !HasPendingDraw && GetAvailableEntityPositions().Count == 0 && !CanSummonAny(ActivePlayer))
         {
             _consecutivePasses++;
             if (_consecutivePasses >= RemainingPlayers())
@@ -82,7 +82,12 @@ public sealed partial class GridState
             if (!IsOwnedBy(entity, player)) continue;
             RemoveEntity(entity.Position);
         }
-        _rosters[player].Clear();
+        _hands[player].Clear();
+        _reserves[player].Clear();
+        for (var i = _pendingDraws.Count - 1; i >= 0; i--)
+        {
+            if (_pendingDraws[i].Player == player) _pendingDraws.RemoveAt(i);
+        }
         _eliminated[player] = true;
         CheckVictory();
         if (IsGameOver || player != ActivePlayer) return true;
@@ -106,7 +111,7 @@ public sealed partial class GridState
 
     private bool HasUnits(int player)
     {
-        if (_rosters[player].Count > 0) return true;
+        if (_hands[player].Count > 0 || _reserves[player].Count > 0) return true;
         foreach (var entity in _entities)
             if (IsOwnedBy(entity, player)) return true;
         return false;
@@ -152,16 +157,14 @@ public sealed partial class GridState
     private void StartNextTurn()
     {
         TickCooldowns(ActivePlayer);
-        TickWindups(ActivePlayer);
         foreach (var entity in ResolutionOrder.Entities)
             if (IsOwnedBy(entity, ActivePlayer))
                 Triggers.Emit(new TriggerEvent(GameEvent.TurnEnd, entity));
         Triggers.Resolve();
-        ApplyTurnEndTerrain(ActivePlayer);
         ClearTriggeredStatuses();
-        TickTerrain();
         CheckEliminations();
         if (IsGameOver) return;
+        RequestFillHand(ActivePlayer);
         PromoteCaptureZoneUnits(ActivePlayer);
         BeginTurn(NextPlayer(ActivePlayer));
     }
@@ -242,6 +245,9 @@ public sealed partial class GridState
         _usedAbilityThisTurn.Clear();
         _turnUsedAbility = false;
         TickCapture();
+        if (IsGameOver) return;
+        TickWindups(ActivePlayer);
+        CheckEliminations();
         if (IsGameOver) return;
         foreach (var entity in ResolutionOrder.Entities)
             if (IsOwnedBy(entity, ActivePlayer))

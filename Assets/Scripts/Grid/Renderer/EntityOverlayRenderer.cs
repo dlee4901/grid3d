@@ -85,10 +85,10 @@ public sealed class EntityOverlayRenderer
         bool previewMode,
         bool shown,
         bool showHealthCounters,
-        bool showTurnStartCooldowns)
+        bool showTriggerCooldowns)
     {
         var hasHealth = entity.TryGetComponent<HealthComponent>(out _);
-        var hasCooldown = showTurnStartCooldowns && InactiveTurnStartCooldown(entity).HasValue;
+        var hasCooldown = showTriggerCooldowns && TriggerCooldown(entity).HasValue;
         counter.gameObject.SetActive(
             !previewMode
             && shown
@@ -96,14 +96,18 @@ public sealed class EntityOverlayRenderer
             && (showHealthCounters || counter.ForceVisible || counter.Change != 0 || hasCooldown));
     }
 
-    public static int? InactiveTurnStartCooldown(Entity entity)
+    public static int? TriggerCooldown(Entity entity)
     {
         if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return null;
         int? lowest = null;
         for (var i = 0; i < abilities.List.Count; i++)
         {
             var ability = abilities.List[i];
-            if (ability.Trigger == null || ability.Trigger.On != GameEvent.TurnStart || ability.Locked || ability.Cooldown <= 0) continue;
+            if (ability.Trigger == null || ability.Locked || ability.Cooldown <= 0) continue;
+            var isTrackedTrigger = ability.Trigger.On == GameEvent.Moved
+                || ability.Trigger.On == GameEvent.TurnStart
+                || ability.Trigger.On == GameEvent.TurnEnd;
+            if (!isTrackedTrigger) continue;
             if (!lowest.HasValue || ability.Cooldown < lowest.Value) lowest = ability.Cooldown;
         }
         return lowest;

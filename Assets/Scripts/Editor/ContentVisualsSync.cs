@@ -22,15 +22,13 @@ public static class ContentVisualsSync
         var entities = SyncAssets<EntityConfig, EntityAssets>(ContentRegistry.UnitConfigType, "Assets/ScriptableObjects/Entity Assets", created, AssignModel);
         var abilities = SyncAssets<AbilityConfig, AbilityVisuals>(ContentRegistry.AbilityConfigType, "Assets/ScriptableObjects/Ability Visuals", created);
         var statuses = SyncAssets<StatusConfig, StatusAssets>(ContentRegistry.StatusConfigType, "Assets/ScriptableObjects/Status Assets", created, skip: status => !string.IsNullOrEmpty(status.SourceAbility));
-        var terrain = SyncAssets<TerrainConfig, TerrainAssets>(ContentRegistry.TerrainConfigType, "Assets/ScriptableObjects/Terrain Assets", created);
         AssetDatabase.SaveAssets();
 
         var scenes = RegisterInScenes(new Dictionary<string, IReadOnlyList<UnityEngine.Object>>
         {
             { "_entityAssets", entities },
             { "_abilityVisuals", abilities },
-            { "_statusAssets", statuses },
-            { "_terrainAssets", terrain }
+            { "_statusAssets", statuses }
         });
 
         if (generateMissingPortraits) EntityPortraitGenerator.GenerateMissing();

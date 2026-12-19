@@ -26,7 +26,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "LightningMageSummon",
         DisplayName = "Arc Flash",
-        Description = "On summon, deal {Damage} damage to orthogonally adjacent units, spreading through connected units and Water.",
+        Description = "Deal {Damage} damage, spreading through adjacent units and Water.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -38,7 +38,7 @@ public static partial class NewAbilityConfigs
                 Amount = 1,
                 StartShape = LightningSpreadStart,
                 SpreadEntities = true,
-                SpreadTerrain = TerrainType.Wet
+                SpreadTerrain = TerrainType.Water
             }
         }
     };
@@ -48,7 +48,7 @@ public static partial class NewAbilityConfigs
         Id = "LightningMageMove",
         DisplayName = "Surge",
         Cooldown = 1,
-        Description = "On move, deal {Damage} damage plus Charge to orthogonally adjacent units, spreading through connected units and Water. Resets Charge if damage is dealt.",
+        Description = "1. Deal {Damage} damage plus Charge, spreading through adjacent units and Water.\n2. If damage was dealt, clear Charge.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -60,7 +60,7 @@ public static partial class NewAbilityConfigs
                 Amount = 1 + Var.SourceStatus("Charge"),
                 StartShape = LightningSpreadStart,
                 SpreadEntities = true,
-                SpreadTerrain = TerrainType.Wet
+                SpreadTerrain = TerrainType.Water
             }
         },
         Reactions = new List<Reaction>
@@ -91,7 +91,7 @@ public static partial class NewAbilityConfigs
         Id = "LightningMageTurnEnd",
         DisplayName = "Static Charge",
         Cooldown = 1,
-        Description = "At the end of turn, gain {Charge}.",
+        Description = "Gain {Charge}.",
         Trigger = new Trigger
         {
             On = GameEvent.TurnEnd

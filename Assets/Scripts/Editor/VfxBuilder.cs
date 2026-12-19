@@ -47,14 +47,6 @@ public static class VfxBuilder
         public bool Loop;
     }
 
-    private static readonly Dictionary<string, string> TerrainVfxToId = new(StringComparer.OrdinalIgnoreCase)
-    {
-        { "burning", "Burning" },
-        { "thorns", "Thorns" },
-        { "ice", "Freezing" },
-        { "wet", "Wet" }
-    };
-
     private static readonly Dictionary<string, string> AbilityVfxAliases = new(StringComparer.OrdinalIgnoreCase)
     {
         { "bombexplode", "explode" },
@@ -168,7 +160,6 @@ public static class VfxBuilder
         EnsureFolder(MaterialFolder);
         var specs = DiscoverVfx().ToArray();
         var builtByKey = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
-        var builtByRaw = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
         var count = 0;
         foreach (var spec in specs)
         {
@@ -178,16 +169,14 @@ public static class VfxBuilder
             var prefab = BuildPrefab(spec, controller, clip, shader);
             if (prefab == null) continue;
             count++;
-            builtByRaw[spec.RawName] = prefab;
             builtByKey[spec.Key] = prefab;
             if (AbilityVfxAliases.TryGetValue(spec.Key, out var alias))
                 builtByKey[alias] = prefab;
         }
 
-        var terrainLinked = LinkTerrainVfx(builtByRaw);
         var abilitiesLinked = LinkAbilityVfx(builtByKey);
         AssetDatabase.SaveAssets();
-        Debug.Log($"[VFX] built {count} VFX prefabs in {PrefabFolder}; linked {terrainLinked} terrain and {abilitiesLinked} ability visuals");
+        Debug.Log($"[VFX] built {count} VFX prefabs in {PrefabFolder}; linked {abilitiesLinked} ability visuals");
     }
 
     private static IEnumerable<VfxSpec> DiscoverVfx()
@@ -209,7 +198,7 @@ public static class VfxBuilder
                 PascalName = ToPascalCase(rawName),
                 ModelPath = path,
                 Subfolder = subfolder,
-                Loop = TerrainVfxToId.ContainsKey(rawName)
+                Loop = false
             });
         }
 
@@ -426,27 +415,6 @@ public static class VfxBuilder
         for (var i = 0; i < tokens.Length; i++)
             if (key.IndexOf(tokens[i], StringComparison.OrdinalIgnoreCase) >= 0) return true;
         return false;
-    }
-
-    private static int LinkTerrainVfx(Dictionary<string, GameObject> builtByRaw)
-    {
-        var linked = 0;
-        var byTerrainId = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (rawName, terrainId) in TerrainVfxToId)
-        {
-            if (builtByRaw.TryGetValue(rawName, out var prefab))
-                byTerrainId[terrainId] = prefab;
-        }
-        foreach (var guid in AssetDatabase.FindAssets("t:TerrainAssets"))
-        {
-            var assets = AssetDatabase.LoadAssetAtPath<TerrainAssets>(AssetDatabase.GUIDToAssetPath(guid));
-            if (assets == null || string.IsNullOrEmpty(assets.Id)) continue;
-            if (!byTerrainId.TryGetValue(assets.Id, out var prefab)) continue;
-            assets.Prop = prefab;
-            EditorUtility.SetDirty(assets);
-            linked++;
-        }
-        return linked;
     }
 
     private static int LinkAbilityVfx(Dictionary<string, GameObject> builtByKey)

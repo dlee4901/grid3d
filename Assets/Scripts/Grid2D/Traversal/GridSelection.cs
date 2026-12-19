@@ -18,7 +18,8 @@ public class GridSelection
         int maxDistance,
         int minDistance = 1,
         Occupant passthrough = Occupant.Any,
-        Occupant selectable = Occupant.Any)
+        Occupant selectable = Occupant.Any,
+        bool groundMove = false)
     {
         return new GridSelection
         {
@@ -31,7 +32,8 @@ public class GridSelection
                     Direction = direction,
                     Linear = false,
                     MaxDistance = maxDistance,
-                    Passthrough = passthrough
+                    Passthrough = passthrough,
+                    GroundMove = groundMove
                 }
             }
         };
@@ -43,7 +45,8 @@ public class GridSelection
         int minDistance = 1,
         Occupant passthrough = Occupant.Any,
         Occupant selectable = Occupant.Any,
-        int startWidth = 0)
+        int startWidth = 0,
+        bool groundMove = false)
     {
         return new GridSelection
         {
@@ -57,7 +60,8 @@ public class GridSelection
                     Linear = true,
                     MaxDistance = maxDistance,
                     StartWidth = startWidth,
-                    Passthrough = passthrough
+                    Passthrough = passthrough,
+                    GroundMove = groundMove
                 }
             }
         };

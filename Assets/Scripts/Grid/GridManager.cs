@@ -134,6 +134,7 @@ public class GridManager : LoggableBehaviour
         _executor = TurnExecutor.ForDefinition(definition, startingTimeMs);
         _dispatcher = new CommandDispatcher(_executor, () => LocalSeat) { Enabled = _castingEnabled };
         if (seedCommands != null) foreach (var command in seedCommands) _executor.Apply(command);
+        ResolveLocalPendingDraws();
         _executor.MarkSeedBoundary();
         if (!string.IsNullOrEmpty(_pendingAuditMode))
         {
@@ -141,7 +142,7 @@ public class GridManager : LoggableBehaviour
                 definition,
                 _pendingAuditMode,
                 startingTimeMs,
-                seedCommands,
+                _executor.Log,
                 GridState,
                 _executor.StateHash);
             _pendingAuditMode = null;
@@ -175,6 +176,7 @@ public class GridManager : LoggableBehaviour
         _executor = TurnExecutor.ForDefinition(definition, startingTimeMs);
         _dispatcher = new CommandDispatcher(_executor, () => LocalSeat) { Enabled = _castingEnabled };
         if (seedCommands != null) foreach (var command in seedCommands) _executor.Apply(command);
+        ResolveLocalPendingDraws();
         _executor.MarkSeedBoundary();
         _lastActivePlayer = GridState.ActivePlayer;
         _lastTurn = GridState.Turn;
@@ -251,6 +253,16 @@ public class GridManager : LoggableBehaviour
         StateChanged?.Invoke();
         DisplayChanged?.Invoke();
         CommandApplied?.Invoke(command);
+        ResolveLocalPendingDraws();
+    }
+
+    private void ResolveLocalPendingDraws()
+    {
+        if (IsNetworked || _executor == null) return;
+        while (GridState.NextPendingDraw is { } pending)
+        {
+            if (!_executor.Apply(new DrawUnitsCommand(pending.Player, pending.Count, DeckRng.CreateLocalSeed()))) break;
+        }
     }
 
     private bool HasStaleSelection()

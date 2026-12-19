@@ -8,40 +8,52 @@ public sealed partial class GridState
         var positions = new HashSet<GridPosition>();
         foreach (var entity in ResolutionOrder.Entities)
         {
-            if (!IsOnBoard(entity)) continue;
-            if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) continue;
-            var origin = new GridSource(this, entity.Position, entity);
-            foreach (var ability in abilities.List)
-            {
-                var isWindup = ability.IsWindingUp;
-                var isActiveTurnStart = ability.Trigger != null
-                    && ability.Trigger.On == GameEvent.TurnStart
-                    && !ability.Locked
-                    && ability.Cooldown == 0;
-                var isInactiveTurnStart = includeTurnEnd
-                    && ability.Trigger != null
-                    && ability.Trigger.On == GameEvent.TurnStart
-                    && !ability.Locked
-                    && ability.Cooldown > 0;
-                var isTurnEnd = includeTurnEnd
-                    && ability.Trigger != null
-                    && ability.Trigger.On == GameEvent.TurnEnd
-                    && !ability.Locked
-                    && ability.Cooldown == 0;
-                if (!isWindup && !isActiveTurnStart && !isInactiveTurnStart && !isTurnEnd) continue;
-                if (ability.Steps is { Count: > 0 })
-                {
-                    EffectResolver.CollectStepPositions(origin, ability.Steps, 0, positions);
-                    continue;
-                }
-                GridSteps steps;
-                if (ability.EffectTarget != null) steps = ability.EffectTarget.Resolve(origin);
-                else if (ability.Area != null) steps = ability.Area.GetGridSteps(origin);
-                else continue;
-                foreach (var pos in steps.GetPositions()) positions.Add(pos);
-            }
+            CollectTelegraphedPositions(entity, includeTurnEnd, positions);
         }
         return positions;
+    }
+
+    public HashSet<GridPosition> GetTelegraphedPositionsFor(Entity entity, bool includeTurnEnd)
+    {
+        var positions = new HashSet<GridPosition>();
+        CollectTelegraphedPositions(entity, includeTurnEnd, positions);
+        return positions;
+    }
+
+    private void CollectTelegraphedPositions(Entity entity, bool includeTurnEnd, HashSet<GridPosition> positions)
+    {
+        if (entity == null || !IsOnBoard(entity)) return;
+        if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) return;
+        var origin = new GridSource(this, entity.Position, entity);
+        foreach (var ability in abilities.List)
+        {
+            var isWindup = ability.IsWindingUp;
+            var isActiveTurnStart = ability.Trigger != null
+                && ability.Trigger.On == GameEvent.TurnStart
+                && !ability.Locked
+                && ability.Cooldown == 0;
+            var isInactiveTurnStart = includeTurnEnd
+                && ability.Trigger != null
+                && ability.Trigger.On == GameEvent.TurnStart
+                && !ability.Locked
+                && ability.Cooldown > 0;
+            var isTurnEnd = includeTurnEnd
+                && ability.Trigger != null
+                && ability.Trigger.On == GameEvent.TurnEnd
+                && !ability.Locked
+                && ability.Cooldown == 0;
+            if (!isWindup && !isActiveTurnStart && !isInactiveTurnStart && !isTurnEnd) continue;
+            if (ability.Steps is { Count: > 0 })
+            {
+                EffectResolver.CollectStepPositions(origin, ability.Steps, 0, positions);
+                continue;
+            }
+            GridSteps steps;
+            if (ability.EffectTarget != null) steps = ability.EffectTarget.Resolve(origin);
+            else if (ability.Area != null) steps = ability.Area.GetGridSteps(origin);
+            else continue;
+            foreach (var pos in steps.GetPositions()) positions.Add(pos);
+        }
     }
 
     public int GetCaptureHold(int player) => player < 1 || player > Definition.PlayerCount ? 0 : _captureHolds[player];
@@ -122,13 +134,22 @@ public sealed partial class GridState
         return false;
     }
 
-    private static bool IgnoresTerrain(Entity entity, TerrainType terrain)
+    public bool IgnoresWater(Entity entity)
     {
-        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
-        foreach (var ability in abilities.List)
-            if (ability.Config.IgnoresTerrain || ability.Config.ImmuneTerrain == terrain) return true;
+        if (entity == null) return false;
+        if (entity.TryGetComponent<AbilityComponent>(out var abilities))
+        {
+            foreach (var ability in abilities.List)
+                if (ability.Config.IgnoresWater) return true;
+        }
+        if (entity.TryGetComponent<StatusComponent>(out var statuses))
+        {
+            foreach (var status in statuses.Statuses)
+                if (status.Config.IgnoresWater) return true;
+        }
         return false;
     }
+
 
     private static bool PreventsRoot(Entity entity)
     {
@@ -146,58 +167,6 @@ public sealed partial class GridState
         return false;
     }
 
-    private void ApplyTerrainAt(GridPosition position, bool flying = false)
-    {
-        var terrain = _terrain[position.Dim1];
-        if (!IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config) || config.AppliesOnLeave || config.AppliesOnTurnEnd) return;
-        if (flying && config.Grounded) return;
-        ApplyTerrainEffects(config, position, terrain);
-    }
-
-    private void ApplyLeftTerrain(TerrainType left, GridPosition position, bool flying = false)
-    {
-        if (!IdRegistry<TerrainConfig>.TryGet(left.ToString(), out var config) || !config.AppliesOnLeave) return;
-        if (flying && config.Grounded) return;
-        ApplyTerrainEffects(config, position, left);
-    }
-
-    private void ApplyTurnEndTerrain(int player)
-    {
-        var entities = new List<Entity>(ResolutionOrder.Entities);
-        foreach (var entity in entities)
-        {
-            if (!IsOnBoard(entity)) continue;
-            if (!IsOwnedBy(entity, player)) continue;
-            var terrain = _terrain[entity.Position.Dim1];
-            if (!IdRegistry<TerrainConfig>.TryGet(terrain.ToString(), out var config) || !config.AppliesOnTurnEnd) continue;
-            ApplyTerrainEffects(config, entity.Position, terrain);
-        }
-    }
-
-    private void ApplyTerrainEffects(TerrainConfig config, GridPosition position, TerrainType terrain)
-    {
-        var entity = GetEntity(position);
-        if (entity == null || IgnoresTerrain(entity, terrain)) return;
-        var steps = new GridSteps();
-        steps.Add(new GridStep(position, GridDirection.All, 0));
-        EffectResolver.Run(new EffectContext(new GridSource(this, position, entity), null), steps, config.Effects);
-    }
-
-    private void TickTerrain()
-    {
-        var changed = false;
-        for (var i = 0; i < _terrain.Length; i++)
-        {
-            if (_terrainTurns[i] <= 0) continue;
-            if (--_terrainTurns[i] == 0)
-            {
-                _terrain[i] = TerrainType.Plain;
-                changed = true;
-            }
-        }
-        if (changed) RefreshAuras();
-    }
-
     public bool TryGetTerrain(GridPosition position, out TerrainType terrainType)
     {
         if (!position.IsValid())
@@ -208,108 +177,6 @@ public sealed partial class GridState
         terrainType = _terrain[position.Dim1];
         return true;
     }
-
-    internal void SetTerrain(GridPosition position, TerrainType terrain, int turns)
-    {
-        if (!position.IsValid()) return;
-        var existing = _terrain[position.Dim1];
-        var existingTurns = _terrainTurns[position.Dim1];
-        var nextTurns = ResolveTerrain(existing, existingTurns, terrain, turns, Definition.PlayerCount, out var next);
-        var hasConfig = IdRegistry<TerrainConfig>.TryGet(next.ToString(), out var config);
-        if (hasConfig && config.EmptyOnly && _entities[position.Dim1] != null) return;
-        var spreadThorns = MatchesPair(existing, terrain, TerrainType.Thorns, TerrainType.Burning);
-        _terrain[position.Dim1] = next;
-        _terrainTurns[position.Dim1] = nextTurns;
-        var affected = new List<GridPosition> { position };
-        if (spreadThorns)
-        {
-            SpreadBurningThorns(position, nextTurns, affected);
-        }
-        RefreshAuras();
-        if (hasConfig && config.AppliesOnPlace)
-        {
-            foreach (var pos in affected) ApplyTerrainAt(pos);
-        }
-    }
-
-    private void SpreadBurningThorns(GridPosition start, int turns, List<GridPosition> affected)
-    {
-        var queue = new Queue<GridPosition>();
-        queue.Enqueue(start);
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            foreach (var (dx, dy) in GridUtil.OrthogonalOffsets)
-            {
-                var next = new GridPosition(this, (current.Dim2.x + dx, current.Dim2.y + dy));
-                if (!next.IsValid() || _terrain[next.Dim1] != TerrainType.Thorns) continue;
-                _terrain[next.Dim1] = TerrainType.Burning;
-                _terrainTurns[next.Dim1] = turns;
-                affected.Add(next);
-                queue.Enqueue(next);
-            }
-        }
-    }
-
-    private static int ResolveTerrain(TerrainType existing, int existingTurns, TerrainType incoming, int incomingTurns, int roundTurns, out TerrainType result)
-    {
-        if (incoming == TerrainType.Plain)
-        {
-            result = TerrainType.Plain;
-            return 0;
-        }
-        if (existing == TerrainType.Plain)
-        {
-            result = incoming;
-            return incomingTurns;
-        }
-        if (existing == incoming)
-        {
-            result = incoming;
-            return System.Math.Max(existingTurns, incomingTurns);
-        }
-        if (MatchesPair(existing, incoming, TerrainType.Wet, TerrainType.Burning))
-        {
-            result = TerrainType.Plain;
-            return 0;
-        }
-        if (MatchesPair(existing, incoming, TerrainType.Thorns, TerrainType.Burning))
-        {
-            result = TerrainType.Burning;
-            return incoming == TerrainType.Burning ? incomingTurns : existingTurns;
-        }
-        if (MatchesPair(existing, incoming, TerrainType.Freezing, TerrainType.Burning))
-        {
-            result = TerrainType.Wet;
-            return incomingTurns;
-        }
-        if (MatchesPair(existing, incoming, TerrainType.Freezing, TerrainType.Wet))
-        {
-            result = TerrainType.Freezing;
-            var baseTurns = existing == TerrainType.Freezing ? existingTurns : incomingTurns;
-            return baseTurns > 0 ? baseTurns + roundTurns : 0;
-        }
-        if (MatchesPair(existing, incoming, TerrainType.Thorns, TerrainType.Wet))
-        {
-            result = TerrainType.Thorns;
-            var baseTurns = existing == TerrainType.Thorns ? existingTurns : incomingTurns;
-            return baseTurns > 0 ? baseTurns + roundTurns : 0;
-        }
-        if (MatchesPair(existing, incoming, TerrainType.Thorns, TerrainType.Freezing))
-        {
-            result = TerrainType.Freezing;
-            return existing == TerrainType.Freezing ? existingTurns : incomingTurns;
-        }
-        result = incoming;
-        return incomingTurns;
-    }
-
-    private static bool MatchesPair(TerrainType a, TerrainType b, TerrainType first, TerrainType second)
-    {
-        return (a == first && b == second) || (a == second && b == first);
-    }
-
-    public int GetTerrainTurns(GridPosition position) => position.IsValid() ? _terrainTurns[position.Dim1] : 0;
 
     public HashSet<GridPosition> GetControllableEntityPositions() => GetControllableEntityPositions(ActivePlayer);
 

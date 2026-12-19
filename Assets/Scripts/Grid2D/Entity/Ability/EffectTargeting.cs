@@ -38,6 +38,14 @@ public abstract class EffectTargeting
         foreach (var position in steps.GetPositions()) positions.Add(position);
         return positions;
     }
+
+    internal static int RangeBonusOf(Entity source)
+    {
+        if (source == null || !source.TryGetComponent<StatusComponent>(out var statuses)) return 0;
+        foreach (var status in statuses.Statuses)
+            if (status.Id == "Range") return status.Count;
+        return 0;
+    }
 }
 
 public sealed class ShapeTargeting : EffectTargeting
@@ -45,8 +53,9 @@ public sealed class ShapeTargeting : EffectTargeting
     public GridSelection Shape { get; init; }
     public bool? IsArea { get; init; }
     public int MaxHits { get; init; }
-    public Occupant HitFilter { get; init; } = Occupant.Units & ~Occupant.Self;
+    public Occupant HitFilter { get; init; } = Occupant.Occupied & ~Occupant.Self;
     public Value DistanceBonus { get; init; }
+    public bool ApplyRangeBonus { get; init; } = true;
 
     public override bool IsAreaDamage => IsArea ?? IsNonLinear(Shape);
     public bool DrawsProjectileLines => !IsAreaDamage && HasSingleLaneRay(Shape, MaxHits, DistanceBonus != null);
@@ -69,6 +78,7 @@ public sealed class ShapeTargeting : EffectTargeting
     {
         if (Shape == null) return new GridSteps();
         var bonus = DistanceBonus != null ? DistanceBonus.Eval(ctx) : 0;
+        if (ApplyRangeBonus) bonus += RangeBonusOf(ctx.Origin.Entity);
         return Shape.GetGridSteps(ctx.Origin, bonus);
     }
 
@@ -135,8 +145,9 @@ public sealed class SeekTargeting : EffectTargeting
     public enum SeekRule { LowestHealth, HighestHealth, Closest, Farthest }
 
     public GridSelection Range { get; init; }
-    public Occupant Filter { get; init; } = Occupant.Enemy;
+    public Occupant Filter { get; init; } = Occupant.Hostile;
     public SeekRule Rule { get; init; } = SeekRule.LowestHealth;
+    public bool PrioritizeUnits { get; init; } = true;
 
     internal override GridSteps ResolveSteps(in EffectContext ctx)
     {
@@ -154,10 +165,16 @@ public sealed class SeekTargeting : EffectTargeting
         origin.Entity.SetFacing(GridUtil.ClosestOrthogonalFacing(origin.Position, picked.Position, origin.Entity.Facing));
     }
 
+    public GridSteps GetRangeSteps(GridSource origin)
+    {
+        if (Range == null) return new GridSteps();
+        return Range.GetGridSteps(origin, RangeBonusOf(origin.Entity));
+    }
+
     public Entity Pick(GridSource origin)
     {
         if (Range == null) return null;
-        var candidates = Range.GetGridSteps(origin);
+        var candidates = GetRangeSteps(origin);
         var matching = new HashSet<Entity>();
         foreach (var position in candidates.GetPositions())
         {
@@ -168,13 +185,18 @@ public sealed class SeekTargeting : EffectTargeting
         if (matching.Count == 0) return null;
 
         Entity best = null;
+        var bestIsObstacle = true;
         var bestScore = int.MaxValue;
         foreach (var entity in origin.Grid.ResolutionOrder.GetOrderByPriority(matching))
         {
+            var isObstacle = PrioritizeUnits && entity.IsObstacle;
             var score = Score(entity, candidates.GetShortestDistance(entity.Position));
-            if (best == null || score < bestScore)
+            var betterPriority = bestIsObstacle && !isObstacle;
+            var betterScore = isObstacle == bestIsObstacle && score < bestScore;
+            if (best == null || betterPriority || betterScore)
             {
                 best = entity;
+                bestIsObstacle = isObstacle;
                 bestScore = score;
             }
         }

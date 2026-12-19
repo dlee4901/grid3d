@@ -24,7 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "KnightSummon",
         DisplayName = "Shockwave",
-        Description = "On summon, deal {Damage} damage to surrounding units.",
+        Description = "Deal {Damage} damage to units in area.",
         Trigger = new Trigger
         {
             On = GameEvent.Summoned
@@ -37,7 +37,7 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
             }
         }
@@ -48,7 +48,7 @@ public static partial class NewAbilityConfigs
         Id = "KnightMove",
         DisplayName = "Cleave",
         Cooldown = 1,
-        Description = "On move, deal {Damage} damage to units ahead.",
+        Description = "Deal {Damage} damage to units in area.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -61,7 +61,7 @@ public static partial class NewAbilityConfigs
         {
             new DamageEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 1
             }
         }
@@ -72,7 +72,7 @@ public static partial class NewAbilityConfigs
         Id = "KnightTurnEnd",
         DisplayName = "Guard",
         Cooldown = 1,
-        Description = "At the end of turn, gain {Shield} facing forward.",
+        Description = "Gain {Shield} facing forward.",
         Trigger = new Trigger
         {
             On = GameEvent.TurnEnd
