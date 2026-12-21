@@ -9,7 +9,8 @@ public sealed class GlyphShape
     public int Columns { get; }
     public int Rows { get; }
     public ShapeCellKind[] Cells { get; }
-    public float[] Angles { get; }
+    public int[] DirectionMasks { get; }
+    public int[] WaveLayers { get; }
 
     private GlyphShape(string label, int columns, int rows)
     {
@@ -17,7 +18,8 @@ public sealed class GlyphShape
         Columns = columns;
         Rows = rows;
         Cells = new ShapeCellKind[columns * rows];
-        Angles = new float[columns * rows];
+        DirectionMasks = new int[columns * rows];
+        WaveLayers = new int[columns * rows];
     }
 
     public static GlyphShape FromPanel(AbilityShapePanel panel)
@@ -35,12 +37,38 @@ public sealed class GlyphShape
             if (entry.Y > maxY) maxY = entry.Y;
         }
 
-        if (panel.ShowCaster)
+        while (maxX - minX + 1 < 3)
         {
-            var halfX = Mathf.Max(Mathf.Abs(minX), Mathf.Abs(maxX));
-            if (halfX < 1) halfX = 1;
-            minX = -halfX;
-            maxX = halfX;
+            if (minX == 0 && maxX == 0)
+            {
+                minX = -1;
+                maxX = 1;
+            }
+            else if (Mathf.Abs(minX) <= Mathf.Abs(maxX))
+            {
+                minX--;
+            }
+            else
+            {
+                maxX++;
+            }
+        }
+
+        while (maxY - minY + 1 < 3)
+        {
+            if (minY == 0 && maxY == 0)
+            {
+                minY = -1;
+                maxY = 1;
+            }
+            else if (Mathf.Abs(minY) <= Mathf.Abs(maxY))
+            {
+                minY--;
+            }
+            else
+            {
+                maxY++;
+            }
         }
 
         var cols = maxX - minX + 1;
@@ -49,29 +77,30 @@ public sealed class GlyphShape
 
         foreach (var entry in panel.Cells)
         {
-            shape.Set(entry.X, entry.Y, minX, maxY, entry.Kind, entry.Angle);
+            shape.Set(entry.X, entry.Y, minX, maxY, entry.Kind, entry.DirectionMask, entry.WaveLayer);
         }
 
         if (panel.ShowCaster)
         {
-            shape.Set(0, 0, minX, maxY, ShapeCellKind.Caster, 0f);
+            shape.Set(0, 0, minX, maxY, ShapeCellKind.Caster, 0, 0);
         }
         else if (panel.ShowOrigin)
         {
-            shape.Set(0, 0, minX, maxY, ShapeCellKind.Origin, 0f);
+            shape.Set(0, 0, minX, maxY, ShapeCellKind.Origin, 0, 0);
         }
 
         return shape;
     }
 
-    private void Set(int x, int y, int left, int top, ShapeCellKind kind, float angle)
+    private void Set(int x, int y, int left, int top, ShapeCellKind kind, int directionMask, int waveLayer)
     {
         var column = x - left;
         var row = top - y;
         if (column < 0 || column >= Columns || row < 0 || row >= Rows) return;
         var index = row * Columns + column;
         Cells[index] = kind;
-        Angles[index] = angle;
+        DirectionMasks[index] = directionMask;
+        WaveLayers[index] = waveLayer;
     }
 }
 
@@ -98,11 +127,11 @@ public class ShapeGlyph : MonoBehaviour
         for (var i = 0; i < shape.Cells.Length; i++)
         {
             var kind = shape.Cells[i];
-            var angle = shape.Angles[i];
+            var directionMask = shape.DirectionMasks[i];
             var image = Instantiate(_cell, _grid.transform);
             image.color = ColorOf(kind);
             image.gameObject.SetActive(true);
-            AddOverlay(image.transform, kind, angle, cellSize);
+            AddOverlay(image.transform, kind, directionMask, cellSize);
         }
 
         var width = shape.Columns * cellSize + Mathf.Max(0, shape.Columns - 1) * gap;
@@ -112,7 +141,7 @@ public class ShapeGlyph : MonoBehaviour
         return new Vector2(width, height);
     }
 
-    private void AddOverlay(Transform parent, ShapeCellKind kind, float angle, float cellSize)
+    private void AddOverlay(Transform parent, ShapeCellKind kind, int directionMask, float cellSize)
     {
         Sprite sprite = null;
         Color tint = Color.white;
@@ -130,29 +159,11 @@ public class ShapeGlyph : MonoBehaviour
             tint = Color.white;
             scale = 0.65f;
         }
-        else if (kind == ShapeCellKind.Wave)
+        else if (kind == ShapeCellKind.WaveExtend || kind == ShapeCellKind.ProjectileExtend || kind == ShapeCellKind.MoveExtend)
         {
-            sprite = _chevronSprite;
-            tint = new Color(36f / 255f, 38f / 255f, 43f / 255f, 160f / 255f);
-            scale = 0.6f;
-        }
-        else if (kind == ShapeCellKind.WaveExtend)
-        {
-            sprite = _chevronSprite;
+            sprite = DirectionArrowSprites.Get(directionMask);
             tint = Color.white;
-            scale = 0.6f;
-        }
-        else if (kind == ShapeCellKind.Projectile || kind == ShapeCellKind.ProjectileEnd)
-        {
-            sprite = _arrowSprite;
-            tint = kind == ShapeCellKind.ProjectileEnd ? Color.white : new Color(1f, 208f / 255f, 196f / 255f, 1f);
-            scale = 0.7f;
-        }
-        else if (kind == ShapeCellKind.MoveExtend)
-        {
-            sprite = _arrowSprite;
-            tint = Color.white;
-            scale = 0.7f;
+            scale = DirectionArrowSprites.IsMultiDirection(directionMask) ? 0.82f : 0.72f;
         }
 
         if (sprite == null) return;
@@ -164,7 +175,6 @@ public class ShapeGlyph : MonoBehaviour
         overlayRect.anchorMax = new Vector2(0.5f, 0.5f);
         overlayRect.pivot = new Vector2(0.5f, 0.5f);
         overlayRect.sizeDelta = new Vector2(cellSize * scale, cellSize * scale);
-        overlayRect.localRotation = Quaternion.Euler(0f, 0f, angle);
 
         var overlayImg = overlayObj.GetComponent<Image>();
         overlayImg.sprite = sprite;
@@ -194,8 +204,9 @@ public class ShapeGlyph : MonoBehaviour
             case ShapeCellKind.Area:
             case ShapeCellKind.Wave: return palette.GlyphArea;
             case ShapeCellKind.WaveExtend: return new Color(palette.GlyphArea.r, palette.GlyphArea.g, palette.GlyphArea.b, 128f / 255f);
-            case ShapeCellKind.Projectile: return palette.GlyphProjectile;
-            case ShapeCellKind.ProjectileEnd: return new Color(palette.GlyphArea.r, palette.GlyphArea.g, palette.GlyphArea.b, 144f / 255f);
+            case ShapeCellKind.Projectile:
+            case ShapeCellKind.ProjectileEnd: return palette.GlyphProjectile;
+            case ShapeCellKind.ProjectileExtend: return new Color(palette.GlyphArea.r, palette.GlyphArea.g, palette.GlyphArea.b, 144f / 255f);
             case ShapeCellKind.Spread: return palette.GlyphSpread;
             default: return palette.GlyphEmpty;
         }

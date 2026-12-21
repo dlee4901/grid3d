@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-public enum TerrainType { Plain, Water, Chasm }
+public enum TerrainType { Plain, Water, Chasm, Capture }
 
 public enum SeatTransform { Identity, Rotate180, MirrorX, MirrorY }
 
@@ -19,10 +19,13 @@ public class TerrainPlacement : PositionConfig
 public class EntityStartConfig : PositionConfig
 {
     public string EntityId { get; init; }
+    public int Player { get; init; }
 }
 
 public sealed class GridDefinition : IDisplayNamed
 {
+    public int CaptureWinPoints { get; init; } = 20;
+
     public string Id { get; init; }
     public string DisplayName { get; init; }
     public int X { get; init; }
@@ -35,32 +38,28 @@ public sealed class GridDefinition : IDisplayNamed
     }
     public MatchFormat Format { get; init; } = MatchFormat.OneVsOne;
     public int PlayerCount => Format.PlayerCount();
-    public int CaptureTurns { get; init; } = 3;
     public bool RosterMode { get; init; }
+    public bool CardManaMode { get; init; }
+    public int MaxCardCopies { get; init; } = 2;
+    public int DeckSize { get; init; }
+    public int MaxManaCap { get; init; } = 10;
+    public bool RequireSummonSource { get; init; }
     public int ActiveRosterSize { get; init; } = 3;
     public IReadOnlyList<SeatTransform> SeatTransforms { get; init; }
 
     public List<TerrainPlacement> Terrain { get; init; }
     public List<PositionConfig> PlayerStartPositions { get; init; }
-    public List<PositionConfig> PlayerCapturePositions { get; init; }
-    public PositionConfig BonusActionPositions { get; init; }
     public List<EntityStartConfig> EntityStartPositions { get; init; }
 
     public GridShape Shape { get; private set; }
     public TerrainType[] TerrainMap { get; private set; }
     public IReadOnlyDictionary<int, int> SpawnPlayers => _spawnPlayers;
     public IReadOnlyDictionary<int, HashSet<int>> PlayerSpawns => _playerSpawns;
-    public IReadOnlyDictionary<int, int> CapturePlayers => _capturePlayers;
-    public IReadOnlyList<int> CaptureZone => _captureZone;
-    public IReadOnlyCollection<int> BonusActionSquares => _bonusActionSquares;
-    public bool HasPlayerCaptures => _capturePlayers.Count > 0;
+    public bool HasCaptureTiles { get; private set; }
 
     private static readonly SeatTransform[] DefaultTwoPlayerTransforms = { SeatTransform.Identity, SeatTransform.Rotate180 };
 
     private readonly Dictionary<int, int> _spawnPlayers = new();
-    private readonly Dictionary<int, int> _capturePlayers = new();
-    private readonly List<int> _captureZone = new();
-    private readonly HashSet<int> _bonusActionSquares = new();
     private readonly int? _maxTeamCost;
     private readonly Dictionary<int, HashSet<int>> _playerSpawns = new();
     private GridDirectionFacing[] _facings;
@@ -75,20 +74,75 @@ public sealed class GridDefinition : IDisplayNamed
 
     public Entity CreateEntity(EntityConfig config, int player)
     {
-        var owner = config.IsObstacle ? 0 : player;
-        return Entity.Create(config, owner, SideOf(owner), FacingOf(owner));
+        return Entity.Create(config, player, SideOf(player), FacingOf(player));
     }
 
     public Entity CreateEntity(EntityConfig config, int player, GridDirectionFacing facing)
     {
-        var owner = config.IsObstacle ? 0 : player;
-        return Entity.Create(config, owner, SideOf(owner), facing);
+        return Entity.Create(config, player, SideOf(player), facing);
+    }
+
+    public GridDefinition WithCardManaMode(int openingHandSize = 4, int maxManaCap = 10, int maxCardCopies = 2)
+    {
+        var copy = new GridDefinition
+        {
+            CaptureWinPoints = CaptureWinPoints,
+            Id = Id,
+            DisplayName = DisplayName,
+            X = X,
+            Y = Y,
+            Layout = Layout,
+            MaxTeamCost = MaxTeamCost,
+            Format = Format,
+            RosterMode = true,
+            CardManaMode = true,
+            MaxCardCopies = maxCardCopies,
+            DeckSize = DeckSize,
+            MaxManaCap = maxManaCap,
+            RequireSummonSource = RequireSummonSource,
+            ActiveRosterSize = openingHandSize,
+            SeatTransforms = SeatTransforms,
+            Terrain = Terrain,
+            PlayerStartPositions = PlayerStartPositions,
+            EntityStartPositions = EntityStartPositions
+        };
+        copy.Init();
+        return copy;
+    }
+
+    public GridDefinition WithDeckSize(int deckSize)
+    {
+        var copy = new GridDefinition
+        {
+            CaptureWinPoints = CaptureWinPoints,
+            Id = Id,
+            DisplayName = DisplayName,
+            X = X,
+            Y = Y,
+            Layout = Layout,
+            MaxTeamCost = MaxTeamCost,
+            Format = Format,
+            RosterMode = RosterMode,
+            CardManaMode = CardManaMode,
+            MaxCardCopies = MaxCardCopies,
+            DeckSize = deckSize,
+            MaxManaCap = MaxManaCap,
+            RequireSummonSource = RequireSummonSource,
+            ActiveRosterSize = ActiveRosterSize,
+            SeatTransforms = SeatTransforms,
+            Terrain = Terrain,
+            PlayerStartPositions = PlayerStartPositions,
+            EntityStartPositions = EntityStartPositions
+        };
+        copy.Init();
+        return copy;
     }
 
     internal void Init()
     {
         Shape = new GridShape(X, Y, Layout);
         TerrainMap = new TerrainType[Size];
+        HasCaptureTiles = false;
         if (Terrain != null)
         {
             foreach (var spec in Terrain)
@@ -98,10 +152,11 @@ public sealed class GridDefinition : IDisplayNamed
                 {
                     if (TerrainMap[pos.Dim1] != TerrainType.Plain) continue;
                     TerrainMap[pos.Dim1] = t;
+                    if (t == TerrainType.Capture) HasCaptureTiles = true;
                 }
             }
         }
-        
+
         _spawnPlayers.Clear();
         _playerSpawns.Clear();
         if (PlayerStartPositions != null)
@@ -113,39 +168,9 @@ public sealed class GridDefinition : IDisplayNamed
                     SetSpawnPlayer(pos, player);
             }
         }
-        _capturePlayers.Clear();
-        _captureZone.Clear();
-        if (PlayerCapturePositions != null)
-        {
-            for (var i = 0; i < PlayerCapturePositions.Count; i++)
-            {
-                var player = i + 1;
-                foreach (var pos in ResolvePositions(PlayerCapturePositions[i]))
-                {
-                    if (!_capturePlayers.TryAdd(pos.Dim1, player)) continue;
-                    _captureZone.Add(pos.Dim1);
-                }
-            }
-        }
-        else
-        {
-            BuildCaptureZone();
-        }
-        _bonusActionSquares.Clear();
-        if (BonusActionPositions != null)
-        {
-            foreach (var pos in ResolvePositions(BonusActionPositions))
-            {
-                _bonusActionSquares.Add(pos.Dim1);
-            }
-        }
         ComputeFacings();
         IsSymmetric = ComputeSymmetric();
     }
-
-    public bool IsCaptureZone(GridPosition position) => position.IsValid() && _captureZone.Contains(position.Dim1);
-
-    public bool IsBonusActionSquare(GridPosition position) => position.IsValid() && _bonusActionSquares.Contains(position.Dim1);
 
     public TerrainType GetTerrain(GridPosition position)
     {
@@ -155,39 +180,10 @@ public sealed class GridDefinition : IDisplayNamed
 
     public bool IsChasm(GridPosition position) => GetTerrain(position) == TerrainType.Chasm;
 
-    public bool IsSummonable(GridPosition position) => position.IsValid() && !IsCaptureZone(position) && GetTerrain(position) == TerrainType.Plain;
-
-    public int GetCapturePlayer(GridPosition position) => position.IsValid() ? _capturePlayers.GetValueOrDefault(position.Dim1, 0) : 0;
+    public bool IsSummonable(GridPosition position) => position.IsValid() && GetTerrain(position) == TerrainType.Plain;
 
     public bool IsSpawnSquare(GridPosition position) => position.IsValid() && _spawnPlayers.ContainsKey(position.Dim1);
 
-    private void BuildCaptureZone()
-    {
-        var centerX = X / 2;
-        var centerY = Y / 2;
-        if (X % 2 == 0 && Y % 2 == 0)
-        {
-            AddCaptureCell(centerX - 1, centerY - 1);
-            AddCaptureCell(centerX, centerY - 1);
-            AddCaptureCell(centerX - 1, centerY);
-            AddCaptureCell(centerX, centerY);
-            return;
-        }
-        if (X % 2 == 1 && Y % 2 == 1)
-        {
-            AddCaptureCell(centerX, centerY - 1);
-            AddCaptureCell(centerX - 1, centerY);
-            AddCaptureCell(centerX, centerY);
-            AddCaptureCell(centerX + 1, centerY);
-            AddCaptureCell(centerX, centerY + 1);
-        }
-    }
-
-    private void AddCaptureCell(int x, int y)
-    {
-        if (Shape.Contains((x, y))) _captureZone.Add(y * X + x);
-    }
-    
     private void ComputeFacings()
     {
         _facings = new GridDirectionFacing[PlayerCount + 1];
@@ -254,10 +250,6 @@ public sealed class GridDefinition : IDisplayNamed
                 var ownSpawn = _spawnPlayers.GetValueOrDefault(position, 0) == 1;
                 var imageSpawn = _spawnPlayers.GetValueOrDefault(image, 0) == seat;
                 if (ownSpawn != imageSpawn) return false;
-                var ownCapture = _capturePlayers.GetValueOrDefault(position, 0) == 1;
-                var imageCapture = _capturePlayers.GetValueOrDefault(image, 0) == seat;
-                if (ownCapture != imageCapture) return false;
-                if (_bonusActionSquares.Contains(position) != _bonusActionSquares.Contains(image)) return false;
             }
         }
         return true;
@@ -298,13 +290,6 @@ public sealed class GridDefinition : IDisplayNamed
         if (!_playerSpawns.TryGetValue(player, out var set))
             _playerSpawns[player] = set = new HashSet<int>();
         set.Add(position.Dim1);
-        return true;
-    }
-
-    private bool SetTileTerrain(GridPosition position, TerrainType terrain)
-    {
-        if (!position.IsValid() || TerrainMap == null) return false;
-        TerrainMap[position.Dim1] = terrain;
         return true;
     }
 }

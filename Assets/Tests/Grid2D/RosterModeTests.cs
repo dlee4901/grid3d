@@ -16,7 +16,7 @@ public class RosterModeTests
         RegisterFields<StatusConfig>(typeof(NewStatusConfigs));
         RegisterFields<TerrainConfig>(typeof(NewTerrainConfigs));
         RegisterFields<GridDefinition>(typeof(NewMapConfigs));
-        NewMapConfigs.Arena_8x8.Init();
+        NewMapConfigs.Arena_7x7.Init();
     }
 
     private static void RegisterFields<T>(System.Type container) where T : INameId
@@ -31,7 +31,16 @@ public class RosterModeTests
 
     private static TurnExecutor StartRosterMatch(string[] p1Units, string[] p2Units)
     {
-        var map = NewMapConfigs.Arena_8x8;
+        var map = new GridDefinition
+        {
+            Id = "TestRosterArena8x8",
+            DisplayName = "Test Roster Arena 8x8",
+            X = 8,
+            Y = 8,
+            MaxTeamCost = 16,
+            RosterMode = true
+        };
+        map.Init();
         var executor = TurnExecutor.ForDefinition(map);
         executor.Apply(new LoadTeamCommand(1, RosterTeam("P1", map.Id, p1Units)));
         executor.Apply(new LoadTeamCommand(2, RosterTeam("P2", map.Id, p2Units)));
@@ -47,7 +56,7 @@ public class RosterModeTests
     }
 
     [Test]
-    public void SpawnTeams_PopulatesSingleUseRosters_AndGrantsOneActionPoint()
+    public void SpawnTeams_PopulatesSingleUseRosters_AndGrantsOneSummonAndOneMove()
     {
         var executor = StartRosterMatch(new[] { "Knight", "Archer" }, new[] { "Rogue", "Paladin" });
         var state = executor.State;
@@ -58,7 +67,8 @@ public class RosterModeTests
         Assert.AreEqual(0, state.GetReserves(1).Count);
         Assert.AreEqual(0, state.GetReserves(2).Count);
         Assert.AreEqual(1, state.ActivePlayer);
-        Assert.AreEqual(1, state.ActionPoints);
+        Assert.AreEqual(1, state.SummonsRemaining);
+        Assert.AreEqual(1, state.MovesRemaining);
         Assert.IsFalse(state.IsGameOver);
     }
 
@@ -68,70 +78,37 @@ public class RosterModeTests
         var executor = StartRosterMatch(new[] { "Knight" }, new[] { "Rogue" });
         Assert.IsFalse(executor.Apply(new EndTurnCommand(1)));
         Assert.AreEqual(1, executor.State.ActivePlayer);
-        Assert.AreEqual(1, executor.State.ActionPoints);
+        Assert.AreEqual(1, executor.State.SummonsRemaining);
+        Assert.AreEqual(1, executor.State.MovesRemaining);
     }
 
     [Test]
-    public void SummonUnit_ConsumesRosterAndActionPoint_SetsFacing_AndPassesTurn()
+    public void PlayerCanSummonAndMoveInAnyOrder()
     {
-        var executor = StartRosterMatch(new[] { "Knight", "Archer" }, new[] { "Rogue" });
+        var executor = StartRosterMatch(new[] { "Knight", "Archer" }, new[] { "Rogue", "Paladin" });
 
         Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 10, GridDirectionFacing.North)));
-        var knight = executor.State.GetEntity(10);
-        Assert.NotNull(knight);
-        Assert.AreEqual(GridDirectionFacing.North, knight.Facing);
-        CollectionAssert.AreEqual(new[] { "Archer" }, executor.State.GetHand(1));
+        Assert.AreEqual(1, executor.State.ActivePlayer);
+        Assert.AreEqual(0, executor.State.SummonsRemaining);
+        Assert.AreEqual(1, executor.State.MovesRemaining);
+        Assert.IsFalse(executor.Apply(new SummonUnitCommand(1, "Archer", 11, GridDirectionFacing.North)));
+
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, "MoveOrthogonal3", 10, new[] { 18 })));
         Assert.AreEqual(2, executor.State.ActivePlayer);
-        Assert.AreEqual(1, executor.State.ActionPoints);
+        Assert.AreEqual(1, executor.State.SummonsRemaining);
+        Assert.AreEqual(1, executor.State.MovesRemaining);
 
         Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Rogue", 50, GridDirectionFacing.South)));
-        var rogue = executor.State.GetEntity(50);
-        Assert.NotNull(rogue);
-        Assert.AreEqual(GridDirectionFacing.South, rogue.Facing);
-        Assert.AreEqual(0, executor.State.GetHand(2).Count);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(2, "MoveAll3", 50, new[] { 42 })));
         Assert.AreEqual(1, executor.State.ActivePlayer);
-    }
 
-    [Test]
-    public void BonusActionSquare_GrantsExtraActionPointAtTurnStart()
-    {
-        var map = new GridDefinition
-        {
-            Id = "TestBonusArena",
-            DisplayName = "Test Bonus Arena",
-            X = 8,
-            Y = 8,
-            MaxTeamCost = 16,
-            RosterMode = true,
-            CaptureTurns = 3,
-            BonusActionPositions = new PositionConfig
-            {
-                PositionValues = new List<int>
-                {
-                    25,
-                    38
-                }
-            }
-        };
-        map.Init();
-        var executor = TurnExecutor.ForDefinition(map);
-        executor.Apply(new LoadTeamCommand(1, RosterTeam("P1", map.Id, new[] { "Knight", "Archer" })));
-        executor.Apply(new LoadTeamCommand(2, RosterTeam("P2", map.Id, new[] { "Paladin", "Rogue" })));
-        executor.Apply(new SpawnTeamsCommand());
-
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Knight", 25, GridDirectionFacing.North)));
-        Assert.AreEqual(2, executor.State.ActivePlayer);
-        Assert.AreEqual(1, executor.State.ActionPoints);
-
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, "Paladin", 50, GridDirectionFacing.South)));
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, "MoveOrthogonal3", 18, new[] { 26 })));
         Assert.AreEqual(1, executor.State.ActivePlayer);
-        Assert.AreEqual(2, executor.State.ActionPoints);
+        Assert.AreEqual(1, executor.State.SummonsRemaining);
+        Assert.AreEqual(0, executor.State.MovesRemaining);
+        Assert.IsFalse(executor.Apply(new AbilityCommand(1, "MoveOrthogonal3", 26, new[] { 34 })));
 
         Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "Archer", 10, GridDirectionFacing.North)));
-        Assert.AreEqual(1, executor.State.ActivePlayer);
-        Assert.AreEqual(1, executor.State.ActionPoints);
-
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, "MoveOrthogonal2", 10, new[] { 18 })));
         Assert.AreEqual(2, executor.State.ActivePlayer);
     }
 

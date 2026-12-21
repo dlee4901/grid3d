@@ -18,7 +18,7 @@ public class DeckDrawTests
         RegisterFields<StatusConfig>(typeof(NewStatusConfigs));
         RegisterFields<TerrainConfig>(typeof(NewTerrainConfigs));
         RegisterFields<GridDefinition>(typeof(NewMapConfigs));
-        NewMapConfigs.Arena_8x8.Init();
+        NewMapConfigs.Arena_7x7.Init();
     }
 
     private static void RegisterFields<T>(Type container) where T : INameId
@@ -45,7 +45,7 @@ public class DeckDrawTests
         return new TeamData(id, mapId, placements);
     }
 
-    private static GridDefinition CreateRosterMap(string id = "TestDeckArena", List<int> bonusSquares = null)
+    private static GridDefinition CreateRosterMap(string id = "TestDeckArena")
     {
         var map = new GridDefinition
         {
@@ -55,14 +55,7 @@ public class DeckDrawTests
             Y = 8,
             MaxTeamCost = 30,
             RosterMode = true,
-            ActiveRosterSize = 3,
-            CaptureTurns = 3,
-            BonusActionPositions = bonusSquares != null
-                ? new PositionConfig
-                {
-                    PositionValues = bonusSquares
-                }
-                : null
+            ActiveRosterSize = 3
         };
         map.Init();
         return map;
@@ -166,7 +159,7 @@ public class DeckDrawTests
     }
 
     [Test]
-    public void FirstShuffle_IsFree_DrawsNoSameUnits_AndKeepsTurnActive()
+    public void FirstRefresh_IsFree_DrawsNoSameUnits_AndKeepsTurnActive()
     {
         var map = CreateRosterMap();
         var executor = StartMatch(
@@ -176,16 +169,15 @@ public class DeckDrawTests
         var state = executor.State;
 
         var originalHand = state.GetHand(1).ToList();
-        Assert.IsTrue(state.HasFreeShuffle(1));
-        Assert.AreEqual(0, state.ShuffleCost(1));
-        Assert.IsTrue(state.CanShuffle(1));
+        Assert.IsTrue(state.HasFreeRefresh(1));
+        Assert.IsTrue(state.CanRefresh(1));
 
-        Assert.IsTrue(executor.Apply(new ShuffleHandCommand(1, FixedSeed(42))));
+        Assert.IsTrue(executor.Apply(new RefreshHandCommand(1, FixedSeed(42))));
 
-        Assert.IsFalse(state.HasFreeShuffle(1));
-        Assert.AreEqual(1, state.ShuffleCost(1));
+        Assert.IsFalse(state.HasFreeRefresh(1));
         Assert.AreEqual(1, state.ActivePlayer);
-        Assert.AreEqual(1, state.ActionPoints);
+        Assert.AreEqual(1, state.SummonsRemaining);
+        Assert.AreEqual(1, state.MovesRemaining);
         Assert.AreEqual(3, state.GetHand(1).Count);
         Assert.AreEqual(4, state.GetReserves(1).Count);
         CollectionAssert.IsEmpty(originalHand.Intersect(state.GetHand(1)));
@@ -193,36 +185,28 @@ public class DeckDrawTests
     }
 
     [Test]
-    public void PaidShuffle_CostsOneActionPoint_AllowsMultiplePerTurn_AndEndsTurnAtZero()
+    public void PaidRefresh_ConsumesSummonAction_AndEndsTurnWhenNoMoveAvailable()
     {
-        var map = CreateRosterMap("TestMultiShuffle", new List<int> { 25 });
+        var map = CreateRosterMap("TestMultiRefresh");
         var executor = StartMatch(
             map,
             new[] { "Rogue", "Knight", "Archer", "Paladin", "Pirate", "Bomber" },
             new[] { "Knight", "Archer" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, executor.State.GetHand(1)[0], 25, GridDirectionFacing.North)));
-        Assert.IsTrue(executor.Apply(new DrawUnitsCommand(1, 1, FixedSeed(20))));
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(2, executor.State.GetHand(2)[0], 50, GridDirectionFacing.South)));
-
         var state = executor.State;
         Assert.AreEqual(1, state.ActivePlayer);
-        Assert.AreEqual(2, state.ActionPoints);
+        Assert.AreEqual(1, state.SummonsRemaining);
 
-        Assert.IsTrue(executor.Apply(new ShuffleHandCommand(1, FixedSeed(21))));
-        Assert.AreEqual(2, state.ActionPoints);
+        Assert.IsTrue(executor.Apply(new RefreshHandCommand(1, FixedSeed(21))));
+        Assert.AreEqual(1, state.SummonsRemaining);
         Assert.AreEqual(1, state.ActivePlayer);
 
-        Assert.IsTrue(executor.Apply(new ShuffleHandCommand(1, FixedSeed(22))));
-        Assert.AreEqual(1, state.ActionPoints);
-        Assert.AreEqual(1, state.ActivePlayer);
-
-        Assert.IsTrue(executor.Apply(new ShuffleHandCommand(1, FixedSeed(23))));
+        Assert.IsTrue(executor.Apply(new RefreshHandCommand(1, FixedSeed(22))));
         Assert.AreEqual(2, state.ActivePlayer);
     }
 
     [Test]
-    public void Shuffle_WhenReservesSmallerThanHand_TakesAllReservesThenDrawsRemaining()
+    public void Refresh_WhenReservesSmallerThanHand_TakesAllReservesThenDrawsRemaining()
     {
         var map = CreateRosterMap();
         var executor = StartMatch(
@@ -234,7 +218,7 @@ public class DeckDrawTests
         var originalHand = state.GetHand(1).ToList();
         var singleReserve = state.GetReserves(1)[0];
 
-        Assert.IsTrue(executor.Apply(new ShuffleHandCommand(1, FixedSeed(55))));
+        Assert.IsTrue(executor.Apply(new RefreshHandCommand(1, FixedSeed(55))));
 
         Assert.AreEqual(3, state.GetHand(1).Count);
         Assert.AreEqual(1, state.GetReserves(1).Count);
@@ -243,7 +227,7 @@ public class DeckDrawTests
     }
 
     [Test]
-    public void Shuffle_WhenReservesEqualHand_SwapsDeterministicallyWithoutSeed()
+    public void Refresh_WhenReservesEqualHand_SwapsDeterministicallyWithoutSeed()
     {
         var map = CreateRosterMap();
         var executor = StartMatch(
@@ -254,16 +238,16 @@ public class DeckDrawTests
 
         var originalHand = state.GetHand(1).ToList();
         var originalReserves = state.GetReserves(1).ToList();
-        Assert.IsFalse(state.ShuffleNeedsSeed(1));
+        Assert.IsFalse(state.RefreshNeedsSeed(1));
 
-        Assert.IsTrue(executor.Apply(new ShuffleHandCommand(1, seed: null)));
+        Assert.IsTrue(executor.Apply(new RefreshHandCommand(1, seed: null)));
 
         CollectionAssert.AreEquivalent(originalReserves, state.GetHand(1));
         CollectionAssert.AreEqual(originalHand.OrderBy(u => u, StringComparer.Ordinal).ToList(), state.GetReserves(1));
     }
 
     [Test]
-    public void Shuffle_DisabledWhenReservesEmpty()
+    public void Refresh_DisabledWhenReservesEmpty()
     {
         var map = CreateRosterMap();
         var executor = StartMatch(
@@ -273,8 +257,8 @@ public class DeckDrawTests
         var state = executor.State;
 
         Assert.AreEqual(0, state.GetReserves(1).Count);
-        Assert.IsFalse(state.CanShuffle(1));
-        Assert.IsFalse(executor.Apply(new ShuffleHandCommand(1, FixedSeed(7))));
+        Assert.IsFalse(state.CanRefresh(1));
+        Assert.IsFalse(executor.Apply(new RefreshHandCommand(1, FixedSeed(7))));
     }
 
     [Test]
@@ -293,7 +277,7 @@ public class DeckDrawTests
     }
 
     [Test]
-    public void UndoTurn_RevertsHandReservesAndFreeShuffle()
+    public void UndoTurn_RevertsHandReservesAndFreeRefresh()
     {
         var map = CreateRosterMap();
         var executor = StartMatch(
@@ -305,8 +289,8 @@ public class DeckDrawTests
         var initialHand = executor.State.GetHand(1).ToList();
         var initialReserves = executor.State.GetReserves(1).ToList();
 
-        Assert.IsTrue(executor.Apply(new ShuffleHandCommand(1, FixedSeed(30))));
-        Assert.IsFalse(executor.State.HasFreeShuffle(1));
+        Assert.IsTrue(executor.Apply(new RefreshHandCommand(1, FixedSeed(30))));
+        Assert.IsFalse(executor.State.HasFreeRefresh(1));
         Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, executor.State.GetHand(1)[0], 10, GridDirectionFacing.North)));
         Assert.IsTrue(executor.Apply(new DrawUnitsCommand(1, 1, FixedSeed(31))));
         Assert.AreEqual(2, executor.State.ActivePlayer);
@@ -315,7 +299,7 @@ public class DeckDrawTests
 
         Assert.AreEqual(initialHash, executor.StateHash);
         Assert.AreEqual(1, executor.State.ActivePlayer);
-        Assert.IsTrue(executor.State.HasFreeShuffle(1));
+        Assert.IsTrue(executor.State.HasFreeRefresh(1));
         Assert.IsFalse(executor.State.HasPendingDraw);
         CollectionAssert.AreEqual(initialHand, executor.State.GetHand(1));
         CollectionAssert.AreEqual(initialReserves, executor.State.GetReserves(1));
@@ -345,7 +329,7 @@ public class DeckDrawTests
     }
 
     [Test]
-    public void DrawAndShuffleCommands_RoundTripThroughCommandCodec()
+    public void DrawAndRefreshCommands_RoundTripThroughCommandCodec()
     {
         var seed = FixedSeed(77);
 
@@ -357,19 +341,203 @@ public class DeckDrawTests
         Assert.AreEqual(3, drawCmd.Count);
         CollectionAssert.AreEqual(seed, drawCmd.Seed);
 
-        var shuffleSeeded = new ShuffleHandCommand(2, seed, 320);
-        Assert.IsTrue(CommandCodec.TryDecode(CommandCodec.Encode(shuffleSeeded), 2, out var decodedShuffle));
-        var shuffleCmd = decodedShuffle as ShuffleHandCommand;
-        Assert.NotNull(shuffleCmd);
-        Assert.AreEqual(2, shuffleCmd.IssuingPlayer);
-        Assert.AreEqual(320, shuffleCmd.ElapsedMs);
-        CollectionAssert.AreEqual(seed, shuffleCmd.Seed);
+        var refreshSeeded = new RefreshHandCommand(2, seed, 320);
+        Assert.IsTrue(CommandCodec.TryDecode(CommandCodec.Encode(refreshSeeded), 2, out var decodedRefresh));
+        var refreshCmd = decodedRefresh as RefreshHandCommand;
+        Assert.NotNull(refreshCmd);
+        Assert.AreEqual(2, refreshCmd.IssuingPlayer);
+        Assert.AreEqual(320, refreshCmd.ElapsedMs);
+        CollectionAssert.AreEqual(seed, refreshCmd.Seed);
 
-        var shuffleDeterministic = new ShuffleHandCommand(1, null, 120);
-        Assert.IsTrue(CommandCodec.TryDecode(CommandCodec.Encode(shuffleDeterministic), 1, out var decodedDet));
-        var detCmd = decodedDet as ShuffleHandCommand;
+        var refreshDeterministic = new RefreshHandCommand(1, null, 120);
+        Assert.IsTrue(CommandCodec.TryDecode(CommandCodec.Encode(refreshDeterministic), 1, out var decodedDet));
+        var detCmd = decodedDet as RefreshHandCommand;
         Assert.NotNull(detCmd);
         Assert.IsNull(detCmd.Seed);
         Assert.AreEqual(120, detCmd.ElapsedMs);
+
+        var mulligan = new MulliganCommand(1, new[] { 0, 2 }, seed);
+        Assert.IsTrue(CommandCodec.TryDecode(CommandCodec.Encode(mulligan), 1, out var decodedMulligan));
+        var mulliganCmd = decodedMulligan as MulliganCommand;
+        Assert.NotNull(mulliganCmd);
+        Assert.AreEqual(1, mulliganCmd.IssuingPlayer);
+        CollectionAssert.AreEqual(new[] { 0, 2 }, mulliganCmd.HandIndices);
+        CollectionAssert.AreEqual(seed, mulliganCmd.Seed);
+
+        var keepAll = new MulliganCommand(2);
+        Assert.IsTrue(CommandCodec.TryDecode(CommandCodec.Encode(keepAll), 2, out var decodedKeep));
+        var keepCmd = decodedKeep as MulliganCommand;
+        Assert.NotNull(keepCmd);
+        Assert.AreEqual(0, keepCmd.HandIndices.Length);
+        Assert.IsNull(keepCmd.Seed);
+    }
+
+    private static GridDefinition CreateCardManaMap(string id = "TestCardManaArena", int deckSize = 0)
+    {
+        var map = new GridDefinition
+        {
+            Id = id,
+            DisplayName = id,
+            X = 8,
+            Y = 8,
+            RosterMode = true,
+            CardManaMode = true,
+            MaxCardCopies = 2,
+            DeckSize = deckSize,
+            MaxManaCap = 10,
+            ActiveRosterSize = 3
+        };
+        map.Init();
+        return map;
+    }
+
+    [Test]
+    public void CardManaMode_AllowsUpToTwoDuplicates_AndEnforcesDeckSize()
+    {
+        var map = CreateCardManaMap("TestCardDeckRules", deckSize: 6);
+        var validDeck = RosterTeam("P1", map.Id, "Knight", "Knight", "Pirate", "Pirate", "Archer", "FireMage");
+        Assert.IsNull(MatchSetup.ValidateTeam(map, 1, validDeck));
+
+        var threeCopies = RosterTeam("P1", map.Id, "Knight", "Knight", "Knight", "Pirate", "Archer", "FireMage");
+        Assert.NotNull(MatchSetup.ValidateTeam(map, 1, threeCopies));
+
+        var wrongSize = RosterTeam("P1", map.Id, "Knight", "Knight", "Pirate", "Archer");
+        Assert.NotNull(MatchSetup.ValidateTeam(map, 1, wrongSize));
+    }
+
+    [Test]
+    public void CardManaMode_MulliganReplacesChosenCards_AndStartsTurnOneAtOneMana()
+    {
+        var map = CreateCardManaMap();
+        var executor = StartMatch(
+            map,
+            new[] { "Knight", "Knight", "Pirate", "Pirate", "Archer", "Archer", "FireMage", "IceMage" },
+            new[] { "Knight", "Pirate", "Archer", "Rogue", "FireMage", "IceMage" });
+        var state = executor.State;
+
+        Assert.IsTrue(state.IsMulliganPhase);
+        Assert.IsFalse(state.CanPlayerAct(1));
+        Assert.AreEqual(0, state.GetMaxMana(1));
+        Assert.AreEqual(3, state.GetHand(1).Count);
+        Assert.AreEqual(5, state.GetReserves(1).Count);
+        Assert.IsFalse(state.CanRefresh(1));
+
+        var p1Kept = state.GetHand(1)[1];
+        Assert.IsTrue(executor.Apply(new MulliganCommand(1, new[] { 0, 2 }, FixedSeed(60))));
+        Assert.IsTrue(state.HasCompletedMulligan(1));
+        Assert.IsTrue(state.IsMulliganPhase);
+        Assert.AreEqual(3, state.GetHand(1).Count);
+        Assert.IsTrue(state.GetHand(1).Contains(p1Kept));
+        CollectionAssert.AreEqual(state.GetReserves(1).OrderBy(u => u, StringComparer.Ordinal).ToList(), state.GetReserves(1));
+
+        Assert.IsTrue(executor.Apply(new MulliganCommand(2)));
+        Assert.IsFalse(state.IsMulliganPhase);
+        Assert.AreEqual(1, state.GetMaxMana(1));
+        Assert.AreEqual(1, state.GetCurrentMana(1));
+        Assert.AreEqual(new PendingDraw(1, 1), state.NextPendingDraw);
+        Assert.IsTrue(executor.Apply(new DrawUnitsCommand(1, 1, FixedSeed(61))));
+        Assert.AreEqual(4, state.GetHand(1).Count);
+        Assert.IsTrue(state.CanPlayerAct(1));
+    }
+
+    [Test]
+    public void CardManaMode_ManaRampsUpToTen_AndGatesCardSummons()
+    {
+        var map = CreateCardManaMap();
+        var p1Deck = new[]
+        {
+            "Knight", "Knight", "Pirate", "Pirate", "Archer", "Archer",
+            "Rogue", "Rogue", "FireMage", "FireMage", "IceMage", "IceMage"
+        };
+        var p2Deck = new[]
+        {
+            "Knight", "Knight", "Pirate", "Pirate", "Archer", "Archer",
+            "Rogue", "Rogue", "FireMage", "FireMage", "IceMage", "IceMage"
+        };
+        var executor = StartMatch(map, p1Deck, p2Deck);
+        var state = executor.State;
+
+        Assert.IsTrue(executor.Apply(new MulliganCommand(1)));
+        Assert.IsTrue(executor.Apply(new MulliganCommand(2)));
+        Assert.IsTrue(executor.Apply(new DrawUnitsCommand(1, 1, FixedSeed(70))));
+
+        Assert.AreEqual(1, state.GetCurrentMana(1));
+        Assert.IsFalse(state.CanSummon(1, state.GetHand(1)[0], new GridPosition(state, 10)));
+
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
+        Assert.AreEqual(2, state.ActivePlayer);
+        Assert.AreEqual(1, state.GetMaxMana(2));
+        Assert.IsTrue(executor.Apply(new DrawUnitsCommand(2, 1, FixedSeed(71))));
+
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
+        Assert.AreEqual(1, state.ActivePlayer);
+        Assert.AreEqual(2, state.GetMaxMana(1));
+        Assert.AreEqual(2, state.GetCurrentMana(1));
+        Assert.IsTrue(executor.Apply(new DrawUnitsCommand(1, 1, FixedSeed(72))));
+
+        var twoCostCard = state.GetHand(1).FirstOrDefault(id => IdRegistry<EntityConfig>.TryGet(id, out var cfg) && cfg.Cost <= 2);
+        Assert.NotNull(twoCostCard);
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, twoCostCard, 10, GridDirectionFacing.North)));
+        Assert.AreEqual(0, state.GetCurrentMana(1));
+        Assert.AreEqual(1, state.ActivePlayer);
+
+        byte seq = 80;
+        for (var round = 0; round < 10; round++)
+        {
+            Assert.IsTrue(executor.Apply(new EndTurnCommand(state.ActivePlayer)));
+            while (state.NextPendingDraw is { } pending)
+            {
+                Assert.IsTrue(executor.Apply(new DrawUnitsCommand(pending.Player, pending.Count, FixedSeed(seq++))));
+            }
+            Assert.IsTrue(executor.Apply(new EndTurnCommand(state.ActivePlayer)));
+            while (state.NextPendingDraw is { } pending)
+            {
+                Assert.IsTrue(executor.Apply(new DrawUnitsCommand(pending.Player, pending.Count, FixedSeed(seq++))));
+            }
+        }
+        Assert.AreEqual(10, state.GetMaxMana(1));
+        Assert.AreEqual(10, state.GetMaxMana(2));
+    }
+
+    [Test]
+    public void CardManaMode_LockstepDeterminism_MatchesStateHashAcrossPeers()
+    {
+        var map = CreateCardManaMap("TestCardLockstep");
+        var p1Deck = new[] { "Knight", "Knight", "Pirate", "Pirate", "Archer", "FireMage" };
+        var p2Deck = new[] { "Knight", "Pirate", "Archer", "Archer", "Rogue", "IceMage" };
+
+        var peerA = TurnExecutor.ForDefinition(map);
+        var peerB = TurnExecutor.ForDefinition(map);
+
+        void ApplyBoth(Command cmd)
+        {
+            var encoded = CommandCodec.Encode(cmd);
+            Assert.IsTrue(CommandCodec.TryDecode(encoded, cmd.IssuingPlayer, out var decoded));
+            Assert.IsTrue(peerA.Apply(cmd));
+            Assert.IsTrue(peerB.Apply(decoded));
+            Assert.AreEqual(peerA.StateHash, peerB.StateHash);
+        }
+
+        peerA.Apply(new LoadTeamCommand(1, RosterTeam("P1", map.Id, p1Deck)));
+        peerA.Apply(new LoadTeamCommand(2, RosterTeam("P2", map.Id, p2Deck)));
+        peerA.Apply(new SpawnTeamsCommand());
+        peerB.Apply(new LoadTeamCommand(1, RosterTeam("P1", map.Id, p1Deck)));
+        peerB.Apply(new LoadTeamCommand(2, RosterTeam("P2", map.Id, p2Deck)));
+        peerB.Apply(new SpawnTeamsCommand());
+        Assert.AreEqual(peerA.StateHash, peerB.StateHash);
+
+        byte seq = 1;
+        while (peerA.State.NextPendingDraw is { } pending)
+        {
+            ApplyBoth(new DrawUnitsCommand(pending.Player, pending.Count, FixedSeed(seq++)));
+        }
+
+        ApplyBoth(new MulliganCommand(1, new[] { 0 }, FixedSeed(seq++)));
+        ApplyBoth(new MulliganCommand(2, new[] { 1, 2 }, FixedSeed(seq++)));
+        while (peerA.State.NextPendingDraw is { } pending)
+        {
+            ApplyBoth(new DrawUnitsCommand(pending.Player, pending.Count, FixedSeed(seq++)));
+        }
+        ApplyBoth(new EndTurnCommand(1, 250));
     }
 }

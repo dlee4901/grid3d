@@ -66,8 +66,11 @@ public abstract class AbilityEffect
     public Condition When { get; init; } = Condition.Always;
     public string DescriptionToken { get; init; }
     protected virtual string DefaultDescriptionToken => null;
-    internal bool MatchesToken(string token) => (DescriptionToken ?? DefaultDescriptionToken) == token;
+    public string EffectiveDescriptionToken => DescriptionToken ?? DefaultDescriptionToken;
+    internal bool MatchesToken(string token) => EffectiveDescriptionToken == token;
     internal abstract void Apply(in EffectContext ctx);
+
+    public virtual string DescribeClause(bool compact, string formattedValue) => null;
 
     public virtual bool TryGetValueRange(GridState state, out int min, out int max)
     {
@@ -76,5 +79,7 @@ public abstract class AbilityEffect
     }
 
     internal virtual bool Affects(in EffectContext ctx)
-        => (Relation & Occupants.Of(ctx.Source, ctx.Target)) != 0 && When.Eval(ctx);
+    {
+        return (Relation & Occupants.Of(ctx.Source, ctx.Target)) != 0 && When.Eval(ctx);
+    }
 }

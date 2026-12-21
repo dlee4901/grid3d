@@ -345,3 +345,16 @@ MonoBehaviour:
   _uiPalette: {fileID: 11400000, guid: 38e8d0d7e69e413fb94bbfa90a92b1d2, type: 2}
   _border: {fileID: 8941101263628319560}
   _borderAlpha: 64
+  _usePips: 0
+  _alignPipsLeft: 0
+  _maxPips: 6
+  _pipSize: 16
+  _pipSpacing: 0
+  _pipOutline: 2
+  _pipOutlineColor:
+    serializedVersion: 2
+    rgba: 4279242768
+  _pipDamageColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  _pipLeftOffset: {x: 20, y: 20}

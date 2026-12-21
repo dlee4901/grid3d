@@ -95,9 +95,9 @@ Shader "Grid3D/Cube Edge Outline"
                 float aa = max(fwidth(distanceToEdge) * _Smoothing, 1e-5);
                 float halfThickness = _Thickness * 0.5;
                 float distanceToLine = abs(distanceToEdge - _Inset - halfThickness);
+                float isTop = step(0.5, normalOS.y);
                 float outline = 1.0 - smoothstep(halfThickness - aa, halfThickness + aa, distanceToLine);
 
-                float isTop = step(0.5, normalOS.y);
                 half3 faceEmission = lerp(
                     lerp(_SideEmission.rgb, _BottomEmission.rgb, step(normalOS.y, -0.5)),
                     _TopEmission.rgb,

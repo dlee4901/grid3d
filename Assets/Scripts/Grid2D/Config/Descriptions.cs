@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 public static class Descriptions
 {
     private static readonly Regex TokenPattern = new(@"\{(\w+)\}");
+    private static readonly Regex TermPattern = new(@"\[(\w+)\]");
 
     public static IEnumerable<string> Tokens(string description)
     {
@@ -11,8 +12,24 @@ public static class Descriptions
         foreach (Match match in TokenPattern.Matches(description)) yield return match.Groups[1].Value;
     }
 
+    public static IEnumerable<string> TermTokens(string description)
+    {
+        if (string.IsNullOrEmpty(description)) yield break;
+        foreach (Match match in TermPattern.Matches(description)) yield return match.Groups[1].Value;
+    }
+
     public static string Replace(string description, System.Func<string, string> resolve)
         => string.IsNullOrEmpty(description) ? "" : TokenPattern.Replace(description, match => resolve(match.Groups[1].Value));
+
+    public static string ReplaceTerms(string description, System.Func<GameTermInfo, string> resolve)
+    {
+        if (string.IsNullOrEmpty(description)) return "";
+        return TermPattern.Replace(description, match =>
+        {
+            var key = match.Groups[1].Value;
+            return GameTerms.TryParse(key, out var info) ? resolve(info) : match.Value;
+        });
+    }
 
     public static bool TryGetValueRange(EffectConfig config, string token, GridState state, out int min, out int max)
     {
@@ -33,6 +50,10 @@ public static class Descriptions
         {
             FindEffect(config, token, out var matches);
             if (matches != 1) yield return $"'{config.Id}' description token {{{token}}} matches {matches} effects (needs exactly 1)";
+        }
+        foreach (var term in TermTokens(config.Description))
+        {
+            if (!GameTerms.TryParse(term, out _)) yield return $"'{config.Id}' description term [{term}] is not registered in GameTerms";
         }
     }
 

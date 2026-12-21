@@ -177,6 +177,14 @@ public partial class EntityRenderer : LoggableBehaviour
         model.position = smoothed;
     }
 
+    private Vector3 CellPosition(GridPosition cell, Entity entity, bool flying = false)
+    {
+        var offset = !flying && Displayed.IsWater(cell) && !Displayed.IsFlying(entity)
+            ? -_gridRenderer.WaterDepth - _waterSinkDepth
+            : 0f;
+        return _gridRenderer.CellCenter(cell, offset);
+    }
+
     private void Place(EntityView view, Vector3 position)
     {
         ResetFlight(view);
@@ -207,7 +215,7 @@ public partial class EntityRenderer : LoggableBehaviour
             ClearForcedMove(view);
             view.PreviewMoved = previewing;
             view.PreviewPath = null;
-            Place(view, _gridRenderer.CellCenter(cell));
+            Place(view, CellPosition(cell, view.Entity));
             return;
         }
         var moves = MovesTo(view, cell);
@@ -222,7 +230,9 @@ public partial class EntityRenderer : LoggableBehaviour
         {
             view.PreviewMoved = false;
             view.PreviewPath = null;
-            Place(view, _gridRenderer.CellCenter(cell));
+            Place(view, CellPosition(cell, view.Entity));
+            view.Model.transform.rotation = RotationOf(view.Entity.Facing);
+            view.TurnVelocity = 0f;
             return;
         }
         if (moves != null && moves[^1].Forced)
@@ -234,14 +244,14 @@ public partial class EntityRenderer : LoggableBehaviour
         if (moves == null)
         {
             view.PreviewPath = null;
-            view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(cell)));
+            view.Waypoints.Enqueue(new Waypoint(CellPosition(cell, view.Entity)));
             return;
         }
         if (previewing)
         {
             view.PreviewMoved = true;
             view.PreviewPath = BuildPreviewPath(moves);
-            Place(view, _gridRenderer.CellCenter(moves[0].From));
+            Place(view, CellPosition(moves[0].From, view.Entity));
             view.MoveStartTime = Time.time + _previewMoveDelay;
         }
         else
@@ -251,7 +261,7 @@ public partial class EntityRenderer : LoggableBehaviour
         for (var i = 0; i < moves.Count; i++)
         {
             var move = moves[i];
-            view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(move.To), move.Flying, move.Passing));
+            view.Waypoints.Enqueue(new Waypoint(CellPosition(move.To, view.Entity, move.Flying), move.Flying, move.Passing));
         }
     }
 
@@ -279,7 +289,7 @@ public partial class EntityRenderer : LoggableBehaviour
             for (var i = divergeIndex; i < moves.Count; i++)
             {
                 var move = moves[i];
-                view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(move.To), move.Flying, move.Passing));
+                view.Waypoints.Enqueue(new Waypoint(CellPosition(move.To, view.Entity, move.Flying), move.Flying, move.Passing));
             }
             return true;
         }
@@ -288,7 +298,7 @@ public partial class EntityRenderer : LoggableBehaviour
         view.Passing = false;
         ClearForcedMove(view);
         var divergeCell = newPath[divergeIndex];
-        Place(view, _gridRenderer.CellCenter(divergeCell));
+        Place(view, CellPosition(divergeCell, view.Entity));
         var facingRotation = divergeIndex == 0
             ? RotationOf(RealFacing(view.Entity.Uid, view.Entity.Facing))
             : HeadingRotation(newPath[divergeIndex - 1], divergeCell, RealFacing(view.Entity.Uid, view.Entity.Facing));
@@ -298,7 +308,7 @@ public partial class EntityRenderer : LoggableBehaviour
         for (var i = divergeIndex; i < moves.Count; i++)
         {
             var move = moves[i];
-            view.Waypoints.Enqueue(new Waypoint(_gridRenderer.CellCenter(move.To), move.Flying, move.Passing));
+            view.Waypoints.Enqueue(new Waypoint(CellPosition(move.To, view.Entity, move.Flying), move.Flying, move.Passing));
         }
         return true;
     }

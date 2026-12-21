@@ -123,7 +123,7 @@ public abstract class AbilityInputState : PlayerInputState
 
     protected bool IsValidTarget(GridPosition position) => Ability.IsCastable && _valid.Contains(position);
 
-    private static GridSteps ValidPicks(Ability ability, GridSource source, IReadOnlyList<GridPosition> prior, GridSteps selectable)
+    internal static GridSteps ValidPicks(Ability ability, GridSource source, IReadOnlyList<GridPosition> prior, GridSteps selectable)
     {
         var valid = new GridSteps();
         foreach (var position in selectable.GetPositions())
@@ -134,7 +134,7 @@ public abstract class AbilityInputState : PlayerInputState
         return valid;
     }
 
-    private static GridSteps AreaOf(Ability ability, GridSource source, IReadOnlyList<GridPosition> prior)
+    internal static GridSteps AreaOf(Ability ability, GridSource source, IReadOnlyList<GridPosition> prior)
     {
         if (ability.Targeting != null) return ability.Targeting.GetSelectableSteps(source);
         return ability.Trigger?.Range?.GetGridSteps(source) ?? new GridSteps();

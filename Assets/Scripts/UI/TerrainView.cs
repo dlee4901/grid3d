@@ -17,6 +17,7 @@ public class TerrainView : StateView
     private SquarePortrait _swatch;
     private RawImage _swatchTexture;
     private GridPosition? _tooltipCell;
+    private bool _inCardPreviewStack;
 
     private GridPosition? ShownCell =>
         _gridManager.Player.CurrentSelection?.Position
@@ -45,6 +46,25 @@ public class TerrainView : StateView
         base.OnGameStarted();
     }
 
+    public void AttachToCardPreviewHost(RectTransform host, float size)
+    {
+        if (host == null || _swatchSlot == null) return;
+        _swatchSlot.SetParent(host, false);
+        _swatchSlot.anchorMin = new Vector2(0f, 1f);
+        _swatchSlot.anchorMax = new Vector2(0f, 1f);
+        _swatchSlot.pivot = new Vector2(0f, 1f);
+        _swatchSlot.anchoredPosition = Vector2.zero;
+        _swatchSlot.sizeDelta = new Vector2(size, size);
+        var elem = _swatchSlot.GetComponent<LayoutElement>();
+        if (elem == null) elem = _swatchSlot.gameObject.AddComponent<LayoutElement>();
+        elem.minWidth = size;
+        elem.preferredWidth = size;
+        elem.minHeight = size;
+        elem.preferredHeight = size;
+        _inCardPreviewStack = true;
+        RenderShown();
+    }
+
     protected override void OnDestroy()
     {
         base.OnDestroy();
@@ -61,10 +81,13 @@ public class TerrainView : StateView
 
     protected override void Render(GridState shown)
     {
-        var cell = ShownCell;
+        if (_swatch == null) return;
+        var cell = shown != null && shown.IsMulliganPhase ? null : ShownCell;
         if (!Equals(cell, _tooltipCell)) CloseTooltip();
-        _swatch.gameObject.SetActive(cell.HasValue);
-        if (!cell.HasValue) return;
+        var visible = cell.HasValue;
+        if (_inCardPreviewStack && _swatchSlot != null) _swatchSlot.gameObject.SetActive(visible);
+        _swatch.gameObject.SetActive(visible);
+        if (!visible) return;
 
         shown.TryGetTerrain(cell.Value, out var terrain);
         _swatchTexture.texture = SnapshotFor(terrain);
@@ -84,13 +107,13 @@ public class TerrainView : StateView
         _gridManager.Player.DeselectAbility();
         var shown = _gridManager.DisplayedState;
         shown.TryGetTerrain(cell, out var terrain);
-        var panelRect = _swatchSlot != null && _swatchSlot.parent is RectTransform parent ? parent : rect;
+        var panelRect = _inCardPreviewStack ? rect : (_swatchSlot != null && _swatchSlot.parent is RectTransform parent ? parent : rect);
         var panelCorners = new Vector3[4];
         panelRect.GetWorldCorners(panelCorners);
         var swatchCorners = new Vector3[4];
         rect.GetWorldCorners(swatchCorners);
         var anchor = Rect.MinMaxRect(panelCorners[0].x, swatchCorners[0].y, panelCorners[2].x, swatchCorners[2].y);
-        _tooltips.OpenRoot(this, TooltipText.ForTerrain(terrain, shown, shown.Definition.IsCaptureZone(cell)), rect, anchor, TooltipSide.RightBottom);
+        _tooltips.OpenRoot(this, TooltipText.ForTerrain(terrain, shown), rect, anchor, _inCardPreviewStack ? TooltipSide.Right : TooltipSide.RightBottom);
         _tooltipCell = cell;
     }
 

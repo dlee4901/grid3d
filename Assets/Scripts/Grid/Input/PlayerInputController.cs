@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -128,14 +129,28 @@ public class PlayerInputController : LoggableBehaviour
         return _ctx.Dispatcher.Submit(seat => new ReorderRosterCommand(seat, fromIndex, toIndex));
     }
 
-    public bool ShuffleHand()
+    public bool RefreshHand()
     {
         if (!CanAct) return false;
         var seat = _ctx.Dispatcher.LocalSeat;
-        if (!_ctx.Grid.CanShuffle(seat)) return false;
+        if (!_ctx.Grid.CanRefresh(seat)) return false;
         if (_ctx.Manager.IsNetworked) return false;
-        var seed = _ctx.Grid.ShuffleNeedsSeed(seat) ? DeckRng.CreateLocalSeed() : null;
-        return _ctx.Dispatcher.Submit(s => new ShuffleHandCommand(s, seed, _ctx.Turns.ElapsedMs(s)));
+        var seed = _ctx.Grid.RefreshNeedsSeed(seat) ? DeckRng.CreateLocalSeed() : null;
+        return _ctx.Dispatcher.Submit(s => new RefreshHandCommand(s, seed, _ctx.Turns.ElapsedMs(s)));
+    }
+
+    public bool SubmitMulligan(IReadOnlyList<int> handIndices)
+    {
+        if (!_ctx.Dispatcher.Enabled) return false;
+        var seat = _ctx.Dispatcher.LocalSeat;
+        if (!_ctx.Grid.CanMulligan(seat)) return false;
+        var count = handIndices != null ? handIndices.Count : 0;
+        var indices = new int[count];
+        for (var i = 0; i < count; i++) indices[i] = handIndices[i];
+        var needsSeed = _ctx.Grid.MulliganNeedsSeed(seat, count);
+        if (_ctx.Manager.IsNetworked && needsSeed) return false;
+        var seed = needsSeed ? DeckRng.CreateLocalSeed() : null;
+        return _ctx.Dispatcher.Submit(s => new MulliganCommand(s, indices, seed));
     }
 
     public void Confirm()
@@ -147,7 +162,7 @@ public class PlayerInputController : LoggableBehaviour
 
     public void ToggleEndTurnPreview()
     {
-        if (_ctx.Grid.Definition.RosterMode) return;
+        if (_ctx.Grid.Definition.RosterMode && !_ctx.Grid.Definition.CardManaMode) return;
         if (State is EndTurnPreviewState)
         {
             ResetToIdle();
@@ -159,7 +174,7 @@ public class PlayerInputController : LoggableBehaviour
 
     public void EndTurn()
     {
-        if (_ctx.Grid.Definition.RosterMode) return;
+        if (_ctx.Grid.Definition.RosterMode && !_ctx.Grid.Definition.CardManaMode) return;
         if (!CanAct) return;
         var ok = _ctx.Dispatcher.Submit(seat => new EndTurnCommand(seat, _ctx.Turns.ElapsedMs(seat)));
         Log($"EndTurnCommand ok={ok}");
@@ -205,11 +220,31 @@ public class PlayerInputController : LoggableBehaviour
         SelectionChanged?.Invoke(sel);
     }
 
+    private bool _previewingAbilityRange;
+
+    public void BeginAbilityRangePreview(Ability ability, GridSource source)
+    {
+        if (_ctx?.Display == null || ability == null) return;
+        var empty = System.Array.Empty<GridPosition>();
+        var selectable = AbilityInputState.AreaOf(ability, source, empty);
+        var valid = ability.IsCastable ? AbilityInputState.ValidPicks(ability, source, empty, selectable) : selectable;
+        _previewingAbilityRange = true;
+        _ctx.Display.Show(new TargetingSnapshot(source, ability, selectable, valid, empty));
+    }
+
+    public void EndAbilityRangePreview()
+    {
+        if (!_previewingAbilityRange) return;
+        _previewingAbilityRange = false;
+        State?.OnEnter();
+    }
+
     public void ResetToIdle() => TransitionTo(new IdleState(_ctx));
 
     public void TransitionTo(PlayerInputState next)
     {
         if (ReferenceEquals(State, next)) return;
+        _previewingAbilityRange = false;
         InspectedRosterUnitId = null;
         InspectedRosterSeat = 0;
         Log($"State: {State?.GetType().Name} → {next.GetType().Name}");

@@ -96,13 +96,7 @@ public class GridTraversal
             {
                 expanded = true;
                 if (!steps.Add(nextStep)) continue;
-                var stifledByWater = GroundMove
-                    && !source.Grid.IgnoresWater(source.Entity)
-                    && (source.Grid.IsWater(source.Position) || source.Grid.IsWater(nextStep.Position));
-                if (!stifledByWater)
-                {
-                    queue.Enqueue(nextStep);
-                }
+                queue.Enqueue(nextStep);
                 yield return steps;
             }
             if (Chain != null && currentStep.Distance > 0 && (ChainAll || !expanded)) chained.Add(currentStep);
@@ -128,6 +122,10 @@ public class GridTraversal
 
         var directionVectors = GetDirectionVectors(gridDirection);
         var currentPosition2D = currentPosition.Dim2;
+        var restrictWaterExit = GroundMove
+            && curDistance > 1
+            && (source.Entity == null || (!grid.IsFlying(source.Entity) && !grid.IgnoresWater(source.Entity)))
+            && grid.IsWater(currentPosition);
 
         for (var i = 0; i < directionVectors.Length; i++)
         {
@@ -137,7 +135,7 @@ public class GridTraversal
 
             if (!position.IsValid()) continue;
             if (!CanEnter(grid, position, source.Entity)) continue;
-            //if (collideMask != null && (entity = grid.GetEntity(tile)) != null && collideMask(entity)) continue;
+            if (restrictWaterExit && !grid.IsWater(position)) continue;
 
             var stepDir = (GridDirection)i;
             if (Linear) yield return new GridStep(position, stepDir, curDistance, stepDir);
@@ -233,11 +231,26 @@ public class GridTraversal
         return unitVectors;
     }
 
-    public bool[] DirectionMask() => GetAbsoluteDirections(Direction);
+    public bool[] DirectionMask() => GetAbsoluteDirections(Direction, CustomDirection);
 
-    private bool[] GetAbsoluteDirections(GridDirection gridDirection)
+    public int DirectionBitMask() => DirectionBitMask(Direction, CustomDirection);
+
+    public static int DirectionBitMask(GridDirection gridDirection, bool[]? custom = null)
     {
-        var absoluteDirections = new bool[UnidirectionalCount];//List<bool>{false, false, false, false, false, false, false, false};
+        var dirs = GetAbsoluteDirections(gridDirection, custom);
+        var mask = 0;
+        for (var i = 0; i < UnidirectionalCount; i++)
+        {
+            if (dirs[i]) mask |= 1 << i;
+        }
+        return mask;
+    }
+
+    private bool[] GetAbsoluteDirections(GridDirection gridDirection) => GetAbsoluteDirections(gridDirection, CustomDirection);
+
+    private static bool[] GetAbsoluteDirections(GridDirection gridDirection, bool[]? custom)
+    {
+        var absoluteDirections = new bool[UnidirectionalCount];
         switch (gridDirection)
         {
             case GridDirection.North:
@@ -302,7 +315,11 @@ public class GridTraversal
                 for (var i = 0; i < UnidirectionalCount; i++) absoluteDirections[i] = true;
                 break;
             case GridDirection.Custom:
-                for (var i = 0; i < UnidirectionalCount; i++) absoluteDirections[i] = CustomDirection[i];
+                if (custom != null)
+                {
+                    var len = Math.Min(UnidirectionalCount, custom.Length);
+                    for (var i = 0; i < len; i++) absoluteDirections[i] = custom[i];
+                }
                 break;
             default:
                 return absoluteDirections;

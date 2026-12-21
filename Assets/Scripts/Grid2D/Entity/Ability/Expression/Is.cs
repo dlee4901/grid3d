@@ -21,6 +21,11 @@ public static class Is
         ctx.Source != null
         && ctx.Source.TryGetComponent<HealthComponent>(out var hp)
         && hp.Current < hp.Starting);
+    public static Condition SourceHealthLessThan(int value)
+        => new FuncCondition(ctx =>
+            ctx.Source != null
+            && ctx.Source.TryGetComponent<HealthComponent>(out var hp)
+            && hp.Current < value);
 
     public static readonly Condition FirstInLine = new FuncCondition(ctx =>
     {

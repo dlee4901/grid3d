@@ -30,6 +30,7 @@ public class Tooltip : MonoBehaviour
     public RectTransform Panel => (RectTransform)transform;
     public TooltipSide Side { get; private set; }
     public TooltipContent Content { get; private set; }
+    public Sprite DelaySprite => _delaySprite;
 
     public void Show(TooltipContent content, Rect anchor, TooltipSide side)
     {
@@ -48,13 +49,26 @@ public class Tooltip : MonoBehaviour
             extraHeaderWidth += _counterSize + headerSpacing;
         }
 
-        var tagRowWidth = 0f;
-        if (content.Tags.Count > 0)
+        var divider = Panel.Find("Divider");
+        if (divider != null)
         {
-            tagRowWidth = BuildTagRow(content.Tags);
+            var hasBelowHeader = content.Sections.Count > 0 || content.Tags.Count > 0 || !string.IsNullOrEmpty(content.Body);
+            divider.gameObject.SetActive(!content.HideDivider && hasBelowHeader);
         }
 
-        BuildBody(content.Body);
+        var tagRowWidth = 0f;
+        if (content.Sections.Count > 0)
+        {
+            tagRowWidth = BuildSections(content.Sections);
+        }
+        else
+        {
+            if (content.Tags.Count > 0)
+            {
+                tagRowWidth = BuildTagRow(content.Tags, _header.GetSiblingIndex() + 1);
+            }
+            BuildBody(content.Body);
+        }
         FitWidth(extraHeaderWidth, tagRowWidth);
         Side = side;
         LayoutRebuilder.ForceRebuildLayoutImmediate(Panel);
@@ -63,6 +77,10 @@ public class Tooltip : MonoBehaviour
         {
             BuildRangePanel(content.Shapes);
         }
+
+        var borderPalette = UIPalette.Active;
+        var panelBorder = borderPalette != null ? borderPalette.ButtonBorder : new Color(160f / 255f, 160f / 255f, 160f / 255f, 1f);
+        AddPanelBorder(Panel, panelBorder, 2f);
 
         Place(anchor, side);
     }
@@ -101,12 +119,127 @@ public class Tooltip : MonoBehaviour
         Panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(_minWidth, Mathf.Ceil(contentWidth) + padding));
     }
 
-    private float BuildTagRow(List<TooltipTag> tags)
+    private float BuildSections(List<TooltipSection> sections)
+    {
+        _bodyTexts.Clear();
+        _body.text = "";
+        _body.gameObject.SetActive(false);
+
+        var listObj = new GameObject("SectionsList", typeof(RectTransform), typeof(VerticalLayoutGroup));
+        var listRect = (RectTransform)listObj.transform;
+        listRect.SetParent(Panel, false);
+        listRect.SetSiblingIndex(_body.transform.GetSiblingIndex());
+
+        var listLayout = listObj.GetComponent<VerticalLayoutGroup>();
+        listLayout.spacing = 10f;
+        listLayout.childAlignment = TextAnchor.UpperLeft;
+        listLayout.childControlWidth = true;
+        listLayout.childControlHeight = true;
+        listLayout.childForceExpandWidth = true;
+        listLayout.childForceExpandHeight = false;
+
+        var firstLineHeight = FirstLineHeight();
+        var pillTopPad = Mathf.RoundToInt(Mathf.Max(0f, (firstLineHeight - 40f) * 0.5f));
+        var bodyTopPad = Mathf.RoundToInt(Mathf.Max(0f, (40f - firstLineHeight) * 0.5f));
+
+        var tagWraps = new List<LayoutElement>();
+        var maxTagsWidth = 0f;
+        var hasBody = false;
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            var rowObj = new GameObject("SectionRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            var rowRect = (RectTransform)rowObj.transform;
+            rowRect.SetParent(listRect, false);
+
+            var row = rowObj.GetComponent<HorizontalLayoutGroup>();
+            row.spacing = 10f;
+            row.childAlignment = TextAnchor.UpperLeft;
+            row.childControlWidth = true;
+            row.childControlHeight = true;
+            row.childForceExpandWidth = false;
+            row.childForceExpandHeight = false;
+
+            var tagsWidth = 0f;
+            if (section.Tags.Count > 0)
+            {
+                var tagsWrap = new GameObject("SectionTagsWrap", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                var tagsRect = (RectTransform)tagsWrap.transform;
+                tagsRect.SetParent(rowRect, false);
+                var tagsLayout = tagsWrap.GetComponent<HorizontalLayoutGroup>();
+                tagsLayout.padding = new RectOffset(0, 0, pillTopPad, 0);
+                tagsLayout.spacing = row.spacing;
+                tagsLayout.childAlignment = TextAnchor.UpperRight;
+                tagsLayout.childControlWidth = true;
+                tagsLayout.childControlHeight = true;
+                tagsLayout.childForceExpandWidth = false;
+                tagsLayout.childForceExpandHeight = false;
+
+                for (var j = 0; j < section.Tags.Count; j++)
+                {
+                    if (j > 0) tagsWidth += row.spacing;
+                    var tag = section.Tags[j];
+                    tagsWidth += IsTimingKind(tag.Kind)
+                        ? AddTimingBadge(tagsRect, tag.Kind, tag.Label, tag.LinkId)
+                        : AddTextPill(tagsRect, tag);
+                }
+
+                tagWraps.Add(tagsWrap.GetComponent<LayoutElement>());
+                if (tagsWidth > maxTagsWidth) maxTagsWidth = tagsWidth;
+            }
+
+            if (!string.IsNullOrEmpty(section.Body))
+            {
+                hasBody = true;
+                var bodyWrap = new GameObject("SectionBodyWrap", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+                var wrapRect = (RectTransform)bodyWrap.transform;
+                wrapRect.SetParent(rowRect, false);
+                var wrapCol = bodyWrap.GetComponent<VerticalLayoutGroup>();
+                wrapCol.padding = new RectOffset(0, 0, bodyTopPad, 0);
+                wrapCol.childAlignment = TextAnchor.UpperLeft;
+                wrapCol.childControlWidth = true;
+                wrapCol.childControlHeight = true;
+                wrapCol.childForceExpandWidth = true;
+                wrapCol.childForceExpandHeight = false;
+                var wrapLayout = bodyWrap.GetComponent<LayoutElement>();
+                wrapLayout.flexibleWidth = 1f;
+
+                var textObj = new GameObject("SectionBody", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
+                var textRect = (RectTransform)textObj.transform;
+                textRect.SetParent(wrapRect, false);
+                var text = textObj.GetComponent<TextMeshProUGUI>();
+                text.font = _body.font;
+                text.fontSize = _body.fontSize;
+                text.alignment = TextAlignmentOptions.TopLeft;
+                text.color = _body.color;
+                text.text = section.Body;
+                text.textWrappingMode = TextWrappingModes.Normal;
+                text.raycastTarget = true;
+                var textLayout = textObj.GetComponent<LayoutElement>();
+                textLayout.flexibleWidth = 1f;
+                _bodyTexts.Add(text);
+            }
+        }
+
+        for (var i = 0; i < tagWraps.Count; i++)
+        {
+            tagWraps[i].minWidth = maxTagsWidth;
+            tagWraps[i].preferredWidth = maxTagsWidth;
+        }
+
+        if (hasBody)
+        {
+            return maxTagsWidth > 0f ? maxTagsWidth + 10f + 260f : 260f;
+        }
+        return maxTagsWidth;
+    }
+
+    private float BuildTagRow(List<TooltipTag> tags, int siblingIndex)
     {
         var rowObj = new GameObject("TagRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
         var rowRect = (RectTransform)rowObj.transform;
         rowRect.SetParent(Panel, false);
-        rowRect.SetSiblingIndex(_header.GetSiblingIndex() + 1);
+        rowRect.SetSiblingIndex(siblingIndex);
 
         var row = rowObj.GetComponent<HorizontalLayoutGroup>();
         row.spacing = 8f;
@@ -189,6 +322,11 @@ public class Tooltip : MonoBehaviour
         }
     }
 
+    private float FirstLineHeight()
+    {
+        return _body.GetPreferredValues("Ag", float.PositiveInfinity, float.PositiveInfinity).y;
+    }
+
     private void AddEffectStepRow(RectTransform parent, string numberText, string stepText)
     {
         var rowObj = new GameObject("EffectRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -203,6 +341,10 @@ public class Tooltip : MonoBehaviour
         row.childForceExpandWidth = false;
         row.childForceExpandHeight = false;
 
+        var firstLineHeight = FirstLineHeight();
+        var numTopPad = Mathf.RoundToInt(Mathf.Max(0f, (firstLineHeight - 32f) * 0.5f));
+        var textTopPad = Mathf.RoundToInt(Mathf.Max(0f, (32f - firstLineHeight) * 0.5f));
+
         var palette = UIPalette.Active;
         var boxFill = palette != null ? palette.StepNumberFill : new Color(50f / 255f, 52f / 255f, 58f / 255f, 1f);
         var boxBorder = palette != null ? palette.StepNumberBorder : new Color(120f / 255f, 122f / 255f, 128f / 255f, 1f);
@@ -211,9 +353,8 @@ public class Tooltip : MonoBehaviour
         var boxWrap = new GameObject("StepNumWrap", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
         var wrapRect = (RectTransform)boxWrap.transform;
         wrapRect.SetParent(rowRect, false);
-        var topPad = Mathf.RoundToInt(Mathf.Max(0f, (_body.fontSize * 1.4f - 32f) * 0.5f));
         var wrapCol = boxWrap.GetComponent<VerticalLayoutGroup>();
-        wrapCol.padding = new RectOffset(0, 0, topPad, 0);
+        wrapCol.padding = new RectOffset(0, 0, numTopPad, 0);
         wrapCol.childAlignment = TextAnchor.UpperCenter;
         wrapCol.childControlWidth = false;
         wrapCol.childControlHeight = false;
@@ -247,9 +388,22 @@ public class Tooltip : MonoBehaviour
         numLabel.textWrappingMode = TextWrappingModes.NoWrap;
         numLabel.raycastTarget = false;
 
+        var textWrap = new GameObject("StepTextWrap", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+        var textWrapRect = (RectTransform)textWrap.transform;
+        textWrapRect.SetParent(rowRect, false);
+        var textWrapCol = textWrap.GetComponent<VerticalLayoutGroup>();
+        textWrapCol.padding = new RectOffset(0, 0, textTopPad, 0);
+        textWrapCol.childAlignment = TextAnchor.UpperLeft;
+        textWrapCol.childControlWidth = true;
+        textWrapCol.childControlHeight = true;
+        textWrapCol.childForceExpandWidth = true;
+        textWrapCol.childForceExpandHeight = false;
+        var textWrapLayout = textWrap.GetComponent<LayoutElement>();
+        textWrapLayout.flexibleWidth = 1f;
+
         var textObj = new GameObject("StepText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
         var textRect = (RectTransform)textObj.transform;
-        textRect.SetParent(rowRect, false);
+        textRect.SetParent(textWrapRect, false);
         var text = textObj.GetComponent<TextMeshProUGUI>();
         text.font = _body.font;
         text.fontSize = _body.fontSize;
@@ -477,6 +631,13 @@ public class Tooltip : MonoBehaviour
             text = Color.white;
             return;
         }
+        if (kind == TooltipTagKind.Targeting)
+        {
+            fill = new Color(66f / 255f, 48f / 255f, 30f / 255f, 1f);
+            border = new Color(232f / 255f, 178f / 255f, 92f / 255f, 1f);
+            text = new Color(246f / 255f, 206f / 255f, 134f / 255f, 1f);
+            return;
+        }
         if (kind == TooltipTagKind.Keyword)
         {
             fill = palette != null ? palette.StepNumberFill : new Color(50f / 255f, 52f / 255f, 58f / 255f, 1f);
@@ -571,6 +732,32 @@ public class Tooltip : MonoBehaviour
         var glyphLayout = glyph.gameObject.AddComponent<LayoutElement>();
         glyphLayout.preferredWidth = glyphSize.x;
         glyphLayout.preferredHeight = glyphSize.y;
+
+        var borderColor = palette != null ? palette.ButtonBorder : new Color(160f / 255f, 160f / 255f, 160f / 255f, 1f);
+        AddPanelBorder(sectionRect, borderColor, 2f);
+    }
+
+    private static void AddPanelBorder(RectTransform target, Color color, float thickness)
+    {
+        AddBorderEdge(target, "BorderTop", color, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -thickness), Vector2.zero);
+        AddBorderEdge(target, "BorderBottom", color, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, thickness));
+        AddBorderEdge(target, "BorderLeft", color, Vector2.zero, new Vector2(0f, 1f), new Vector2(0f, thickness), new Vector2(thickness, -thickness));
+        AddBorderEdge(target, "BorderRight", color, new Vector2(1f, 0f), Vector2.one, new Vector2(-thickness, thickness), new Vector2(0f, -thickness));
+    }
+
+    private static void AddBorderEdge(RectTransform parent, string name, Color color, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+    {
+        var edgeObj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+        var rect = (RectTransform)edgeObj.transform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.offsetMin = offsetMin;
+        rect.offsetMax = offsetMax;
+        var img = edgeObj.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
+        edgeObj.GetComponent<LayoutElement>().ignoreLayout = true;
     }
 
     private void Place(Rect anchor, TooltipSide side)

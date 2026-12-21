@@ -78,21 +78,17 @@ public class TerrainTests
     }
 
     [Test]
-    public void Water_DisablesOnMoveTriggers_WhenEnteringAndLeaving()
+    public void Water_AllowsOnMoveTriggers_WhenEnteringAndLeaving()
     {
         TestContent.ResetCounters();
         var executor = StartWithTerrain("Water", 1, TestContent.MovePulseKit, TestContent.Tough);
 
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 0, new[] { 1 })));
-        Assert.AreEqual(0, TestContent.Counter.Hits);
+        Assert.AreEqual(1, TestContent.Counter.Hits);
 
         EndTurn(executor, 2);
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 1, new[] { 2 })));
-        Assert.AreEqual(0, TestContent.Counter.Hits);
-
-        EndTurn(executor, 2);
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, NewAbilityConfigs.MoveOrthogonal3.Id, 2, new[] { 3 })));
-        Assert.AreEqual(1, TestContent.Counter.Hits);
+        Assert.AreEqual(2, TestContent.Counter.Hits);
     }
 
     [Test]

@@ -15,11 +15,15 @@ public class ButtonFrame : MonoBehaviour
 
     private void OnEnable()
     {
+        if (_palette == null) return;
         _palette.Changed += Apply;
         Apply();
     }
 
-    private void OnDisable() => _palette.Changed -= Apply;
+    private void OnDisable()
+    {
+        if (_palette != null) _palette.Changed -= Apply;
+    }
 
     public void SetPressed(bool pressed)
     {
@@ -43,8 +47,9 @@ public class ButtonFrame : MonoBehaviour
 
     private void Apply()
     {
-        _fill.color = _palette.ButtonFill;
-        _border.color = BorderColor();
+        if (_palette == null) return;
+        if (_fill != null) _fill.color = _palette.ButtonFill;
+        if (_border != null) _border.color = BorderColor();
     }
 
     private Color BorderColor()

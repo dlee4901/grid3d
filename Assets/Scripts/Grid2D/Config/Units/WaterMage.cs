@@ -6,8 +6,8 @@ public static partial class NewUnitConfigs
     {
         Id = "WaterMage",
         DisplayName = "Water Mage",
-        Cost = 3,
-        Health = 3,
+        Cost = 4,
+        Health = 2,
         Abilities = new List<string>
         {
             "MoveOrthogonalUnlimited",
@@ -23,44 +23,21 @@ public static partial class NewAbilityConfigs
     public static readonly AbilityConfig WaterMageSummon = new()
     {
         Id = "WaterMageSummon",
-        DisplayName = "Bubble Barrier",
-        Description = "1. Grant {BubbleBarrierStatus} to self.\n2. Grant Bubble Barrier to closest ally in range.",
+        DisplayName = "Flood",
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.Played
         },
-        EffectTarget = new SeekTargeting
+        EffectTarget = new ShapeTargeting
         {
-            Range = GridSelection.Steps(GridDirection.Orthogonal, 2),
-            Filter = Occupant.Ally,
-            Rule = SeekTargeting.SeekRule.Closest
+            Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
+            ApplyRangeBonus = false
         },
         Effects = new List<AbilityEffect>
         {
-            new StatusEffect
+            new SetTerrainEffect
             {
-                Relation = Occupant.Ally,
-                Status = "BubbleBarrierStatus",
-                Amount = 1
-            }
-        },
-        Reactions = new List<Reaction>
-        {
-            new Reaction
-            {
-                Trigger = new Trigger
-                {
-                    On = GameEvent.Summoned
-                },
-                Effects = new List<AbilityEffect>
-                {
-                    new StatusEffect
-                    {
-                        Relation = Occupant.Self,
-                        Status = "BubbleBarrierStatus",
-                        Amount = 1
-                    }
-                }
+                Terrain = TerrainType.Water
             }
         }
     };
@@ -69,14 +46,14 @@ public static partial class NewAbilityConfigs
     {
         Id = "WaterMageMove",
         DisplayName = "Tidal Wave",
-        Cooldown = 1,
-        Description = "1. Send a 3-wide wave forward equal to distance moved.\n2. Deal {Damage} damage to all units hit.",
+        Description = "Deal {Damage} [damage]. [range] equals distance moved.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
         },
         EffectTarget = new ShapeTargeting
         {
+            IsWave = true,
             DistanceBonus = Var.EventDistance,
             Shape = GridSelection.Ray(GridDirection.North, 0, startWidth: 1)
         },
@@ -94,28 +71,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "WaterMagePassive",
         DisplayName = "High Tide",
-        Description = "While standing on Water, gain +1 Attack, +1 Defense, and +1 Speed. Ignore Water terrain effects.",
-        IgnoresWater = true,
-        Auras = new List<StatusAura>
-        {
-            new StatusAura
-            {
-                Status = "Strength",
-                Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Water)
-            },
-            new StatusAura
-            {
-                Status = "Defense",
-                Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Water)
-            },
-            new StatusAura
-            {
-                Status = "Speed",
-                Amount = 1,
-                When = Is.SourceOnTerrain(TerrainType.Water)
-            }
-        }
+        Description = "Ignore Water terrain effects.",
+        IgnoresWater = true
     };
 }

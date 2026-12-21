@@ -326,7 +326,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.services.wire": {
-      "version": "1.7.0",
+      "version": "1.7.1",
       "depth": 1,
       "source": "registry",
       "dependencies": {

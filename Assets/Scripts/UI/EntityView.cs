@@ -36,13 +36,14 @@ public class EntityView : StateView
     }
 
     private readonly List<Icon> _icons = new();
+    private readonly List<Icon> _statusIcons = new();
     private Icon _tooltipIcon;
     private RectTransform _tooltipSource;
     private int _labelUid;
     private Entity _detached;
     private string _summonUnitId;
     private GameObject _panelFill;
-    private GameObject _abilityPanelFill;
+    private bool _holdingRangePreview;
 
     protected override void Start()
     {
@@ -52,12 +53,12 @@ public class EntityView : StateView
             var fill = _unit.transform.parent.Find("Fill");
             if (fill != null) _panelFill = fill.gameObject;
         }
-        if (_container != null && _container.parent != null)
-        {
-            var abilityFill = _container.parent.Find("Fill");
-            if (abilityFill != null) _abilityPanelFill = abilityFill.gameObject;
-        }
         _portrait.Button.OnClickCompleted += TogglePortraitTooltip;
+        if (_tooltips != null)
+        {
+            _tooltips.Closed += OnTooltipClosed;
+            _tooltips.EntityLinkHeld += OnEntityLinkHeld;
+        }
         _gridManager.Player.SelectionChanged += OnInputChanged;
         _gridManager.Player.OnActiveAbilityChanged += OnActiveAbilityChanged;
         _gridManager.Player.TargetingChanged += OnTargetingChanged;
@@ -68,7 +69,13 @@ public class EntityView : StateView
     protected override void OnDestroy()
     {
         base.OnDestroy();
+        EndRangePreview();
         if (_portrait != null) _portrait.Button.OnClickCompleted -= TogglePortraitTooltip;
+        if (_tooltips != null)
+        {
+            _tooltips.Closed -= OnTooltipClosed;
+            _tooltips.EntityLinkHeld -= OnEntityLinkHeld;
+        }
         if (_gridManager == null) return;
         _gridManager.StateChanged -= Rebuild;
         if (_gridManager.Player != null)
@@ -84,10 +91,11 @@ public class EntityView : StateView
     public void ShowDetached(Entity entity)
     {
         ClearMenu();
+        if (IsCardManaMode()) return;
         if (entity == null) return;
         _detached = entity;
         DisplayEntityInfo(new GridSource(_gridManager.GridState, default, entity));
-        SetPanelVisible(true, _unit != null && _unit.activeSelf);
+        SetPanelVisible(true);
     }
 
     protected override void Render(GridState shown)
@@ -102,7 +110,7 @@ public class EntityView : StateView
 
     private void OnActiveAbilityChanged(string activeId)
     {
-        foreach (var icon in _icons) icon.Portrait.SetArmed(icon.Ability.Id == activeId);
+        RefreshPortraitBorders();
         RefreshAbilityTooltip();
     }
 
@@ -114,6 +122,11 @@ public class EntityView : StateView
 
     private void SyncSummonSelection()
     {
+        if (IsCardManaMode())
+        {
+            ClearMenu();
+            return;
+        }
         var player = _gridManager.Player;
         if (player.CurrentSelection.HasValue)
         {
@@ -167,16 +180,28 @@ public class EntityView : StateView
         else ShowTooltip(icon);
     }
 
-    private Rect PanelTooltipAnchor(RectTransform alignLeftTo)
+    private void BeginRangePreview(Icon icon)
     {
-        if (alignLeftTo.parent is RectTransform parentLayout)
-            LayoutRebuilder.ForceRebuildLayoutImmediate(parentLayout);
-        var leftCorners = new Vector3[4];
-        alignLeftTo.GetWorldCorners(leftCorners);
-        var panelRect = _unit != null && _unit.transform.parent is RectTransform parent ? parent : alignLeftTo;
+        if (icon.Ability == null || _detached != null || _gridManager?.Player == null) return;
+        var entity = _gridManager.GridState.GetEntityByUid(_labelUid);
+        if (entity == null) return;
+        _holdingRangePreview = true;
+        _gridManager.Player.BeginAbilityRangePreview(icon.Ability, new GridSource(_gridManager.GridState, entity.Position, entity));
+    }
+
+    private void EndRangePreview()
+    {
+        if (!_holdingRangePreview) return;
+        _holdingRangePreview = false;
+        _gridManager?.Player?.EndAbilityRangePreview();
+    }
+
+    private Rect PanelTooltipAnchor(RectTransform fallback)
+    {
+        var panelRect = _unit != null && _unit.transform.parent is RectTransform parent ? parent : fallback;
         var panelCorners = new Vector3[4];
         panelRect.GetWorldCorners(panelCorners);
-        return Rect.MinMaxRect(leftCorners[0].x, panelCorners[0].y, leftCorners[2].x, panelCorners[2].y);
+        return Rect.MinMaxRect(panelCorners[0].x, panelCorners[0].y, panelCorners[2].x, panelCorners[2].y);
     }
 
     private void ShowTooltip(Icon icon)
@@ -184,10 +209,12 @@ public class EntityView : StateView
         var state = _gridManager.GridState;
         var content = icon.Ability != null ? TooltipText.ForAbility(icon.Ability, state, icon.Source.Entity)
             : TooltipText.ForStatus(icon.Status, state);
-        _tooltipSource = (RectTransform)icon.Portrait.transform;
-        if (_useTriggerSlots) _tooltips.OpenRoot(this, content, _tooltipSource, PanelTooltipAnchor(_tooltipSource), TooltipSide.Above);
-        else _tooltips.OpenRoot(this, content, _tooltipSource, TooltipSide.Right);
+        var sourceRect = (RectTransform)icon.Portrait.transform;
+        if (_useTriggerSlots) _tooltips.OpenRoot(this, content, sourceRect, PanelTooltipAnchor(sourceRect), TooltipSide.Above);
+        else _tooltips.OpenRoot(this, content, sourceRect, TooltipSide.Right);
         _tooltipIcon = icon;
+        _tooltipSource = sourceRect;
+        RefreshPortraitBorders();
     }
 
     private void TogglePortraitTooltip()
@@ -203,6 +230,7 @@ public class EntityView : StateView
         else _tooltips.OpenRoot(this, TooltipText.ForEntity(entity), rect, TooltipSide.Right);
         _tooltipIcon = null;
         _tooltipSource = rect;
+        RefreshPortraitBorders();
     }
 
     private void HideTooltip()
@@ -210,6 +238,42 @@ public class EntityView : StateView
         _tooltips.Close(this);
         _tooltipIcon = null;
         _tooltipSource = null;
+        RefreshPortraitBorders();
+    }
+
+    private void OnTooltipClosed()
+    {
+        _tooltipIcon = null;
+        _tooltipSource = null;
+        RefreshPortraitBorders();
+    }
+
+    private void OnEntityLinkHeld(string unitId)
+    {
+        if (!IdRegistry<EntityConfig>.TryGet(unitId, out var config))
+        {
+            return;
+        }
+        var current = _detached ?? _gridManager.GridState.GetEntityByUid(_labelUid);
+        var seat = current != null && current.TryGetComponent<ControlComponent>(out var control) && control.PlayerController > 0
+            ? control.PlayerController
+            : _gridManager.LocalSeat;
+        var entity = _gridManager.GridState.Definition.CreateEntity(config, seat);
+        ShowDetached(entity);
+    }
+
+    private void RefreshPortraitBorders()
+    {
+        var activeId = _gridManager != null && _gridManager.Player != null ? _gridManager.Player.ActiveAbilityId : null;
+        if (_portrait != null)
+            _portrait.SetArmed(_tooltips != null && _tooltips.IsOpenFor(this, (RectTransform)_portrait.transform));
+        foreach (var icon in _icons)
+            icon.Portrait.SetArmed(icon.Ability.Id == activeId || IsShowing(icon));
+        foreach (var icon in _statusIcons)
+        {
+            var armed = (icon.Status.Config.ExpireAfterTriggered && icon.Status.Param != 0) || IsShowing(icon);
+            icon.Portrait.SetArmed(armed);
+        }
     }
 
     private bool IsShowing(Icon icon) => ReferenceEquals(_tooltipIcon, icon) && _tooltips.IsOpenFor(this, _tooltipSource);
@@ -217,10 +281,11 @@ public class EntityView : StateView
     private void OnInputChanged(GridSource? source)
     {
         ClearMenu();
+        if (IsCardManaMode()) return;
         if (source?.Entity != null)
         {
             DisplayEntityInfo(source.Value);
-            SetPanelVisible(true, _unit != null && _unit.activeSelf);
+            SetPanelVisible(true);
             return;
         }
         if (!source.HasValue)
@@ -228,15 +293,22 @@ public class EntityView : StateView
             SyncSummonSelection();
             return;
         }
-        SetPanelVisible(true, _unit != null && _unit.activeSelf);
+        SetPanelVisible(true);
     }
 
-    private void SetPanelVisible(bool panelVisible, bool abilityVisible)
+    private bool IsCardManaMode()
+    {
+        return _gridManager != null
+            && _gridManager.IsGameStarted
+            && _gridManager.GridState != null
+            && _gridManager.GridState.Definition.CardManaMode;
+    }
+
+    private void SetPanelVisible(bool panelVisible)
     {
         if (_panelFill != null) _panelFill.SetActive(panelVisible);
-        if (_abilityPanelFill != null) _abilityPanelFill.SetActive(abilityVisible);
     }
-    
+
     private void DisplayEntityInfo(GridSource source)
     {
         var entity = source.Entity;
@@ -280,11 +352,12 @@ public class EntityView : StateView
             icon.Portrait.PlaceCounter(_abilityCounterCorner);
             icon.Portrait.Init(ResolveAbilityIcon(ability));
             icon.Portrait.Button.OnClickCompleted += () => OnIconClicked(icon);
+            icon.Portrait.Button.OnHoldTriggered += () => BeginRangePreview(icon);
+            icon.Portrait.Button.OnHoldEnded += EndRangePreview;
             _icons.Add(icon);
         }
         LayoutRebuilder.ForceRebuildLayoutImmediate(_container);
-        var activeId = _gridManager.Player.ActiveAbilityId;
-        foreach (var icon in _icons) icon.Portrait.SetArmed(icon.Ability.Id == activeId);
+        RefreshPortraitBorders();
     }
 
     private Sprite ResolveAbilityIcon(Ability ability)
@@ -332,6 +405,7 @@ public class EntityView : StateView
     private void RenderStatuses(Entity shown)
     {
         UnityUtil.DestroyAllChildren(_statusContainer.gameObject);
+        _statusIcons.Clear();
         if (shown == null || !shown.TryGetComponent<StatusComponent>(out var statuses)) return;
         foreach (var status in statuses.Statuses)
         {
@@ -343,9 +417,10 @@ public class EntityView : StateView
             icon.Portrait.Init(sprite);
             var signed = status.Config.Counter == StatusCounter.Signed;
             icon.Portrait.SetCount(signed || status.Count > 0 ? status.Count : null, signed);
-            icon.Portrait.SetArmed(status.Config.ExpireAfterTriggered && status.Param != 0);
             icon.Portrait.Button.OnClickCompleted += () => OnIconClicked(icon);
+            _statusIcons.Add(icon);
         }
+        RefreshPortraitBorders();
     }
 
     private static Sprite ResolveStatusIcon(Status status)
@@ -364,14 +439,14 @@ public class EntityView : StateView
         _portrait.Health.SetHealthCount(next);
         _portrait.Health.SetPrevious(health.Current);
         _portrait.Health.SetDead(shown == null);
-
     }
 
     private void ClearMenu()
     {
+        EndRangePreview();
         HideTooltip();
         _unit.SetActive(false);
-        SetPanelVisible(false, false);
+        SetPanelVisible(false);
         foreach (var icon in _icons)
         {
             icon.Portrait.gameObject.SetActive(false);
@@ -380,6 +455,7 @@ public class EntityView : StateView
         _detached = null;
         _summonUnitId = null;
         _icons.Clear();
+        _statusIcons.Clear();
         if (_statusContainer != null) UnityUtil.DestroyAllChildren(_statusContainer.gameObject);
     }
 }

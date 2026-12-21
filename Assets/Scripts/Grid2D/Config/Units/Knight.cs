@@ -6,14 +6,13 @@ public static partial class NewUnitConfigs
     {
         Id = "Knight",
         DisplayName = "Knight",
-        Cost = 2,
-        Health = 3,
+        Cost = 3,
+        Health = 2,
         Abilities = new List<string>
         {
             "MoveOrthogonal3",
             "KnightSummon",
-            "KnightMove",
-            "KnightTurnEnd"
+            "KnightMove"
         }
     };
 }
@@ -23,22 +22,44 @@ public static partial class NewAbilityConfigs
     public static readonly AbilityConfig KnightSummon = new()
     {
         Id = "KnightSummon",
-        DisplayName = "Shockwave",
-        Description = "Deal {Damage} damage to units in area.",
+        DisplayName = "Shield Bash",
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.Played
         },
-        EffectTarget = new ShapeTargeting
+        Steps = new List<EffectStep>
         {
-            Shape = GridSelection.Steps(GridDirection.All, 1)
-        },
-        Effects = new List<AbilityEffect>
-        {
-            new DamageEffect
+            new EffectStep
             {
-                Relation = Occupant.Occupied & ~Occupant.Self,
-                Amount = 1
+                Target = new ShapeTargeting
+                {
+                    Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
+                    ApplyRangeBonus = false
+                },
+                Effects = new List<AbilityEffect>
+                {
+                    new StatusEffect
+                    {
+                        Relation = Occupant.Self,
+                        Status = "Shield",
+                        Amount = 1
+                    }
+                }
+            },
+            new EffectStep
+            {
+                Target = new ShapeTargeting
+                {
+                    Shape = GridSelection.Ray(GridDirection.North, 1)
+                },
+                Effects = new List<AbilityEffect>
+                {
+                    new PushEffect
+                    {
+                        Relation = Occupant.Occupied & ~Occupant.Self,
+                        Distance = 1
+                    }
+                }
             }
         }
     };
@@ -46,44 +67,23 @@ public static partial class NewAbilityConfigs
     public static readonly AbilityConfig KnightMove = new()
     {
         Id = "KnightMove",
-        DisplayName = "Cleave",
-        Cooldown = 1,
-        Description = "Deal {Damage} damage to units in area.",
+        DisplayName = "Strike",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
         },
-        EffectTarget = new ShapeTargeting
+        EffectTarget = new SeekTargeting
         {
-            Shape = GridSelection.Steps(GridDirection.NorthCone, 1)
+            Range = GridSelection.Ray(GridDirection.Orthogonal, 1),
+            Filter = Occupant.Hostile,
+            Rule = SeekTargeting.SeekRule.LowestHealth
         },
         Effects = new List<AbilityEffect>
         {
             new DamageEffect
             {
-                Relation = Occupant.Occupied & ~Occupant.Self,
-                Amount = 1
-            }
-        }
-    };
-
-    public static readonly AbilityConfig KnightTurnEnd = new()
-    {
-        Id = "KnightTurnEnd",
-        DisplayName = "Guard",
-        Cooldown = 1,
-        Description = "Gain {Shield} facing forward.",
-        Trigger = new Trigger
-        {
-            On = GameEvent.TurnEnd
-        },
-        Effects = new List<AbilityEffect>
-        {
-            new StatusEffect
-            {
-                Relation = Occupant.Self,
-                Status = "Shield",
-                Amount = 1
+                Relation = Occupant.Hostile,
+                Amount = 2
             }
         }
     };

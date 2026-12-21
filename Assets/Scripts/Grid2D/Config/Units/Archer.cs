@@ -7,13 +7,12 @@ public static partial class NewUnitConfigs
         Id = "Archer",
         DisplayName = "Archer",
         Cost = 2,
-        Health = 3,
+        Health = 1,
         Abilities = new List<string>
         {
             "MoveOrthogonal3",
             "ArcherSummon",
-            "ArcherMove",
-            "ArcherPassive"
+            "ArcherMove"
         }
     };
 }
@@ -24,10 +23,9 @@ public static partial class NewAbilityConfigs
     {
         Id = "ArcherSummon",
         DisplayName = "Piercing Shot",
-        Description = "1. Fire a projectile ahead.\n2. Deal {Damage} damage to first unit hit.",
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.Played
         },
         EffectTarget = new ShapeTargeting
         {
@@ -39,7 +37,7 @@ public static partial class NewAbilityConfigs
             new DamageEffect
             {
                 Relation = Occupant.Occupied & ~Occupant.Self,
-                Amount = 2
+                Amount = 1
             }
         }
     };
@@ -48,52 +46,21 @@ public static partial class NewAbilityConfigs
     {
         Id = "ArcherMove",
         DisplayName = "Quick Shot",
-        Cooldown = 1,
-        Description = "1. Target lowest-HP enemy in range.\n2. Deal {Damage} damage.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
         },
-        EffectTarget = new SeekTargeting
+        EffectTarget = new ShapeTargeting
         {
-            Range = GridSelection.Ray(GridDirection.Orthogonal, 1),
-            Filter = Occupant.Hostile,
-            Rule = SeekTargeting.SeekRule.LowestHealth
+            Shape = GridSelection.Ray(GridDirection.North, 3),
+            MaxHits = 1
         },
         Effects = new List<AbilityEffect>
         {
             new DamageEffect
             {
-                Relation = Occupant.Hostile,
-                Amount = 3
-            }
-        }
-    };
-
-    public static readonly AbilityConfig ArcherPassive = new()
-    {
-        Id = "ArcherPassive",
-        DisplayName = "Eagle Eye",
-        Description = "Gain +1 Range.",
-        Reactions = new List<Reaction>
-        {
-            new Reaction
-            {
-                Trigger = new Trigger
-                {
-                    On = GameEvent.Died,
-                    Subject = Occupant.Any,
-                    When = Is.SourceIsKiller
-                },
-                Effects = new List<AbilityEffect>
-                {
-                    new StatusEffect
-                    {
-                        Relation = Occupant.Self,
-                        Status = "Range",
-                        Amount = 1
-                    }
-                }
+                Relation = Occupant.Occupied & ~Occupant.Self,
+                Amount = 1
             }
         }
     };

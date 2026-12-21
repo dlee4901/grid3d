@@ -12,7 +12,7 @@ public sealed class EndTurnCommand : Command
 
     internal override bool ApplyTo(GridState state)
     {
-        if (state.Definition.RosterMode) return false;
+        if (state.Definition.RosterMode && !state.Definition.CardManaMode) return false;
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.AdvanceTurn();
         return true;

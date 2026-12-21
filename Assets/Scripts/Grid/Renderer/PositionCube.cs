@@ -19,11 +19,9 @@ public class PositionCube : LoggableBehaviour
     private Material _overlay;
     private bool _danger;
     private bool _dangerFocused;
-    private bool _captureZone;
     private bool _spawnSquare;
     private TerrainType _terrain = TerrainType.Plain;
-    private int _captureSide;
-    private int _viewerSide = 1;
+    private Color? _captureColor;
     private Color? _unitEdge;
     private HighlightType? _highlight;
 
@@ -85,6 +83,7 @@ public class PositionCube : LoggableBehaviour
         if (_danger == danger && _dangerFocused == focused) return;
         _danger = danger;
         _dangerFocused = focused;
+        ApplyFaceColors();
         ApplyFaces();
     }
 
@@ -95,26 +94,10 @@ public class PositionCube : LoggableBehaviour
         ApplyEdge();
     }
 
-    public void SetCaptureZone(bool captureZone)
-    {
-        if (_captureZone == captureZone) return;
-        _captureZone = captureZone;
-        ApplyFaceColors();
-    }
-
-
     public void SetSpawnSquare(bool spawnSquare)
     {
         if (_spawnSquare == spawnSquare) return;
         _spawnSquare = spawnSquare;
-        ApplyFaceColors();
-    }
-
-    public void SetCaptureSide(int side, int viewerSide)
-    {
-        if (_captureSide == side && _viewerSide == viewerSide) return;
-        _captureSide = side;
-        _viewerSide = viewerSide;
         ApplyFaceColors();
     }
 
@@ -125,29 +108,50 @@ public class PositionCube : LoggableBehaviour
         Apply();
     }
 
+    public void SetCaptureColor(Color? color)
+    {
+        if (_captureColor == color) return;
+        _captureColor = color;
+        ApplyFaceColors();
+    }
+
     private void ApplyFaceColors()
     {
+        var inDanger = _danger || _dangerFocused;
         if (_terrain == TerrainType.Chasm)
         {
-            _face.SetColor(TopColorId, Color.black);
+            _face.SetColor(TopColorId, inDanger ? _palette.TileFace : Color.black);
             _face.SetColor(SideColorId, Color.black);
             return;
         }
-        Color topColor = _palette.TileFace;
-        if (_captureSide != 0)
+        var captureFace = _captureColor ?? _palette.CaptureFace;
+        var topColor = _palette.TileFace;
+        if (!inDanger)
         {
-            topColor = _palette.TeamColorForSide(_captureSide, _viewerSide);
+            if (_terrain == TerrainType.Water)
+            {
+                topColor = _palette.WaterFace;
+            }
+            else if (_terrain == TerrainType.Capture)
+            {
+                topColor = captureFace;
+            }
+            else if (_spawnSquare)
+            {
+                topColor = _palette.CaptureFace;
+            }
         }
-        else if (_terrain == TerrainType.Water)
+        var sideColor = _palette.TileFace;
+        if (_terrain == TerrainType.Water)
         {
-            topColor = _palette.WaterFace;
+            sideColor = _palette.WaterFace;
         }
-        else if (_spawnSquare)
+        else if (_terrain == TerrainType.Capture)
         {
-            topColor = _palette.CaptureFace;
+            sideColor = captureFace;
         }
         _face.SetColor(TopColorId, topColor);
-        _face.SetColor(SideColorId, _terrain == TerrainType.Water ? _palette.WaterFace : _palette.TileFace);
+        _face.SetColor(SideColorId, sideColor);
     }
 
     private void ApplyFaces()

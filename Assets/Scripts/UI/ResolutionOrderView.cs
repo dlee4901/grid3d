@@ -19,8 +19,11 @@ public class ResolutionOrderView : StateView
     [SerializeField] private ScrollRect _scroll;
     [SerializeField] private InteractableUI _scrollToStart;
 
+    public SquarePortrait IconPrefab => _iconPrefab;
+    public float IconSize => _iconSize;
+
     public event Action<IReadOnlyList<int>> Reordered;
-        
+
     private sealed class Icon
     {
         public SquarePortrait Portrait;
@@ -37,9 +40,17 @@ public class ResolutionOrderView : StateView
     private bool _outlinesDirty;
     private bool _returning;
     private float _returnVelocity;
+    private bool _isVertical;
+    private RectTransform _contentRect;
+    private float _layoutSpacing;
+    private RectOffset _layoutPadding;
 
     protected override void OnGameStarted()
     {
+        _contentRect = _container != null ? (RectTransform)_container.transform : _scroll.content;
+        _layoutSpacing = _container != null ? _container.spacing : 12f;
+        _layoutPadding = _container != null ? new RectOffset(_container.padding.left, _container.padding.right, _container.padding.top, _container.padding.bottom) : new RectOffset();
+
         _gridManager.Player.SelectionChanged += OnSelectionChanged;
         _gridManager.Renderer.Highlights.HighlightsChanged += MarkOutlinesDirty;
         _gridManager.Restarted += ForgetShown;
@@ -60,14 +71,20 @@ public class ResolutionOrderView : StateView
         _gridManager.Player.SelectionChanged -= OnSelectionChanged;
         if (_gridManager.Renderer != null) _gridManager.Renderer.Highlights.HighlightsChanged -= MarkOutlinesDirty;
     }
-    
+
     protected override void Render(GridState shown)
     {
+        if (shown != null && shown.Definition.CardManaMode && !_isVertical)
+        {
+            SwitchToLeftVerticalLayout();
+        }
+
         var entities = shown.ResolutionOrder.Entities;
+        var parentTransform = _contentRect != null ? (Transform)_contentRect : _container.transform;
 
         while (_icons.Count < entities.Count)
         {
-            var icon = new Icon { Portrait = Instantiate(_iconPrefab, _container.transform) };
+            var icon = new Icon { Portrait = Instantiate(_iconPrefab, parentTransform) };
             if (_iconSize > 0f)
             {
                 icon.Rect.sizeDelta = new Vector2(_iconSize, _iconSize);
@@ -94,10 +111,86 @@ public class ResolutionOrderView : StateView
             if (i < previous.Count && previous[i] == uid) continue;
             var from = snap ? -1 : baseline.IndexOf(uid);
             var offset = from < 0 || from == i ? 0f : (from - i) * Stride(_icons[i]);
-            SlideFrom(_icons[i], offset);
+            SlideFrom(_icons[i], _isVertical ? -offset : offset);
         }
         _shownPreview = previewing;
         RefreshOutlines();
+    }
+
+    private void SwitchToLeftVerticalLayout()
+    {
+        _isVertical = true;
+
+        var unitsPanel = FindAncestorByName("UnitsPanel");
+        if (unitsPanel != null)
+        {
+            unitsPanel.anchorMin = new Vector2(0f, 0f);
+            unitsPanel.anchorMax = new Vector2(0f, 1f);
+            unitsPanel.pivot = new Vector2(0f, 0.5f);
+            unitsPanel.offsetMin = Vector2.zero;
+            unitsPanel.offsetMax = new Vector2(144f, 0f);
+        }
+
+        if (_contentRect != null)
+        {
+            var hlg = _contentRect.GetComponent<HorizontalLayoutGroup>();
+            if (hlg != null)
+            {
+                DestroyImmediate(hlg);
+            }
+            _layoutSpacing = 12f;
+            _layoutPadding = new RectOffset(0, 0, 0, 0);
+            var vlg = _contentRect.GetComponent<VerticalLayoutGroup>();
+            if (vlg == null) vlg = _contentRect.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = _layoutPadding;
+            vlg.spacing = _layoutSpacing;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = false;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = false;
+            vlg.childForceExpandHeight = false;
+
+            var fitter = _contentRect.GetComponent<ContentSizeFitter>();
+            if (fitter == null) fitter = _contentRect.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            _contentRect.anchorMin = new Vector2(0f, 1f);
+            _contentRect.anchorMax = new Vector2(1f, 1f);
+            _contentRect.pivot = new Vector2(0.5f, 1f);
+            _contentRect.anchoredPosition = Vector2.zero;
+            _contentRect.sizeDelta = new Vector2(0f, _contentRect.sizeDelta.y);
+        }
+
+        if (_scroll != null)
+        {
+            _scroll.horizontal = false;
+            _scroll.vertical = true;
+            _scroll.content.anchoredPosition = Vector2.zero;
+        }
+
+        if (_scrollToStart != null)
+        {
+            var btnRect = (RectTransform)_scrollToStart.transform;
+            btnRect.anchorMin = new Vector2(0.5f, 1f);
+            btnRect.anchorMax = new Vector2(0.5f, 1f);
+            btnRect.pivot = new Vector2(0.5f, 1f);
+            btnRect.anchoredPosition = Vector2.zero;
+            btnRect.localRotation = Quaternion.Euler(0f, 0f, -90f);
+        }
+
+        ShowScrollToStart(_scroll != null ? _scroll.normalizedPosition : Vector2.zero);
+    }
+
+    private RectTransform FindAncestorByName(string targetName)
+    {
+        var current = transform;
+        while (current != null)
+        {
+            if (current.name == targetName) return current as RectTransform;
+            current = current.parent;
+        }
+        return null;
     }
 
     private void ForgetShown() => _shownUids.Clear();
@@ -116,7 +209,7 @@ public class ResolutionOrderView : StateView
 
     private void SlideFrom(Icon icon, float offset)
     {
-        icon.Portrait.Visual.anchoredPosition = new Vector2(offset, 0f);
+        icon.Portrait.Visual.anchoredPosition = _isVertical ? new Vector2(0f, offset) : new Vector2(offset, 0f);
         icon.SlideVelocity = 0f;
     }
 
@@ -138,16 +231,25 @@ public class ResolutionOrderView : StateView
 
     private void DragIcon(Icon icon, PointerEventData data)
     {
-        var container = (RectTransform)_container.transform;
+        var container = _contentRect != null ? _contentRect : (RectTransform)_container.transform;
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(container, data.position, data.pressEventCamera, out var local)) return;
         var rect = icon.Rect;
         var stride = Stride(icon);
         var from = _icons.IndexOf(icon);
-        var to = Mathf.Clamp(Mathf.RoundToInt((local.x - _container.padding.left - rect.rect.width / 2f) / stride), 0, _shownUids.Count - 1);
+        int to;
+        if (_isVertical)
+        {
+            to = Mathf.Clamp(Mathf.RoundToInt((-local.y - _layoutPadding.top - rect.rect.height / 2f) / stride), 0, _shownUids.Count - 1);
+        }
+        else
+        {
+            to = Mathf.Clamp(Mathf.RoundToInt((local.x - _layoutPadding.left - rect.rect.width / 2f) / stride), 0, _shownUids.Count - 1);
+        }
         if (to != from)
         {
             var step = to > from ? 1 : -1;
-            for (var i = from + step; i != to + step; i += step) SlideFrom(_icons[i], step * stride);
+            var slideSign = _isVertical ? -step : step;
+            for (var i = from + step; i != to + step; i += step) SlideFrom(_icons[i], slideSign * stride);
             _icons.RemoveAt(from);
             _icons.Insert(to, icon);
             var uid = _shownUids[from];
@@ -156,18 +258,24 @@ public class ResolutionOrderView : StateView
             rect.SetSiblingIndex(to);
             LayoutRebuilder.ForceRebuildLayoutImmediate(container);
         }
-        icon.Portrait.Visual.anchoredPosition = new Vector2(local.x - rect.anchoredPosition.x, 0f);
+        icon.Portrait.Visual.anchoredPosition = _isVertical
+            ? new Vector2(0f, local.y - rect.anchoredPosition.y)
+            : new Vector2(local.x - rect.anchoredPosition.x, 0f);
     }
 
     private void EndDrag(Icon icon)
     {
         icon.Dragging = false;
         Destroy(icon.DragCanvas);
-        SlideFrom(icon, icon.Portrait.Visual.anchoredPosition.x);
+        SlideFrom(icon, _isVertical ? icon.Portrait.Visual.anchoredPosition.y : icon.Portrait.Visual.anchoredPosition.x);
         Reordered?.Invoke(new List<int>(_shownUids));
     }
 
-    private float Stride(Icon icon) => icon.Rect.rect.width + _container.spacing;
+    private float Stride(Icon icon)
+    {
+        var dim = _isVertical ? icon.Rect.rect.height : icon.Rect.rect.width;
+        return dim + _layoutSpacing;
+    }
 
     private void LateUpdate()
     {
@@ -184,24 +292,35 @@ public class ResolutionOrderView : StateView
     {
         if (icon.Dragging) return;
         var visual = icon.Portrait.Visual;
-        var x = visual.anchoredPosition.x;
-        if (x == 0f) return;
-        var next = Mathf.SmoothDamp(x, 0f, ref icon.SlideVelocity, _slideSmoothTime);
+        var current = _isVertical ? visual.anchoredPosition.y : visual.anchoredPosition.x;
+        if (current == 0f) return;
+        var next = Mathf.SmoothDamp(current, 0f, ref icon.SlideVelocity, _slideSmoothTime);
         if (Mathf.Abs(next) < SlideSettlePixels)
         {
             next = 0f;
             icon.SlideVelocity = 0f;
         }
-        visual.anchoredPosition = new Vector2(next, 0f);
+        visual.anchoredPosition = _isVertical ? new Vector2(0f, next) : new Vector2(next, 0f);
     }
 
     private void ShowScrollToStart(Vector2 position)
-        => _scrollToStart.gameObject.SetActive(-_scroll.content.anchoredPosition.x > FirstIconEnd());
+    {
+        if (_scrollToStart == null || _scroll == null) return;
+        var scrolledPast = _isVertical
+            ? _scroll.content.anchoredPosition.y > FirstIconEnd()
+            : -_scroll.content.anchoredPosition.x > FirstIconEnd();
+        _scrollToStart.gameObject.SetActive(scrolledPast);
+    }
 
     private float FirstIconEnd()
     {
+        if (_isVertical)
+        {
+            var height = _icons.Count > 0 ? _icons[0].Rect.rect.height : 0f;
+            return _layoutPadding.top + height;
+        }
         var width = _icons.Count > 0 ? _icons[0].Rect.rect.width : 0f;
-        return _container.padding.left + width;
+        return _layoutPadding.left + width;
     }
 
     private void ReturnToStart()
@@ -215,19 +334,21 @@ public class ResolutionOrderView : StateView
     {
         if (!_returning) return;
         var content = _scroll.content;
-        var next = Mathf.SmoothDamp(content.anchoredPosition.x, 0f, ref _returnVelocity, _slideSmoothTime);
+        var current = _isVertical ? content.anchoredPosition.y : content.anchoredPosition.x;
+        var next = Mathf.SmoothDamp(current, 0f, ref _returnVelocity, _slideSmoothTime);
         if (Mathf.Abs(next) < SlideSettlePixels)
         {
             next = 0f;
             _returning = false;
         }
-        content.anchoredPosition = new Vector2(next, content.anchoredPosition.y);
+        content.anchoredPosition = _isVertical
+            ? new Vector2(content.anchoredPosition.x, next)
+            : new Vector2(next, content.anchoredPosition.y);
     }
 
     private void MarkOutlinesDirty() => _outlinesDirty = true;
 
     private void OnSelectionChanged(GridSource? selection) => _outlinesDirty = true;
-
 
     private void RefreshOutlines()
     {
@@ -240,7 +361,7 @@ public class ResolutionOrderView : StateView
             icon.Portrait.SetBorderOverride(isSelected ? _palette.UIColorFor(HighlightType.PositionSelected) : HighlightColor(icon.Entity));
         }
     }
-  
+
     private Color? HighlightColor(Entity entity)
     {
         if (!_gridManager.Renderer.Highlights.TryGetHighlight(entity.Position, out var type)) return null;
@@ -248,7 +369,7 @@ public class ResolutionOrderView : StateView
         return _palette.UIColorFor(type);
     }
 
-    private static bool SyncsToStrip(HighlightType type) 
+    private static bool SyncsToStrip(HighlightType type)
         => type is HighlightType.AvailableSources or HighlightType.EffectArea or HighlightType.ConfirmTarget;
 
     private void OnIconSelected(Entity entity)

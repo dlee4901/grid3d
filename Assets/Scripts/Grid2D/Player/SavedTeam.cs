@@ -59,18 +59,18 @@ public sealed class SavedTeam : INameId
         return new TeamData(Id, MapId, placements);
     }
 
-    public string Validate(GridDefinition map)
+    public string Validate(GridDefinition map, bool requireFullDeck = true)
     {
         if (map == null || map.Id != MapId) return $"team is for map '{MapId}'";
         if (map.RosterMode)
         {
-            return MatchSetup.ValidateTeam(map, 1, ForRoster());
+            return MatchSetup.ValidateTeam(map, 1, ForRoster(), requireFullDeck);
         }
         for (var seat = 1; seat <= map.PlayerCount; seat++)
         {
             foreach (var unit in Units)
                 if (unit.PositionFor(seat) == SavedUnit.Unplaced) return $"{unit.UnitId} has no side {seat} square";
-            var issue = MatchSetup.ValidateTeam(map, seat, ForSeat(seat));
+            var issue = MatchSetup.ValidateTeam(map, seat, ForSeat(seat), requireFullDeck);
             if (issue != null) return $"side {seat}: {issue}";
         }
         return null;

@@ -14,7 +14,8 @@ public class GameBootstrap : LoggableBehaviour
     [SerializeField] private List<StatusAssets> _statusAssets;
     [SerializeField] private List<AbilityVisuals> _abilityVisuals;
     [SerializeField] private bool _autoStart = true;
-    [SerializeField] private string _mapId = "Arena_8x8";
+    [SerializeField] private bool _cardManaMode = true;
+    [SerializeField] private string _mapId = "Arena_7x7";
     [SerializeField] private string _team1Id;
     [SerializeField] private string _team2Id;
     [SerializeField] private StartMode _startMode = StartMode.Local;
@@ -29,6 +30,15 @@ public class GameBootstrap : LoggableBehaviour
         {
             LogError($"{request.MapId} not found");
             return;
+        }
+
+        if (_cardManaMode && !definition.CardManaMode)
+        {
+            definition = definition.WithCardManaMode();
+        }
+        if (definition.CardManaMode)
+        {
+            CardHandView.EnsureAttached(_gridManager);
         }
 
         if (request.Online)
@@ -104,10 +114,13 @@ public class GameBootstrap : LoggableBehaviour
         foreach (var id in spawnable)
         {
             if (!IdRegistry<EntityConfig>.TryGet(id, out var entityConfig)) continue;
-            if (!IdRegistry<EntityAssets>.TryGet(id, out var assets))
-                LogError($"Entity '{id}' has no EntityAssets (no model/sprite)");
-            else if (assets.Model3D == null)
-                LogError($"Entity '{id}' is missing Model3D");
+            if (!entityConfig.IsSpell)
+            {
+                if (!IdRegistry<EntityAssets>.TryGet(id, out var assets))
+                    LogError($"Entity '{id}' has no EntityAssets (no model/sprite)");
+                else if (assets.Model3D == null)
+                    LogError($"Entity '{id}' is missing Model3D");
+            }
             foreach (var abilityId in entityConfig.Abilities)
                 if (!IdRegistry<AbilityVisuals>.TryGet(abilityId, out _)) LogError($"Ability '{abilityId}' on '{id}' has no AbilityVisuals (no icon)");
         }
@@ -128,6 +141,7 @@ public class GameBootstrap : LoggableBehaviour
     {
         foreach (var config in IdRegistry<EntityConfig>.All)
         {
+            if (config.IsSpell) continue;
             if (!IdRegistry<EntityAssets>.TryGet(config.Id, out var assets))
                 LogError($"Entity '{config.Id}' has no EntityAssets");
             else if (assets.Model3D == null)

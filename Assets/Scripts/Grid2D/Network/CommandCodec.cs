@@ -4,7 +4,7 @@ using System.Text;
 
 public static class CommandCodec
 {
-    public const byte Version = 8;
+    public const byte Version = 9;
     public const int MaxTargets = 64;
 
     private const byte AbilityTag = 1;
@@ -13,7 +13,8 @@ public static class CommandCodec
     private const byte SummonUnitTag = 4;
     private const byte ReorderRosterTag = 5;
     private const byte DrawUnitsTag = 6;
-    private const byte ShuffleHandTag = 7;
+    private const byte RefreshHandTag = 7;
+    private const byte MulliganTag = 8;
 
     public static byte[] Encode(Command command)
     {
@@ -59,10 +60,16 @@ public static class CommandCodec
                     writer.Write(draw.Count);
                     WriteSeed(writer, draw.Seed);
                     break;
-                case ShuffleHandCommand shuffle:
-                    writer.Write(ShuffleHandTag);
-                    WriteSeed(writer, shuffle.Seed);
-                    writer.Write(shuffle.ElapsedMs);
+                case RefreshHandCommand refresh:
+                    writer.Write(RefreshHandTag);
+                    WriteSeed(writer, refresh.Seed);
+                    writer.Write(refresh.ElapsedMs);
+                    break;
+                case MulliganCommand mulligan:
+                    writer.Write(MulliganTag);
+                    writer.Write(mulligan.HandIndices.Length);
+                    foreach (var idx in mulligan.HandIndices) writer.Write(idx);
+                    WriteSeed(writer, mulligan.Seed);
                     break;
                 default:
                     throw new NotSupportedException($"{command.GetType().Name} has no wire format");
@@ -85,7 +92,8 @@ public static class CommandCodec
             SummonUnitTag => ReadSummonUnit(reader, issuer),
             ReorderRosterTag => new ReorderRosterCommand(issuer, reader.ReadInt32(), reader.ReadInt32()),
             DrawUnitsTag => ReadDrawUnits(reader, issuer),
-            ShuffleHandTag => ReadShuffleHand(reader, issuer),
+            RefreshHandTag => ReadRefreshHand(reader, issuer),
+            MulliganTag => ReadMulligan(reader, issuer),
             _ => null
         };
     }
@@ -126,11 +134,21 @@ public static class CommandCodec
         return new DrawUnitsCommand(issuer, count, seed);
     }
 
-    private static Command ReadShuffleHand(BinaryReader reader, int issuer)
+    private static Command ReadRefreshHand(BinaryReader reader, int issuer)
     {
         if (!TryReadSeed(reader, out var seed)) return null;
         var elapsedMs = reader.ReadInt32();
-        return new ShuffleHandCommand(issuer, seed, elapsedMs);
+        return new RefreshHandCommand(issuer, seed, elapsedMs);
+    }
+
+    private static Command ReadMulligan(BinaryReader reader, int issuer)
+    {
+        var count = reader.ReadInt32();
+        if (count < 0 || count > MaxTargets) return null;
+        var indices = new int[count];
+        for (var i = 0; i < count; i++) indices[i] = reader.ReadInt32();
+        if (!TryReadSeed(reader, out var seed)) return null;
+        return new MulliganCommand(issuer, indices, seed);
     }
 
     private static void WriteSeed(BinaryWriter writer, byte[] seed)

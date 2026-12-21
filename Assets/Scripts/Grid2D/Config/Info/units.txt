@@ -1,7 +1,8 @@
 <entity name> <cost>/<health>
-- MOVE <pattern>
-- <TRIGGER> [<cooldown>/<windup>/<warmup>] (<area>) <description>
-default cooldowns: 1/0/0
+- MOVE [<cooldown>/<delay>] <pattern>
+- <TRIGGER> [<cooldown>/<delay>] (<area>) <description>
+default move cooldowns: 0/1
+default ability cooldowns: 1/0
 
 Pirate 2/3
 - MOVE (orthogonal 3 nonlinear passthru:none)

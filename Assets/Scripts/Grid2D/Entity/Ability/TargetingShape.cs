@@ -14,6 +14,7 @@ public enum ShapeCellKind
     WaveExtend,
     Projectile,
     ProjectileEnd,
+    ProjectileExtend,
     Spread
 }
 
@@ -22,14 +23,16 @@ public readonly struct ShapeCellEntry
     public int X { get; }
     public int Y { get; }
     public ShapeCellKind Kind { get; }
-    public float Angle { get; }
+    public int DirectionMask { get; }
+    public int WaveLayer { get; }
 
-    public ShapeCellEntry(int x, int y, ShapeCellKind kind, float angle = 0f)
+    public ShapeCellEntry(int x, int y, ShapeCellKind kind, int directionMask = 0, int waveLayer = 0)
     {
         X = x;
         Y = y;
         Kind = kind;
-        Angle = angle;
+        DirectionMask = directionMask;
+        WaveLayer = waveLayer;
     }
 }
 
@@ -54,16 +57,16 @@ public static class TargetingShape
     private const int BoardSize = 21;
     private const int Center = BoardSize / 2;
 
-    private static readonly (int X, int Y, float Angle)[] DirectionVectors =
+    private static readonly (int X, int Y)[] DirectionOffsets =
     {
-        (0, 1, 0f),
-        (1, 1, -45f),
-        (1, 0, -90f),
-        (1, -1, -135f),
-        (0, -1, 180f),
-        (-1, -1, 135f),
-        (-1, 0, 90f),
-        (-1, 1, 45f)
+        (0, 1),
+        (1, 1),
+        (1, 0),
+        (1, -1),
+        (0, -1),
+        (-1, -1),
+        (-1, 0),
+        (-1, 1)
     };
 
     private static GridState _board;
@@ -111,11 +114,7 @@ public static class TargetingShape
         foreach (var traversal in area.Traversals)
         {
             if (traversal.MaxDistance == 0 || area.MaxDistance == 0) continue;
-            var directions = traversal.DirectionMask();
-            for (var i = 0; i < directions.Length; i++)
-            {
-                if (directions[i]) mask |= 1 << i;
-            }
+            mask |= traversal.DirectionBitMask();
         }
         return mask;
     }
@@ -211,12 +210,13 @@ public static class TargetingShape
         {
             var mask = DirectionMask(targeting);
             var cells = new List<ShapeCellEntry>();
-            for (var i = 0; i < DirectionVectors.Length; i++)
+            for (var i = 0; i < DirectionOffsets.Length; i++)
             {
-                if ((mask & (1 << i)) == 0) continue;
-                var vec = DirectionVectors[i];
-                cells.Add(new ShapeCellEntry(vec.X, vec.Y, ShapeCellKind.Move, vec.Angle));
-                cells.Add(new ShapeCellEntry(vec.X * 2, vec.Y * 2, ShapeCellKind.MoveExtend, vec.Angle));
+                var bit = 1 << i;
+                if ((mask & bit) == 0) continue;
+                var vec = DirectionOffsets[i];
+                cells.Add(new ShapeCellEntry(vec.X, vec.Y, ShapeCellKind.Move, bit));
+                cells.Add(new ShapeCellEntry(vec.X * 2, vec.Y * 2, ShapeCellKind.MoveExtend, bit));
             }
             if (cells.Count == 0) return null;
             return new AbilityShapePanel("Move Range", true, false, cells);
@@ -268,21 +268,29 @@ public static class TargetingShape
 
         if (target is not ShapeTargeting shape || shape.Shape == null) return null;
 
-        if (shape.MaxHits == 1)
+        if (shape.MaxHits > 0)
         {
             return BuildProjectilePanel(shape.Shape);
         }
 
-        if (shape.DistanceBonus != null)
+        if (shape.DistanceBonus != null && IsWaveShape(shape))
         {
             return BuildScalingWavePanel(shape.Shape);
+        }
+
+        if (HasUnlimitedLinear(shape.Shape))
+        {
+            return BuildUnlimitedRayPanel(shape.Shape, IsWaveShape(shape) ? "Wave" : "Area", ShapeCellKind.Wave, ShapeCellKind.WaveExtend);
         }
 
         if (IsWaveShape(shape))
         {
             var waveCells = SampleWaveCells(shape.Shape, 0, ShapeCellKind.Wave);
             if (waveCells.Count == 0) return null;
-            return new AbilityShapePanel("Wave", true, false, waveCells);
+            if (MaxWaveLayer(waveCells) > 1)
+            {
+                return new AbilityShapePanel("Wave", true, false, waveCells);
+            }
         }
 
         var areaCells = SampleAsKind(shape.Shape, 0, ShapeCellKind.Area);
@@ -292,9 +300,14 @@ public static class TargetingShape
 
     private static AbilityShapePanel BuildProjectilePanel(GridSelection selection)
     {
+        if (HasUnlimitedLinear(selection))
+        {
+            return BuildUnlimitedRayPanel(selection, "Projectile", ShapeCellKind.Projectile, ShapeCellKind.ProjectileExtend);
+        }
         var center = new GridPosition(Board, (Center, Center));
         var source = new GridSource(Board, center);
         var steps = selection.GetGridSteps(source);
+        var customMask = FirstCustomDirection(selection);
 
         var byDir = new Dictionary<GridDirection, List<(int X, int Y, int Dist)>>();
         for (var group = 0; group < steps.GroupCount; group++)
@@ -322,12 +335,12 @@ public static class TargetingShape
             {
                 if (item.Dist > maxDist) maxDist = item.Dist;
             }
-            var angle = AngleOfDirection(pair.Key);
+            var dirMask = GridTraversal.DirectionBitMask(pair.Key, customMask);
             foreach (var item in pair.Value)
             {
                 if (!seen.Add((item.X, item.Y))) continue;
                 var kind = item.Dist == maxDist ? ShapeCellKind.ProjectileEnd : ShapeCellKind.Projectile;
-                cells.Add(new ShapeCellEntry(item.X, item.Y, kind, angle));
+                cells.Add(new ShapeCellEntry(item.X, item.Y, kind, dirMask, item.Dist));
             }
         }
 
@@ -360,10 +373,11 @@ public static class TargetingShape
     {
         var cells = new List<ShapeCellEntry>();
         var range = Math.Max(1, boulder.Range);
+        var northMask = GridTraversal.DirectionBitMask(GridDirection.North);
         for (var i = 1; i <= range; i++)
         {
             var kind = i == range ? ShapeCellKind.ProjectileEnd : ShapeCellKind.Projectile;
-            cells.Add(new ShapeCellEntry(0, i, kind, 0f));
+            cells.Add(new ShapeCellEntry(0, i, kind, northMask, i));
         }
         return new AbilityShapePanel("Projectile", true, false, cells);
     }
@@ -371,14 +385,15 @@ public static class TargetingShape
     private static AbilityShapePanel BuildTreeFallPanel(TreeFallEffect treeFall)
     {
         var cells = new List<ShapeCellEntry>();
-        for (var i = 0; i < DirectionVectors.Length; i++)
+        for (var i = 0; i < DirectionOffsets.Length; i++)
         {
-            var vec = DirectionVectors[i];
+            var vec = DirectionOffsets[i];
             var isStraight = vec.X == 0 || vec.Y == 0;
             var range = isStraight ? treeFall.StraightRange : treeFall.DiagonalRange;
+            var dirMask = 1 << i;
             for (var dist = 1; dist <= range; dist++)
             {
-                cells.Add(new ShapeCellEntry(vec.X * dist, vec.Y * dist, ShapeCellKind.Wave, vec.Angle));
+                cells.Add(new ShapeCellEntry(vec.X * dist, vec.Y * dist, ShapeCellKind.Wave, dirMask, dist));
             }
         }
         return new AbilityShapePanel("Wave", true, false, cells);
@@ -417,20 +432,53 @@ public static class TargetingShape
         return new AbilityShapePanel("Spread", true, false, result);
     }
 
-    private static bool IsWaveShape(ShapeTargeting targeting)
+    private static bool HasUnlimitedLinear(GridSelection selection)
     {
-        var shape = targeting.Shape;
-        if (shape?.Traversals == null || shape.Traversals.Count == 0) return false;
-        foreach (var traversal in shape.Traversals)
+        if (selection?.Traversals == null) return false;
+        for (var i = 0; i < selection.Traversals.Count; i++)
         {
-            if (traversal.Chain != null) return true;
-            if (traversal.Linear && traversal.MaxDistance > 1) return true;
-            if (traversal.Direction == GridDirection.NorthCone || traversal.Direction == GridDirection.North)
-            {
-                if (traversal.StartWidth <= 1) return true;
-            }
+            var traversal = selection.Traversals[i];
+            if (traversal.Linear && traversal.MaxDistance == GridTraversal.Unlimited) return true;
         }
         return false;
+    }
+
+    private static AbilityShapePanel BuildUnlimitedRayPanel(GridSelection selection, string label, ShapeCellKind baseKind, ShapeCellKind extendKind)
+    {
+        var mask = 0;
+        for (var i = 0; i < selection.Traversals.Count; i++)
+        {
+            mask |= selection.Traversals[i].DirectionBitMask();
+        }
+        var cells = new List<ShapeCellEntry>();
+        var dirCount = 0;
+        for (var i = 0; i < DirectionOffsets.Length; i++)
+        {
+            var bit = 1 << i;
+            if ((mask & bit) == 0) continue;
+            dirCount++;
+            var vec = DirectionOffsets[i];
+            cells.Add(new ShapeCellEntry(vec.X, vec.Y, baseKind, bit, 1));
+            cells.Add(new ShapeCellEntry(vec.X * 2, vec.Y * 2, extendKind, bit, 2));
+        }
+        if (cells.Count == 0) return null;
+        var panelLabel = label == "Projectile" && dirCount > 1 ? "Projectiles" : label;
+        return new AbilityShapePanel(panelLabel, true, false, cells);
+    }
+
+    private static bool IsWaveShape(ShapeTargeting targeting)
+    {
+        return targeting != null && targeting.IsWave;
+    }
+
+    private static int MaxWaveLayer(List<ShapeCellEntry> cells)
+    {
+        var maxLayer = 0;
+        for (var i = 0; i < cells.Count; i++)
+        {
+            if (cells[i].WaveLayer > maxLayer) maxLayer = cells[i].WaveLayer;
+        }
+        return maxLayer;
     }
 
     private static List<ShapeCellEntry> SampleAsKind(GridSelection selection, int bonus, ShapeCellKind kind)
@@ -439,7 +487,7 @@ public static class TargetingShape
         var result = new List<ShapeCellEntry>(sampled.Count);
         foreach (var item in sampled)
         {
-            result.Add(new ShapeCellEntry(item.X, item.Y, kind, item.Angle));
+            result.Add(new ShapeCellEntry(item.X, item.Y, kind, item.DirectionMask));
         }
         return result;
     }
@@ -450,8 +498,7 @@ public static class TargetingShape
         var result = new List<ShapeCellEntry>(sampled.Count);
         foreach (var item in sampled)
         {
-            var angle = AngleFromOffset(item.X, item.Y);
-            result.Add(new ShapeCellEntry(item.X, item.Y, kind, angle));
+            result.Add(new ShapeCellEntry(item.X, item.Y, kind, item.DirectionMask, item.WaveLayer));
         }
         return result;
     }
@@ -481,15 +528,16 @@ public static class TargetingShape
         return result;
     }
 
-    private static List<(int X, int Y, float Angle)> SampleSelection(GridSelection selection, int bonus)
+    private static List<(int X, int Y, int DirectionMask, int WaveLayer)> SampleSelection(GridSelection selection, int bonus)
     {
-        var result = new List<(int, int, float)>();
+        var result = new List<(int X, int Y, int DirectionMask, int WaveLayer)>();
         if (selection == null) return result;
 
         var center = new GridPosition(Board, (Center, Center));
         var source = new GridSource(Board, center);
         var steps = selection.GetGridSteps(source, bonus);
-        var seen = new HashSet<(int, int)>();
+        var customMask = FirstCustomDirection(selection);
+        var indexByCoord = new Dictionary<(int, int), int>();
 
         for (var group = 0; group < steps.GroupCount; group++)
         {
@@ -497,35 +545,32 @@ public static class TargetingShape
             {
                 var dx = step.Position.Dim2.x - Center;
                 var dy = step.Position.Dim2.y - Center;
-                if (seen.Add((dx, dy)))
+                var dirMask = GridTraversal.DirectionBitMask(step.Direction, customMask);
+                var layer = step.Distance;
+                if (indexByCoord.TryGetValue((dx, dy), out var existingIndex))
                 {
-                    result.Add((dx, dy, AngleOfDirection(step.Direction)));
+                    var existing = result[existingIndex];
+                    var minLayer = existing.WaveLayer > 0 && layer > 0 ? Math.Min(existing.WaveLayer, layer) : Math.Max(existing.WaveLayer, layer);
+                    result[existingIndex] = (existing.X, existing.Y, existing.DirectionMask | dirMask, minLayer);
+                }
+                else
+                {
+                    indexByCoord[(dx, dy)] = result.Count;
+                    result.Add((dx, dy, dirMask, layer));
                 }
             }
         }
         return result;
     }
 
-    private static float AngleOfDirection(GridDirection direction)
+    private static bool[] FirstCustomDirection(GridSelection selection)
     {
-        switch (direction)
+        if (selection?.Traversals == null) return null;
+        foreach (var traversal in selection.Traversals)
         {
-            case GridDirection.North: return 0f;
-            case GridDirection.NorthEast: return -45f;
-            case GridDirection.East: return -90f;
-            case GridDirection.SouthEast: return -135f;
-            case GridDirection.South: return 180f;
-            case GridDirection.SouthWest: return 135f;
-            case GridDirection.West: return 90f;
-            case GridDirection.NorthWest: return 45f;
-            default: return 0f;
+            if (traversal.Direction == GridDirection.Custom && traversal.CustomDirection != null)
+                return traversal.CustomDirection;
         }
-    }
-
-    private static float AngleFromOffset(int x, int y)
-    {
-        if (x == 0 && y == 0) return 0f;
-        var radians = Math.Atan2(-x, y);
-        return (float)(radians * (180.0 / Math.PI));
+        return null;
     }
 }

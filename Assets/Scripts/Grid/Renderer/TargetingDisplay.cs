@@ -72,7 +72,7 @@ public class TargetingDisplay
         var seekLines = new List<(GridPosition From, GridPosition To)>();
         foreach (var ability in abilities.List)
         {
-            if (ability.Trigger == null || ability.Trigger.On != GameEvent.Summoned) continue;
+            if (ability.Trigger == null || ability.Trigger.On != GameEvent.Played) continue;
             AddTriggeredEffectTiles(ability, origin, 0, rangeTiles, effectTiles, seekLines);
         }
         if (rangeTiles.Count > 0) highlights.Highlight(rangeTiles, HighlightType.EffectRange);
@@ -88,8 +88,6 @@ public class TargetingDisplay
         var moved = displayed.GetEntityByUid(sourceEntity.Uid);
         if (moved == null) return;
         if (moved.Position.Equals(snapshot.Source.Position)) return;
-        var ignoresWater = IsFlyingMove(snapshot.Ability) || displayed.IsFlying(moved) || displayed.IgnoresWater(moved);
-        if (!ignoresWater && (displayed.IsWater(snapshot.Source.Position) || displayed.IsWater(moved.Position))) return;
         var traversed = snapshot.Path is { Count: > 0 }
             ? snapshot.Path.Count
             : snapshot.Source.Position.StepsTo(moved.Position);
@@ -106,16 +104,6 @@ public class TargetingDisplay
         if (rangeTiles.Count > 0) _highlights.Highlight(rangeTiles, HighlightType.EffectRange);
         if (effectTiles.Count > 0) _highlights.Highlight(effectTiles, HighlightType.EffectArea);
         foreach (var (from, to) in seekLines) _highlights.Line(from, to, HighlightType.EffectArea);
-    }
-
-    private static bool IsFlyingMove(Ability ability)
-    {
-        if (ability.Effects == null) return false;
-        for (var i = 0; i < ability.Effects.Count; i++)
-        {
-            if (ability.Effects[i] is MoveEffect { Flying: true }) return true;
-        }
-        return false;
     }
 
     private void ShowPreviewedTreeFalls()

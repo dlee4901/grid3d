@@ -17,7 +17,9 @@ public sealed class MoveEffect : AbilityEffect
             EmitMoved(ctx, start, start.StepsTo(ctx.Source.Position));
             return;
         }
-        var path = ctx.Path ?? ctx.Ability?.Targeting.GetSelectableSteps(ctx.Origin).PathTo(from, ctx.Position);
+        var path = ctx.Path ?? (ctx.Ability != null
+            ? MovePath.ShortestPath(ctx.Origin, ctx.Ability, ctx.Ability.Targeting.GetSelectableSteps(ctx.Origin), ctx.Position)
+            : null);
         if (path == null)
         {
             if (ctx.State.ChangeEntityPosition(from, ctx.Position, flying: Flying))
@@ -72,8 +74,6 @@ public sealed class MoveEffect : AbilityEffect
     {
         if (ctx.Source.Position.Equals(start)) return;
         if (!ctx.State.IsOnBoard(ctx.Source)) return;
-        if (!Flying && !ctx.State.IsFlying(ctx.Source) && !ctx.State.IgnoresWater(ctx.Source)
-            && (ctx.State.IsWater(start) || ctx.State.IsWater(ctx.Source.Position))) return;
         ctx.State.Triggers.Emit(new TriggerEvent(GameEvent.Moved, ctx.Source, distance: traversed));
     }
 }

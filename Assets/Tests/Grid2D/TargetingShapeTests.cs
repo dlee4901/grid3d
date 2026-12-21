@@ -26,7 +26,7 @@ public class TargetingShapeTests
     public void Passthrough_Units_WalksAcrossTouchingUnit()
     {
         var executor = TestGame.Start(TestContent.Cheap, TestContent.Cheap, player2Position: 1);
-        var steps = AdjacentWalk(executor, Occupant.Units);
+        var steps = AdjacentWalk(executor, Occupant.Occupied);
         Assert.IsTrue(Contains(executor, steps, 0));
         Assert.IsTrue(Contains(executor, steps, 1));
         Assert.IsFalse(Contains(executor, steps, 2));
@@ -36,7 +36,7 @@ public class TargetingShapeTests
     public void Passthrough_Units_StopsAtEmpty()
     {
         var executor = TestGame.Start(TestContent.Cheap, TestContent.Cheap, player2Position: 2);
-        var steps = AdjacentWalk(executor, Occupant.Units);
+        var steps = AdjacentWalk(executor, Occupant.Occupied);
         Assert.IsTrue(Contains(executor, steps, 0));
         for (var position = 1; position <= 4; position++)
             Assert.IsFalse(Contains(executor, steps, position), $"unexpected {position}");

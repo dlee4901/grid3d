@@ -9,7 +9,6 @@ public static partial class NewUnitConfigs
         Cost = 0,
         Health = 5,
         HasFacing = false,
-        IsObstacle = true,
         Abilities = new List<string>
         {
             "Unmovable"
@@ -23,7 +22,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "Unmovable",
         DisplayName = "Unmovable",
-        Description = "Cannot be pushed or pulled.",
+        Description = "Cannot be moved.",
         Unmovable = true
     };
 }

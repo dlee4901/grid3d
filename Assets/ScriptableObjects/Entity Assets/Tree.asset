@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Tree
   Model3D: {fileID: 8081981524507785285, guid: a7c4e91f3b284d608e51f29a4c6b8012, type: 3}
-  Model2D: {fileID: 21300000, guid: 96235b924ed8941ebb435ed2d8703544, type: 3}
+  Model2D: {fileID: 21300000, guid: b53a2aa600eaa4654ab080eabad8231d, type: 3}

@@ -56,6 +56,7 @@ public class GameView : StateView
     private int _shownActivePlayer;
     private bool _showDanger;
     private bool _showTurnEndTelegraphs;
+    private bool _cardHudApplied;
 
     protected override void Start()
     {
@@ -103,6 +104,10 @@ public class GameView : StateView
         if (!_gridManager.IsGameStarted) return;
         var state = shown;
         var real = _gridManager.GridState;
+        if (real.Definition.CardManaMode && !_cardHudApplied)
+        {
+            ApplyCardManaHudLayout();
+        }
         var turns = _gridManager.Turns;
         var players = state.Definition.PlayerCount;
 
@@ -117,25 +122,50 @@ public class GameView : StateView
             view.SetLabel(PlayerLabel(p));
             view.SetTeamColor(_uiPalette.TeamColorForSide(state.Definition.SideOf(p), _gridManager.ViewerSide));
             view.SetTimeMs(turns.RemainingMs(p));
-            view.SetCaptureHold(state.GetCaptureHold(p), state.Definition.CaptureTurns);
-            view.SetActionPoints(isActive ? real.ActionPoints : 0, isActive);
-            view.SetActiveVisual(isActive && turns.TimersEnabled);
+            var captureTarget = !state.Definition.CardManaMode && state.Definition.HasCaptureTiles ? state.Definition.CaptureWinPoints : 0;
+            view.SetCaptureHold(state.GetCapturePoints(p), captureTarget);
+            view.HideActionPoints();
+            if (state.Definition.CardManaMode)
+            {
+                view.SetMana(state.GetCurrentMana(p), state.GetMaxMana(p), state.Definition.MaxManaCap);
+            }
+            view.SetActiveVisual(isActive && turns.TimersEnabled && !real.IsMulliganPhase);
         }
 
         var isConfirmPreview = _gridManager.Player.State is AbilityPreviewState or SummonPreviewState or EndTurnPreviewState;
+        var canManuallyEndTurn = !real.Definition.RosterMode || real.Definition.CardManaMode;
         if (_endTurnText != null) _endTurnText.text = EndTurnLabel(real);
         if (_endTurn != null)
         {
-            _endTurn.enabled = isConfirmPreview || !_gridManager.IsPreviewing;
             var showButton = real.IsGameOver || _gridManager.StopReason != null
-                             || (real.ActivePlayer == _gridManager.LocalSeat && (!real.Definition.RosterMode || isConfirmPreview));
-            _endTurn.gameObject.SetActive(showButton);
+                             || (real.ActivePlayer == _gridManager.LocalSeat && !real.IsMulliganPhase && (canManuallyEndTurn || isConfirmPreview));
+            var canClick = showButton && (isConfirmPreview || !_gridManager.IsPreviewing);
+            if (real.Definition.CardManaMode)
+            {
+                _endTurn.gameObject.SetActive(true);
+                _endTurn.enabled = canClick;
+                SetButtonDim(_endTurn, canClick);
+            }
+            else
+            {
+                _endTurn.enabled = isConfirmPreview || !_gridManager.IsPreviewing;
+                _endTurn.gameObject.SetActive(showButton);
+            }
         }
         if (_endTurnPreview != null)
         {
-            var showEndTurnPreview = !real.Definition.RosterMode && !real.IsGameOver && _gridManager.StopReason == null
+            var showEndTurnPreview = canManuallyEndTurn && !real.IsMulliganPhase && !real.IsGameOver && _gridManager.StopReason == null
                                      && real.ActivePlayer == _gridManager.LocalSeat;
-            _endTurnPreview.gameObject.SetActive(showEndTurnPreview);
+            if (real.Definition.CardManaMode)
+            {
+                _endTurnPreview.gameObject.SetActive(true);
+                _endTurnPreview.enabled = showEndTurnPreview;
+                SetButtonDim(_endTurnPreview, showEndTurnPreview);
+            }
+            else
+            {
+                _endTurnPreview.gameObject.SetActive(showEndTurnPreview);
+            }
             var endTurnFrame = _endTurnPreview.GetComponentInChildren<ButtonFrame>(true);
             if (endTurnFrame != null) endTurnFrame.SetOn(_gridManager.Player.State is EndTurnPreviewState);
         }
@@ -146,6 +176,139 @@ public class GameView : StateView
         }
         RefreshDanger();
         ShowToggles();
+    }
+
+    private void ApplyCardManaHudLayout()
+    {
+        _cardHudApplied = true;
+        if (_cameraRig != null)
+        {
+            _cameraRig.SetBottomInsetFraction(0.22f);
+        }
+
+        var controlsPanel = FindAncestorByName(_toggleHealth != null ? _toggleHealth.transform : null, "ControlsPanel");
+        if (controlsPanel != null)
+        {
+            controlsPanel.anchorMin = new Vector2(1f, 1f);
+            controlsPanel.anchorMax = new Vector2(1f, 1f);
+            controlsPanel.pivot = new Vector2(1f, 1f);
+            controlsPanel.anchoredPosition = new Vector2(-16f, -16f);
+
+            var testButtons = controlsPanel.Find("TestButtons") as RectTransform;
+            if (testButtons != null)
+            {
+                testButtons.anchorMin = new Vector2(1f, 0f);
+                testButtons.anchorMax = new Vector2(1f, 0f);
+                testButtons.pivot = new Vector2(1f, 1f);
+                testButtons.anchoredPosition = new Vector2(-12f, -8f);
+            }
+        }
+
+        var gamePanel = FindAncestorByName(_endTurn != null ? _endTurn.transform : null, "GamePanel");
+        if (gamePanel == null) return;
+
+        gamePanel.gameObject.SetActive(true);
+        gamePanel.anchorMin = new Vector2(1f, 0.5f);
+        gamePanel.anchorMax = new Vector2(1f, 0.5f);
+        gamePanel.pivot = new Vector2(1f, 0.5f);
+        gamePanel.anchoredPosition = new Vector2(-16f, 36f);
+        gamePanel.sizeDelta = new Vector2(312f, 288f);
+
+        var container = gamePanel.Find("Container") as RectTransform;
+        if (container == null) return;
+
+        var oldP1 = container.Find("Player1Row");
+        if (oldP1 != null) oldP1.gameObject.SetActive(false);
+        var oldP2 = container.Find("Player2Row");
+        if (oldP2 != null) oldP2.gameObject.SetActive(false);
+
+        var centerRow = container.Find("CenterRow") as RectTransform;
+        if (centerRow != null)
+        {
+            centerRow.SetParent(container, false);
+            centerRow.anchorMin = new Vector2(0.5f, 0.5f);
+            centerRow.anchorMax = new Vector2(0.5f, 0.5f);
+            centerRow.pivot = new Vector2(0.5f, 0.5f);
+            centerRow.anchoredPosition = Vector2.zero;
+            centerRow.sizeDelta = new Vector2(280f, 56f);
+
+            var rowLayout = centerRow.GetComponent<HorizontalLayoutGroup>();
+            if (rowLayout != null)
+            {
+                rowLayout.spacing = 10f;
+                rowLayout.childAlignment = TextAnchor.MiddleCenter;
+                rowLayout.childControlWidth = false;
+                rowLayout.childControlHeight = false;
+                rowLayout.childForceExpandWidth = false;
+                rowLayout.childForceExpandHeight = false;
+            }
+        }
+
+        if (_endTurnPreview != null)
+        {
+            var previewRect = (RectTransform)_endTurnPreview.transform;
+            if (centerRow != null) previewRect.SetParent(centerRow, false);
+            previewRect.sizeDelta = new Vector2(56f, 56f);
+            previewRect.SetAsFirstSibling();
+        }
+
+        if (_endTurn != null)
+        {
+            var endTurnRect = (RectTransform)_endTurn.transform;
+            if (centerRow != null) endTurnRect.SetParent(centerRow, false);
+            endTurnRect.sizeDelta = new Vector2(214f, 56f);
+            endTurnRect.SetAsLastSibling();
+        }
+
+        if (_endTurnText != null)
+        {
+            _endTurnText.fontSize = 24f;
+            _endTurnText.enableAutoSizing = true;
+            _endTurnText.fontSizeMin = 15f;
+            _endTurnText.fontSizeMax = 24f;
+        }
+
+        if (_playerTimerViews != null && _playerTimerViews.Length > 1 && _playerTimerViews[1] != null)
+        {
+            var p2Rect = (RectTransform)_playerTimerViews[1].transform;
+            p2Rect.SetParent(container, false);
+            p2Rect.anchorMin = new Vector2(0.5f, 1f);
+            p2Rect.anchorMax = new Vector2(0.5f, 1f);
+            p2Rect.pivot = new Vector2(0.5f, 1f);
+            p2Rect.anchoredPosition = Vector2.zero;
+            p2Rect.sizeDelta = new Vector2(280f, 88f);
+            _playerTimerViews[1].ConfigureCardModeLayout(true);
+        }
+
+        if (_playerTimerViews != null && _playerTimerViews.Length > 0 && _playerTimerViews[0] != null)
+        {
+            var p1Rect = (RectTransform)_playerTimerViews[0].transform;
+            p1Rect.SetParent(container, false);
+            p1Rect.anchorMin = new Vector2(0.5f, 0f);
+            p1Rect.anchorMax = new Vector2(0.5f, 0f);
+            p1Rect.pivot = new Vector2(0.5f, 0f);
+            p1Rect.anchoredPosition = Vector2.zero;
+            p1Rect.sizeDelta = new Vector2(280f, 88f);
+            _playerTimerViews[0].ConfigureCardModeLayout(false);
+        }
+    }
+
+    private static void SetButtonDim(InteractableUI button, bool interactable)
+    {
+        var group = button.GetComponent<CanvasGroup>();
+        if (group == null) group = button.gameObject.AddComponent<CanvasGroup>();
+        group.alpha = interactable ? 1f : 0.45f;
+    }
+
+    private static RectTransform FindAncestorByName(Transform start, string targetName)
+    {
+        var current = start;
+        while (current != null)
+        {
+            if (current.name == targetName) return current as RectTransform;
+            current = current.parent;
+        }
+        return null;
     }
 
     private void Update()
@@ -201,13 +364,18 @@ public class GameView : StateView
         var player = _gridManager.Player;
         if (player.CanConfirm) player.Confirm();
         else if (player.State is AbilityPreviewState or SummonPreviewState) player.Cancel();
-        else if (!_gridManager.GridState.Definition.RosterMode) player.EndTurn();
+        else if (!_gridManager.GridState.Definition.RosterMode || _gridManager.GridState.Definition.CardManaMode) player.EndTurn();
     }
 
     private PlayerTimerView ViewFor(int seat)
-        => _playerTimerViews != null && seat >= 1 && seat <= _playerTimerViews.Length
-            ? _playerTimerViews[seat - 1]
-            : null;
+    {
+        if (_playerTimerViews == null || seat < 1 || seat > _playerTimerViews.Length) return null;
+        if (_gridManager != null && _gridManager.IsGameStarted && _gridManager.GridState.Definition.CardManaMode && _playerTimerViews.Length >= 2)
+        {
+            return seat == _gridManager.ViewerSeat ? _playerTimerViews[0] : _playerTimerViews[1];
+        }
+        return _playerTimerViews[seat - 1];
+    }
 
     private void ToggleDanger()
     {

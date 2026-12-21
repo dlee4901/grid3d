@@ -6,7 +6,18 @@ public sealed class SpawnEffect : AbilityEffect
     public Value Health { get; init; }
     public System.Collections.Generic.List<(string Id, int Count)> Statuses { get; init; } = new();
 
+    protected override string DefaultDescriptionToken => "Spawn";
+
     public SpawnEffect() => Relation = Occupant.Empty;
+
+    public override string DescribeClause(bool compact, string formattedValue)
+    {
+        if (string.IsNullOrEmpty(formattedValue))
+        {
+            return compact ? "[summon]" : "[summon] a unit.";
+        }
+        return compact ? $"[summon] {formattedValue}" : $"[summon] {formattedValue}.";
+    }
 
     internal override void Apply(in EffectContext ctx)
     {
@@ -20,6 +31,7 @@ public sealed class SpawnEffect : AbilityEffect
         ctx.State.MarkActed(entity, false);
         foreach (var (id, count) in Statuses)
             if (IdRegistry<StatusConfig>.TryGet(id, out var status)) ctx.State.ApplyStatus(entity, status, count);
+        ctx.State.Triggers.Emit(new TriggerEvent(GameEvent.Summoned, entity));
     }
 
     private void ApplyHealth(Entity entity, in EffectContext ctx)

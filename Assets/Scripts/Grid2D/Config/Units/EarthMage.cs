@@ -6,14 +6,13 @@ public static partial class NewUnitConfigs
     {
         Id = "EarthMage",
         DisplayName = "Earth Mage",
-        Cost = 3,
-        Health = 3,
+        Cost = 4,
+        Health = 6,
         Abilities = new List<string>
         {
             "MoveOrthogonal3",
             "EarthMageSummon",
-            "EarthMageMove",
-            "Unmovable"
+            "EarthMageMove"
         }
     };
 }
@@ -24,16 +23,14 @@ public static partial class NewAbilityConfigs
     {
         Id = "EarthMageSummon",
         DisplayName = "Stone Wall",
-        Cooldown = 1,
         Windup = 1,
-        Description = "1. Deal {Damage} damage to units in area.\n2. Push units {Push} square away.\n3. Summon Stone on empty squares.",
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.Played
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = GridSelection.Ray(GridDirection.North, 1, startWidth: 2)
+            Shape = GridSelection.Ray(GridDirection.North, 1, startWidth: 1)
         },
         Effects = new List<AbilityEffect>
         {
@@ -44,7 +41,7 @@ public static partial class NewAbilityConfigs
             },
             new PushEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Distance = 1
             },
             new SpawnEffect
@@ -58,8 +55,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "EarthMageMove",
         DisplayName = "Boulder",
-        Cooldown = 1,
-        Description = "1. Roll a boulder up to 2 squares ahead.\n2. Deal {Damage} damage and push first unit hit 1 square.\n3. Summon Stone where it stops.",
+        Description = "Deal {Damage} [damage] and [summon] Stone where it stops.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -70,8 +66,8 @@ public static partial class NewAbilityConfigs
             {
                 Relation = Occupant.Self,
                 Range = 2,
-                Damage = 2,
-                Push = 1,
+                Damage = 1,
+                Push = 0,
                 SpawnUnit = "Stone"
             }
         }

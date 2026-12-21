@@ -63,7 +63,16 @@ public sealed class PositionTargeting : ActionTargeting
             return steps;
         }
         if (SelectableArea == null) return new GridSteps();
-        return SelectableArea.GetGridSteps(source, distanceBonus);
+        var selectable = SelectableArea.GetGridSteps(source, distanceBonus);
+        if (source.Entity == null || (SelectableArea.Selectable & Occupant.Empty) != 0) return selectable;
+        var filtered = new GridSteps();
+        foreach (var step in selectable.GetSteps())
+        {
+            var target = source.Grid.GetEntity(step.Position);
+            if (target != null && source.Grid.IsUntargetableBy(target, source.Entity)) continue;
+            filtered.Add(step);
+        }
+        return filtered;
     }
 
     public override bool CanSelect(GridSource source, GridPosition target)
@@ -120,29 +129,29 @@ public sealed class DirectionTargeting : ActionTargeting
     private readonly Func<GridSource, GridSteps> _stepArea;
     private readonly GridSteps _moveSelectable;
     private readonly IReadOnlyList<GridPosition> _movePath;
-    private readonly Func<GridPosition, bool> _stopsAt;
+    private readonly Func<GridPosition, GridPosition, bool> _blocksTransition;
 
     private DirectionTargeting() { }
 
     private DirectionTargeting(Func<GridSource, GridSteps> stepArea, GridSteps moveSelectable,
-                               IReadOnlyList<GridPosition> movePath, Func<GridPosition, bool> stopsAt = null)
+                               IReadOnlyList<GridPosition> movePath, Func<GridPosition, GridPosition, bool> blocksTransition = null)
     {
         _stepArea = stepArea;
         _moveSelectable = moveSelectable;
         _movePath = movePath;
-        _stopsAt = stopsAt;
+        _blocksTransition = blocksTransition;
     }
 
     public static DirectionTargeting MoveTrace(Func<GridSource, GridSteps> stepArea, GridSteps selectable,
-                                                 IReadOnlyList<GridPosition> path, Func<GridPosition, bool> stopsAt = null)
+                                                 IReadOnlyList<GridPosition> path, Func<GridPosition, GridPosition, bool> blocksTransition = null)
     {
-        return new DirectionTargeting(stepArea, selectable, path, stopsAt);
+        return new DirectionTargeting(stepArea, selectable, path, blocksTransition);
     }
 
     public static DirectionTargeting MoveTrace(PositionTargeting move, GridSteps selectable,
-                                                 IReadOnlyList<GridPosition> path, Func<GridPosition, bool> stopsAt = null)
+                                                 IReadOnlyList<GridPosition> path, Func<GridPosition, GridPosition, bool> blocksTransition = null)
     {
-        return new DirectionTargeting(move.GetSelectableSteps, selectable, path, stopsAt);
+        return new DirectionTargeting(move.GetSelectableSteps, selectable, path, blocksTransition);
     }
 
     public override GridSteps GetSelectableSteps(GridSource source)
@@ -155,7 +164,7 @@ public sealed class DirectionTargeting : ActionTargeting
     {
         if (_stepArea != null)
         {
-            return CanStep(source, _stepArea, _moveSelectable, _movePath, target, _stopsAt);
+            return CanStep(source, _stepArea, _moveSelectable, _movePath, target, _blocksTransition);
         }
         return GridUtil.TryGetFacing(source.Position, target, out var facing) && GridUtil.IsValidFacing(source.Position, facing);
     }
@@ -185,7 +194,7 @@ public sealed class DirectionTargeting : ActionTargeting
     }
 
     public static bool CanStep(GridSource origin, Func<GridSource, GridSteps> stepArea, GridSteps selectable,
-                               IReadOnlyList<GridPosition> path, GridPosition next, Func<GridPosition, bool> stopsAt = null)
+                               IReadOnlyList<GridPosition> path, GridPosition next, Func<GridPosition, GridPosition, bool> blocksTransition = null)
     {
         if (path.Count >= Budget(selectable) || !selectable.Contains(next) || next.Equals(origin.Position)) return false;
         foreach (var position in path)
@@ -193,20 +202,20 @@ public sealed class DirectionTargeting : ActionTargeting
             if (position.Equals(next)) return false;
         }
         var from = path.Count == 0 ? origin.Position : path[path.Count - 1];
-        if (path.Count > 0 && stopsAt != null && stopsAt(from)) return false;
+        if (path.Count > 0 && blocksTransition != null && blocksTransition(from, next)) return false;
         var adjacent = stepArea(new GridSource(origin.Grid, from, origin.Entity));
         return adjacent.GetShortestDistance(next) == 1;
     }
 
     public static bool IsValidPath(GridSource origin, Func<GridSource, GridSteps> stepArea, GridPosition target,
-                                   IReadOnlyList<GridPosition> path, Func<GridPosition, bool> stopsAt = null)
+                                   IReadOnlyList<GridPosition> path, Func<GridPosition, GridPosition, bool> blocksTransition = null)
     {
         if (path.Count == 0 || !path[path.Count - 1].Equals(target)) return false;
         var selectable = stepArea(origin);
         var traced = new List<GridPosition>();
         foreach (var next in path)
         {
-            if (!CanStep(origin, stepArea, selectable, traced, next, stopsAt)) return false;
+            if (!CanStep(origin, stepArea, selectable, traced, next, blocksTransition)) return false;
             traced.Add(next);
         }
         return true;
@@ -218,7 +227,7 @@ public sealed class DirectionTargeting : ActionTargeting
         var from = _movePath.Count == 0 ? origin.Position : _movePath[_movePath.Count - 1];
         foreach (var position in _moveSelectable.GetPositions())
         {
-            if (!CanStep(origin, _stepArea, _moveSelectable, _movePath, position, _stopsAt)) continue;
+            if (!CanStep(origin, _stepArea, _moveSelectable, _movePath, position, _blocksTransition)) continue;
             next.Add(new GridStep(position, GridUtil.DirectionBetween(from, position), 1));
         }
         return next;

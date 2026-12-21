@@ -23,14 +23,16 @@ public sealed class SummonUnitCommand : Command
 
     internal override bool ApplyTo(GridState state)
     {
-        if (state.ActionPoints < 1) return false;
+        if (state.Definition.RosterMode && !state.Definition.CardManaMode && state.SummonsRemaining < 1) return false;
+        if (!IdRegistry<EntityConfig>.TryGet(UnitId, out var config)) return false;
         var target = new GridPosition(state, TargetPosition);
         if (!state.SummonUnit(IssuingPlayer, UnitId, target, Facing)) return false;
-        state.SpendActionPoints(1);
+        if (state.Definition.CardManaMode) state.SpendMana(IssuingPlayer, config.Cost);
+        else if (state.Definition.RosterMode) state.SpendSummon();
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.CheckEliminations();
         if (state.IsGameOver) return true;
-        if (state.ActionPoints <= 0) state.AdvanceTurn();
+        if (!state.HasRemainingTurnAction()) state.AdvanceTurn();
         else state.ResolveForcedPasses();
         return true;
     }

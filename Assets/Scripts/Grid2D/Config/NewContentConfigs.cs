@@ -59,6 +59,19 @@ public static partial class NewAbilityConfigs
         Targeting = MovePattern(GridDirection.Orthogonal, 3, linear: false)
     };
 
+    public static readonly AbilityConfig MoveNimbleOrthogonal3 = new()
+    {
+        Id = "MoveNimbleOrthogonal3",
+        DisplayName = "Nimble Walk",
+        Cooldown = 0,
+        Description = "Move up to 3 orthogonal steps, passing through units.",
+        Effects = new List<AbilityEffect>
+        {
+            new MoveEffect()
+        },
+        Targeting = MovePattern(GridDirection.Orthogonal, 3, linear: false, passthrough: Occupant.Any, groundMove: true)
+    };
+
     public static readonly AbilityConfig MoveOrthogonal4 = new()
     {
         Id = "MoveOrthogonal4",
@@ -96,6 +109,22 @@ public static partial class NewAbilityConfigs
             new MoveEffect()
         },
         Targeting = MovePattern(GridDirection.All, 4, linear: false)
+    };
+
+    public static readonly AbilityConfig MoveFlyOrthogonal2 = new()
+    {
+        Id = "MoveFlyOrthogonal2",
+        DisplayName = "Fly",
+        Cooldown = 0,
+        Description = "Fly up to 2 orthogonal steps, ignoring water and chasms.",
+        Effects = new List<AbilityEffect>
+        {
+            new MoveEffect
+            {
+                Flying = true
+            }
+        },
+        Targeting = MovePattern(GridDirection.Orthogonal, 2, linear: false, passthrough: Occupant.Any, groundMove: false)
     };
 
     public static readonly AbilityConfig MoveFlyOrthogonal3 = new()
@@ -488,7 +517,7 @@ public static partial class NewStatusConfigs
                     },
                     new DamageEffect
                     {
-                        Relation = Occupant.Units & ~Occupant.Self,
+                        Relation = Occupant.Occupied & ~Occupant.Self,
                         Amount = 1
                     }
                 }
@@ -510,14 +539,67 @@ public static partial class NewTerrainConfigs
     {
         Id = "Water",
         DisplayName = "Water",
-        Description = "Stops movement for non-flying units and disables On Move triggers while in water."
+        Abilities = new List<TerrainAbility>
+        {
+            new TerrainAbility
+            {
+                TriggerLabel = "Enter",
+                TriggerDescription = "Triggers when a unit enters this square.",
+                Description = "Cannot leave Water this turn."
+            }
+        }
     };
 
     public static readonly TerrainConfig Chasm = new()
     {
         Id = "Chasm",
         DisplayName = "Chasm",
-        Description = "Impassable to non-flying units. Non-flying units pushed into a chasm die immediately."
+        Immutable = true,
+        Abilities = new List<TerrainAbility>
+        {
+            new TerrainAbility
+            {
+                TriggerLabel = "Enter",
+                TriggerDescription = "Triggers when a unit enters this square.",
+                Description = "Unit dies."
+            },
+            new TerrainAbility
+            {
+                TriggerLabel = "Passive",
+                TriggerDescription = "Always active on this square.",
+                IsPassive = true,
+                Description = "Cannot be transformed or removed."
+            }
+        }
+    };
+
+    public static readonly TerrainConfig Capture = new()
+    {
+        Id = "Capture",
+        DisplayName = "Capture",
+        Immutable = true,
+        Abilities = new List<TerrainAbility>
+        {
+            new TerrainAbility
+            {
+                TriggerLabel = "Turn End",
+                TriggerDescription = "Triggers at the end of each turn.",
+                Description = "Turns into your team's color if your unit ends its turn here."
+            },
+            new TerrainAbility
+            {
+                TriggerLabel = "Turn Start",
+                TriggerDescription = "Triggers at the start of your turn.",
+                Description = "Gain 1 point for each Capture square you control."
+            },
+            new TerrainAbility
+            {
+                TriggerLabel = "Passive",
+                TriggerDescription = "Always active on this square.",
+                IsPassive = true,
+                Description = "Cannot be transformed or removed."
+            }
+        }
     };
 }
 

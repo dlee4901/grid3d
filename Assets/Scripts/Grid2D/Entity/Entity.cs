@@ -7,22 +7,20 @@ public class Entity : INameId
     public string Id { get; }
     public int Uid { get; internal set; }
     public int Cost { get; }
-    public bool IsObstacle { get; }
-    
+
     public GridPosition Position { get; private set; }
     public GridDirectionFacing Facing { get; private set; } = GridDirectionFacing.North;
     private Dictionary<Type, IEntityComponent> _components { get; } = new();
-    
-    private Entity(string id, int cost, bool isObstacle)
+
+    private Entity(string id, int cost)
     {
         Id = id;
         Cost = cost;
-        IsObstacle = isObstacle;
     }
-    
+
     public static Entity Create(EntityConfig config, int playerController, int side, GridDirectionFacing facing)
     {
-        var entity = new Entity(config.Id, config.Cost, config.IsObstacle)
+        var entity = new Entity(config.Id, config.Cost)
         {
             Facing = facing
         };
@@ -32,10 +30,10 @@ public class Entity : INameId
         entity.AddComponent(new StatusComponent(config.Statuses));
         return entity;
     }
-    
+
     internal Entity Copy()
     {
-        var copy = new Entity(Id, Cost, IsObstacle) { Facing = Facing };
+        var copy = new Entity(Id, Cost) { Facing = Facing };
         foreach (var (type, component) in _components) copy._components[type] = component.Copy();
         return copy;
     }

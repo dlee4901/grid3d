@@ -34,8 +34,10 @@ public class GridManager : LoggableBehaviour
     public TurnController Turns { get; private set; }
     public Camera MainCamera => _mainCamera;
     public GridRenderer Renderer => _renderer;
-    public int LocalSeat => _seatMode == SeatMode.Hotseat ? GridState.ActivePlayer : _fixedSeat;
-    public int ViewerSeat => _seatMode == SeatMode.Hotseat ? 1 : _fixedSeat;
+    public int LocalSeat => _seatMode == SeatMode.Hotseat
+        ? (GridState.IsMulliganPhase ? GridState.NextMulliganPlayer : GridState.ActivePlayer)
+        : _fixedSeat;
+    public int ViewerSeat => LocalSeat;
     public int ViewerSide => GridState.Definition.SideOf(ViewerSeat);
     public bool IsNetworked => _seatMode == SeatMode.Fixed;
     public bool CanUndo => IsGameStarted && !IsNetworked && _executor != null && _executor.CanUndo;
@@ -152,8 +154,8 @@ public class GridManager : LoggableBehaviour
         _lastTurn = GridState.Turn;
         _executor.CommandApplied += OnCommandApplied;
 
-        Input.Init(_renderer.Grid, _mainCamera, GridState, _selectAction);
         _renderer.Build();
+        Input.Init(_renderer.Grid, _mainCamera, GridState, _selectAction, _renderer.GroundLevel);
         Player.Init(this, Input, _dispatcher, _renderer.Highlights, GridState);
         Turns.Init(this, _timersEnabled);
 

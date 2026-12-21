@@ -16,7 +16,7 @@ public class NewUnitAbilityTests
         RegisterFields<StatusConfig>(typeof(NewStatusConfigs));
         RegisterFields<TerrainConfig>(typeof(NewTerrainConfigs));
         RegisterFields<GridDefinition>(typeof(NewMapConfigs));
-        NewMapConfigs.Arena_8x8.Init();
+        NewMapConfigs.Arena_7x7.Init();
     }
 
     private static void RegisterFields<T>(System.Type container) where T : INameId
@@ -33,7 +33,16 @@ public class NewUnitAbilityTests
 
     private static TurnExecutor StartMatch(string[] p1Units, string[] p2Units)
     {
-        var map = NewMapConfigs.Arena_8x8;
+        var map = new GridDefinition
+        {
+            Id = "TestArena8x8",
+            DisplayName = "Test Arena 8x8",
+            X = 8,
+            Y = 8,
+            MaxTeamCost = 16,
+            RosterMode = true
+        };
+        map.Init();
         var executor = TurnExecutor.ForDefinition(map);
         executor.Apply(new LoadTeamCommand(1, RosterTeam("P1", map.Id, p1Units)));
         executor.Apply(new LoadTeamCommand(2, RosterTeam("P2", map.Id, p2Units)));

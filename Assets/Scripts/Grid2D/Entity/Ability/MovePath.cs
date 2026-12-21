@@ -20,18 +20,27 @@ public static class MovePath
 
     public static bool CanStep(GridSource origin, Ability ability, GridSteps selectable, IReadOnlyList<GridPosition> path, GridPosition next)
     {
-        return DirectionTargeting.CanStep(origin, ability.Targeting.GetSelectableSteps, selectable, path, next, WaterStopPredicate(origin, ability));
+        return DirectionTargeting.CanStep(origin, ability.Targeting.GetSelectableSteps, selectable, path, next, WaterBlockPredicate(origin, ability));
     }
 
     public static GridSteps NextSteps(GridSource origin, Ability ability, GridSteps selectable, IReadOnlyList<GridPosition> path)
     {
-        return DirectionTargeting.MoveTrace(ability.Targeting.GetSelectableSteps, selectable, path, WaterStopPredicate(origin, ability)).GetSelectableSteps(origin);
+        return DirectionTargeting.MoveTrace(ability.Targeting.GetSelectableSteps, selectable, path, WaterBlockPredicate(origin, ability)).GetSelectableSteps(origin);
     }
 
     public static bool IsValid(GridSource origin, Ability ability, GridPosition target, IReadOnlyList<GridPosition> path)
     {
         if (!CanTrace(ability)) return false;
-        return DirectionTargeting.IsValidPath(origin, ability.Targeting.GetSelectableSteps, target, path, WaterStopPredicate(origin, ability));
+        return DirectionTargeting.IsValidPath(origin, ability.Targeting.GetSelectableSteps, target, path, WaterBlockPredicate(origin, ability));
+    }
+
+    public static List<GridPosition> ShortestPath(GridSource origin, Ability ability, GridSteps selectable, GridPosition target)
+    {
+        if (selectable == null || !selectable.Contains(target) || target.Equals(origin.Position)) return null;
+        var budget = Budget(selectable);
+        if (budget <= 0) return null;
+        var blocked = new HashSet<GridPosition> { origin.Position };
+        return ShortestBfs(origin, ability, selectable, origin.Position, blocked, target, budget, WaterBlockPredicate(origin, ability));
     }
 
     public static List<GridPosition> ExtendFromTraced(GridSource origin, Ability ability, GridSteps selectable,
@@ -48,15 +57,14 @@ public static class MovePath
             }
         }
         var budget = Budget(selectable);
-        var stopsAt = WaterStopPredicate(origin, ability);
+        var blocksTransition = WaterBlockPredicate(origin, ability);
         List<GridPosition> best = null;
         var bestExtension = int.MaxValue;
         for (var i = currentPath.Count - 1; i >= 0; i--)
         {
-            if (stopsAt != null && stopsAt(currentPath[i])) continue;
             var remaining = budget - (i + 1);
             if (remaining <= 0) continue;
-            var extension = ShortestExtension(origin, ability, selectable, currentPath, i, target, remaining, stopsAt);
+            var extension = ShortestExtension(origin, ability, selectable, currentPath, i, target, remaining, blocksTransition);
             if (extension == null || extension.Count >= bestExtension) continue;
             bestExtension = extension.Count;
             best = new List<GridPosition>(i + 1 + extension.Count);
@@ -67,12 +75,11 @@ public static class MovePath
         return best;
     }
 
-    private static Func<GridPosition, bool> WaterStopPredicate(GridSource origin, Ability ability)
+    private static Func<GridPosition, GridPosition, bool> WaterBlockPredicate(GridSource origin, Ability ability)
     {
         if (!IsGroundMove(ability)) return null;
         if (origin.Entity != null && (origin.Grid.IsFlying(origin.Entity) || origin.Grid.IgnoresWater(origin.Entity))) return null;
-        if (origin.Grid.IsWater(origin.Position)) return _ => true;
-        return pos => origin.Grid.IsWater(pos);
+        return (from, next) => origin.Grid.IsWater(from) && !origin.Grid.IsWater(next);
     }
 
     private static bool IsGroundMove(Ability ability)
@@ -88,11 +95,18 @@ public static class MovePath
 
     private static List<GridPosition> ShortestExtension(GridSource origin, Ability ability, GridSteps selectable,
                                                         IReadOnlyList<GridPosition> currentPath, int prefixEnd,
-                                                        GridPosition target, int maxSteps, Func<GridPosition, bool> stopsAt)
+                                                        GridPosition target, int maxSteps, Func<GridPosition, GridPosition, bool> blocksTransition)
     {
         var start = currentPath[prefixEnd];
         var blocked = new HashSet<GridPosition> { origin.Position };
         for (var i = 0; i <= prefixEnd; i++) blocked.Add(currentPath[i]);
+        return ShortestBfs(origin, ability, selectable, start, blocked, target, maxSteps, blocksTransition);
+    }
+
+    private static List<GridPosition> ShortestBfs(GridSource origin, Ability ability, GridSteps selectable,
+                                                  GridPosition start, HashSet<GridPosition> blocked,
+                                                  GridPosition target, int maxSteps, Func<GridPosition, GridPosition, bool> blocksTransition)
+    {
         var parent = new Dictionary<GridPosition, GridPosition>();
         var depth = new Dictionary<GridPosition, int> { [start] = 0 };
         var queue = new Queue<GridPosition>();
@@ -102,11 +116,12 @@ public static class MovePath
             var current = queue.Dequeue();
             var d = depth[current];
             if (d >= maxSteps) continue;
-            if (d > 0 && stopsAt != null && stopsAt(current)) continue;
+            var checkWaterExit = (d > 0 || !start.Equals(origin.Position)) && blocksTransition != null;
             var adjacent = ability.Targeting.GetSelectableSteps(new GridSource(origin.Grid, current, origin.Entity));
             foreach (var next in adjacent.GetPositions())
             {
                 if (adjacent.GetShortestDistance(next) != 1) continue;
+                if (checkWaterExit && blocksTransition(current, next)) continue;
                 if (!selectable.Contains(next) || blocked.Contains(next) || depth.ContainsKey(next)) continue;
                 parent[next] = current;
                 depth[next] = d + 1;
@@ -122,7 +137,6 @@ public static class MovePath
                     result.Reverse();
                     return result;
                 }
-                if (stopsAt != null && stopsAt(next)) continue;
                 queue.Enqueue(next);
             }
         }

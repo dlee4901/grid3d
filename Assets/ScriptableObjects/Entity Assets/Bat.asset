@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Bat
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Bat
-  Model3D: {fileID: 0}
-  Model2D: {fileID: 0}
+  Model3D: {fileID: 8406972995845697189, guid: e8aa8a28366194701b6a3b5d3ffea09c, type: 3}
+  Model2D: {fileID: 21300000, guid: d49d807a9d6ff4d29bbd820377f498ab, type: 3}

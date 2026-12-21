@@ -1,4 +1,4 @@
-public enum GameEvent { TurnStart, TurnEnd, DamageDealt, DamageTaken, HealthReduced, Died, GameStart, Moved, TileLeft, AbilityUsed, DamageBlocked, Summoned }
+public enum GameEvent { TurnStart, TurnEnd, DamageDealt, DamageTaken, HealthReduced, Died, GameStart, Moved, TileLeft, AbilityUsed, DamageBlocked, Played, Summoned }
 
 public sealed class Trigger
 {

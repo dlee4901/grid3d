@@ -7,13 +7,12 @@ public static partial class NewUnitConfigs
         Id = "Rogue",
         DisplayName = "Rogue",
         Cost = 2,
-        Health = 3,
+        Health = 1,
         Abilities = new List<string>
         {
-            "MoveAll3",
+            "MoveNimbleOrthogonal3",
             "RogueSummon",
-            "RogueMove",
-            "RoguePassive"
+            "RogueMove"
         }
     };
 }
@@ -24,26 +23,20 @@ public static partial class NewAbilityConfigs
     {
         Id = "RogueSummon",
         DisplayName = "Crippling Throw",
-        Description = "1. Fire a projectile ahead.\n2. Deal {Damage} damage to first unit hit.\n3. Apply {Root}.",
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.Played
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = GridSelection.Ray(GridDirection.North, 3),
+            Shape = GridSelection.Ray(GridDirection.North, 2),
             MaxHits = 1
         },
         Effects = new List<AbilityEffect>
         {
-            new DamageEffect
-            {
-                Relation = Occupant.Occupied & ~Occupant.Self,
-                Amount = 1
-            },
             new StatusEffect
             {
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Status = "Root",
                 Amount = 1
             }
@@ -54,8 +47,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "RogueMove",
         DisplayName = "Backstab",
-        Cooldown = 0,
-        Description = "1. Target lowest-HP enemy in range.\n2. Deal {Damage} damage.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -71,33 +62,7 @@ public static partial class NewAbilityConfigs
             new DamageEffect
             {
                 Relation = Occupant.Hostile,
-                Amount = 2
-            }
-        }
-    };
-
-    public static readonly AbilityConfig RoguePassive = new()
-    {
-        Id = "RoguePassive",
-        DisplayName = "Opportunist",
-        Description = "Gain 1 Energy.",
-        Reactions = new List<Reaction>
-        {
-            new Reaction
-            {
-                Trigger = new Trigger
-                {
-                    On = GameEvent.Died,
-                    Subject = Occupant.Any,
-                    When = Is.SourceIsKiller
-                },
-                Effects = new List<AbilityEffect>
-                {
-                    new GrantActionPointsEffect
-                    {
-                        Amount = 1
-                    }
-                }
+                Amount = 1
             }
         }
     };

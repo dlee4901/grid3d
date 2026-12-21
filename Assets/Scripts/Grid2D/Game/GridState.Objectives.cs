@@ -56,40 +56,56 @@ public sealed partial class GridState
         }
     }
 
-    public int GetCaptureHold(int player) => player < 1 || player > Definition.PlayerCount ? 0 : _captureHolds[player];
-
-    private void TickCapture()
+    public int GetCapturePoints(int player)
     {
-        if (Definition.HasPlayerCaptures) return;
-        _captureHolds[ActivePlayer] = HoldsCaptureZone(ActivePlayer) ? _captureHolds[ActivePlayer] + 1 : 0;
-        if (_captureHolds[ActivePlayer] < Definition.CaptureTurns) return;
-        Outcome = GameOutcome.Victory;
-        Winner = Definition.SideOf(ActivePlayer);
-    }
-
-    private void CheckPlayerCapture(Entity entity, GridPosition position)
-    {
-        if (IsGameOver || !Definition.HasPlayerCaptures || entity == null) return;
-        var owner = Definition.GetCapturePlayer(position);
-        if (owner == 0) return;
-        if (!entity.TryGetComponent<ControlComponent>(out var control) || control.PlayerController == 0) return;
-        if (control.Side == Definition.SideOf(owner)) return;
-        Outcome = GameOutcome.Victory;
-        Winner = control.Side;
-    }
-
-    private bool HoldsCaptureZone(int player)
-    {
-        var held = false;
+        if (player < 1 || player > Definition.PlayerCount) return 0;
         var side = Definition.SideOf(player);
-        foreach (var position in Definition.CaptureZone)
+        return side >= 1 && side < _capturePoints.Length ? _capturePoints[side] : 0;
+    }
+
+    public int GetCaptureOwnerSide(GridPosition position)
+    {
+        if (!position.IsValid()) return 0;
+        return _captureOwners[position.Dim1];
+    }
+
+    public int GetActiveCaptureCount(int player)
+    {
+        if (player < 1 || player > Definition.PlayerCount) return 0;
+        var side = Definition.SideOf(player);
+        var count = 0;
+        for (var i = 0; i < _terrain.Length; i++)
         {
-            var entity = _entities[position];
-            if (entity == null) continue;
-            if (!entity.TryGetComponent<ControlComponent>(out var control) || control.PlayerController == 0 || control.Side != side) return false;
-            held = true;
+            if (_terrain[i] == TerrainType.Capture && _captureOwners[i] == side) count++;
         }
-        return held;
+        return count;
+    }
+
+    private void ClaimCaptureSquares(int player)
+    {
+        if (IsGameOver || player < 1 || player > Definition.PlayerCount) return;
+        var activeSide = Definition.SideOf(player);
+        for (var i = 0; i < _terrain.Length; i++)
+        {
+            if (_terrain[i] != TerrainType.Capture) continue;
+            var entity = _entities[i];
+            if (entity == null) continue;
+            if (!entity.TryGetComponent<ControlComponent>(out var control)) continue;
+            if (control.PlayerController == 0 || control.Side != activeSide) continue;
+            _captureOwners[i] = activeSide;
+        }
+    }
+
+    private void ScoreCaptureSquares(int player)
+    {
+        if (IsGameOver || player < 1 || player > Definition.PlayerCount) return;
+        var activeSquares = GetActiveCaptureCount(player);
+        if (activeSquares <= 0) return;
+        var side = Definition.SideOf(player);
+        _capturePoints[side] += activeSquares;
+        if (Definition.CaptureWinPoints <= 0 || _capturePoints[side] < Definition.CaptureWinPoints) return;
+        Outcome = GameOutcome.Victory;
+        Winner = side;
     }
 
     public int GetTimeMs(int player) => player < 1 || player > Definition.PlayerCount ? 0 : _timeMs[player];
@@ -123,6 +139,16 @@ public sealed partial class GridState
         if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
         foreach (var ability in abilities.List)
             if (ability.Config.Unmovable) return true;
+        return false;
+    }
+
+    public bool IsUntargetableBy(Entity target, Entity source)
+    {
+        if (target == null || source == null) return false;
+        if (Occupants.Between(source, target) != Occupant.Ally) return false;
+        if (!target.TryGetComponent<AbilityComponent>(out var abilities)) return false;
+        foreach (var ability in abilities.List)
+            if (ability.Config.UntargetableByAllies) return true;
         return false;
     }
 
@@ -218,7 +244,7 @@ public sealed partial class GridState
 
     public bool CanCast(Entity entity, Ability ability, int player)
     {
-        if (Definition.RosterMode && ActionPoints < 1) return false;
+        if (Definition.RosterMode && MovesRemaining < 1) return false;
         if (_acted.Contains(entity.Uid)) return false;
         if (_moveOnly.Contains(entity.Uid) && !ability.HasMoveEffect) return false;
         var locked = ability.HasMoveEffect

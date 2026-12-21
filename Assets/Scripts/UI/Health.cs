@@ -13,6 +13,13 @@ public class Health : LoggableBehaviour
         public TMP_Text Count;
     }
 
+    private sealed class PipVisual
+    {
+        public GameObject Root;
+        public Image Outline;
+        public Image Fill;
+    }
+
     [SerializeField] private Image _healthIcon;
     [SerializeField] private TMP_Text _counterText;
     [SerializeField] private Sprite _deathSprite;
@@ -20,14 +27,29 @@ public class Health : LoggableBehaviour
     [SerializeField] private UIPalette _uiPalette;
     [SerializeField] private Image _border;
     [SerializeField] private int _borderAlpha = 64;
+    [SerializeField] private bool _usePips;
+    [SerializeField] private bool _alignPipsLeft;
+    [SerializeField] private int _maxPips = 6;
+    [SerializeField] private float _pipSize = 16f;
+    [SerializeField] private float _pipSpacing = 0f;
+    [SerializeField] private float _pipOutline = 2f;
+    [SerializeField] private Color32 _pipOutlineColor = new Color32(16, 16, 16, 255);
+    [SerializeField] private Color32 _pipDamageColor = new Color32(255, 255, 255, 255);
+    [SerializeField] private Vector2 _pipLeftOffset = new Vector2(20f, 20f);
 
     private const float BorderSpriteMargin = 2f / 56f;
 
     private int _current = int.MinValue;
-    private Transform _counterTextTransform;
+    private int _previous = int.MinValue;
+    private bool _hasPrevious;
+    private float _alpha = 1f;
+    private float _pulse;
     private Sprite _aliveSprite;
     private Color _ownerColor = Color.white;
     private Color? _textColor;
+    private RectTransform _pipContainer;
+    private HorizontalLayoutGroup _pipLayout;
+    private readonly List<PipVisual> _pips = new();
     private RectTransform _statusContainer;
     private CanvasGroup _statusGroup;
     private readonly List<StatusBadge> _statusBadges = new();
@@ -39,36 +61,84 @@ public class Health : LoggableBehaviour
     public int Change { get; private set; }
     public bool Dead { get; private set; }
     public Color OwnerColor => _ownerColor;
+    public bool UsePips => _usePips;
 
     private void Start()
     {
         _healthIcon.raycastTarget = false;
         _counterText.raycastTarget = false;
         _border.rectTransform.sizeDelta = Vector2.one * (Size * 2f * BorderSpriteMargin);
+        _alpha = _healthIcon.color.a;
+        ApplyDisplayMode();
+    }
+
+    private void OnValidate()
+    {
+        if (!Application.isPlaying) return;
+        ApplyPipContainerAlignment();
+        ApplyDisplayMode();
     }
 
     private float Size => ((RectTransform)transform).rect.height;
+
+    private int TotalPipCount
+    {
+        get
+        {
+            var current = Mathf.Max(0, _current);
+            if (!_hasPrevious) return current;
+            return Mathf.Max(current, Mathf.Max(0, _previous));
+        }
+    }
+
+    public bool ShowingPips => _usePips && !Dead && TotalPipCount > 0 && TotalPipCount <= _maxPips;
+    public float PipRowWidth => TotalPipCount > 0 ? TotalPipCount * _pipSize + Mathf.Max(0, TotalPipCount - 1) * _pipSpacing : 0f;
+
+    public void SetUsePips(bool usePips)
+    {
+        if (_usePips == usePips) return;
+        _usePips = usePips;
+        ApplyDisplayMode();
+    }
+
+    public void SetAlignPipsLeft(bool alignLeft)
+    {
+        if (_alignPipsLeft == alignLeft) return;
+        _alignPipsLeft = alignLeft;
+        ApplyPipContainerAlignment();
+    }
 
     public void SetHealthCount(int health)
     {
         if (health == _current) return;
         _current = health;
+        if (!_hasPrevious) _previous = health;
+        Change = _current - _previous;
         var healthText = health.ToString();
         _counterText.rectTransform.offsetMin = new Vector2(_counterText.rectTransform.offsetMin.x, healthText.Length > 1 ? Size / 6f : Size / 12f);
-        _counterText.text = health.ToString();
+        _counterText.text = healthText;
+        ApplyDisplayMode();
     }
     
     public void SetPrevious(int previous)
     {
-        Change = _current - previous;
+        var nextChange = _current - previous;
+        if (_hasPrevious && _previous == previous && Change == nextChange) return;
+        _previous = previous;
+        _hasPrevious = true;
+        Change = nextChange;
+        ApplyDisplayMode();
     }
 
     public void SetPulse(float amount)
     {
+        if (Mathf.Approximately(_pulse, amount)) return;
+        _pulse = amount;
         _textColor ??= _counterText.color;
         var color = _textColor.Value;
         color.a *= 1f - amount;
         _counterText.color = color;
+        if (ShowingPips) ApplyPipColors();
     }
 
     public void SetDead(bool dead)
@@ -77,20 +147,17 @@ public class Health : LoggableBehaviour
         Dead = dead;
         if (_aliveSprite == null) _aliveSprite = _healthIcon.sprite;
         _healthIcon.sprite = dead ? _deathSprite : _aliveSprite;
-        _counterText.gameObject.SetActive(!dead);
-        _border.gameObject.SetActive(!dead);
         if (dead && _statusContainer != null) _statusContainer.gameObject.SetActive(false);
         if (dead && _cooldownBadge != null) _cooldownBadge.SetActive(false);
+        ApplyDisplayMode();
         ApplyIconColor();
     }
 
     public void SetOwner(Entity entity, int viewerSide)
     {
-        var isAlly = entity != null
-            && entity.TryGetComponent<ControlComponent>(out var control)
-            && control.PlayerController != 0
-            && control.Side == viewerSide;
-        _ownerColor = isAlly ? _uiPalette.Shared.Ally : _uiPalette.Shared.Enemy;
+        _ownerColor = entity != null
+            ? _uiPalette.Shared.TeamColorFor(entity, viewerSide)
+            : _uiPalette.Shared.Neutral;
         ApplyIconColor();
     }
 
@@ -219,14 +286,7 @@ public class Health : LoggableBehaviour
 
     public void SetTurnStartCooldown(int? cooldown)
     {
-        if (Dead || !cooldown.HasValue || cooldown.Value <= 0)
-        {
-            if (_cooldownBadge != null) _cooldownBadge.SetActive(false);
-            return;
-        }
-        EnsureCooldownBadge();
-        _cooldownText.text = $"CD {cooldown.Value}";
-        _cooldownBadge.SetActive(true);
+        if (_cooldownBadge != null) _cooldownBadge.SetActive(false);
     }
 
     private void EnsureCooldownBadge()
@@ -266,28 +326,154 @@ public class Health : LoggableBehaviour
         _cooldownText.outlineColor = Color.black;
     }
 
+    private void ApplyDisplayMode()
+    {
+        var showPips = ShowingPips;
+        if (_healthIcon != null) _healthIcon.gameObject.SetActive(!showPips);
+        if (_counterText != null) _counterText.gameObject.SetActive(!showPips && !Dead);
+        if (_border != null) _border.gameObject.SetActive(!showPips && !Dead);
+        if (!showPips)
+        {
+            if (_pipContainer != null) _pipContainer.gameObject.SetActive(false);
+            return;
+        }
+        EnsurePipContainer();
+        var total = TotalPipCount;
+        _pipContainer.gameObject.SetActive(true);
+        for (var i = 0; i < total; i++)
+        {
+            var pip = GetOrCreatePip(i);
+            pip.Root.SetActive(true);
+            var rootRect = (RectTransform)pip.Root.transform;
+            rootRect.sizeDelta = new Vector2(_pipSize, _pipSize);
+            var fillRect = pip.Fill.rectTransform;
+            fillRect.offsetMin = new Vector2(_pipOutline, _pipOutline);
+            fillRect.offsetMax = new Vector2(-_pipOutline, -_pipOutline);
+        }
+        for (var i = total; i < _pips.Count; i++) _pips[i].Root.SetActive(false);
+        ApplyPipContainerAlignment();
+        ApplyPipColors();
+    }
+
+    private void EnsurePipContainer()
+    {
+        if (_pipContainer != null) return;
+        var containerObject = new GameObject("HealthPips", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        _pipContainer = containerObject.GetComponent<RectTransform>();
+        _pipContainer.SetParent(transform, false);
+        _pipLayout = containerObject.GetComponent<HorizontalLayoutGroup>();
+        _pipLayout.childControlWidth = false;
+        _pipLayout.childControlHeight = false;
+        _pipLayout.childForceExpandWidth = false;
+        _pipLayout.childForceExpandHeight = false;
+        ApplyPipContainerAlignment();
+    }
+
+    private void ApplyPipContainerAlignment()
+    {
+        if (_pipContainer == null) return;
+        _pipLayout.spacing = _pipSpacing;
+        var total = Mathf.Max(1, TotalPipCount);
+        var width = total * _pipSize + Mathf.Max(0, total - 1) * _pipSpacing;
+        _pipContainer.sizeDelta = new Vector2(width, _pipSize);
+        if (_alignPipsLeft)
+        {
+            _pipContainer.anchorMin = Vector2.zero;
+            _pipContainer.anchorMax = Vector2.zero;
+            _pipContainer.pivot = Vector2.zero;
+            _pipContainer.anchoredPosition = _pipLeftOffset;
+            _pipLayout.childAlignment = TextAnchor.LowerLeft;
+            return;
+        }
+        var center = new Vector2(0.5f, 0.5f);
+        _pipContainer.anchorMin = center;
+        _pipContainer.anchorMax = center;
+        _pipContainer.pivot = center;
+        _pipContainer.anchoredPosition = Vector2.zero;
+        _pipLayout.childAlignment = TextAnchor.MiddleCenter;
+    }
+
+    private PipVisual GetOrCreatePip(int index)
+    {
+        while (_pips.Count <= index)
+        {
+            var root = new GameObject("Pip", typeof(RectTransform), typeof(Image));
+            var rootRect = root.GetComponent<RectTransform>();
+            rootRect.SetParent(_pipContainer, false);
+            rootRect.sizeDelta = new Vector2(_pipSize, _pipSize);
+            var outline = root.GetComponent<Image>();
+            outline.raycastTarget = false;
+
+            var fillObject = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            var fillRect = fillObject.GetComponent<RectTransform>();
+            fillRect.SetParent(rootRect, false);
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.offsetMin = new Vector2(_pipOutline, _pipOutline);
+            fillRect.offsetMax = new Vector2(-_pipOutline, -_pipOutline);
+            var fill = fillObject.GetComponent<Image>();
+            fill.raycastTarget = false;
+
+            var pip = new PipVisual
+            {
+                Root = root,
+                Outline = outline,
+                Fill = fill
+            };
+            _pips.Add(pip);
+        }
+        return _pips[index];
+    }
+
+    private void ApplyPipColors()
+    {
+        if (_pipContainer == null || !_pipContainer.gameObject.activeSelf) return;
+        var total = TotalPipCount;
+        var remaining = Mathf.Max(0, _current);
+        Color outlineBase = _pipOutlineColor;
+        Color damageBase = _pipDamageColor;
+        for (var i = 0; i < total && i < _pips.Count; i++)
+        {
+            var pip = _pips[i];
+            var isDamaged = i >= remaining;
+            var outlineColor = outlineBase;
+            outlineColor.a *= _alpha;
+            if (isDamaged) outlineColor.a *= 1f - _pulse * 0.5f;
+            pip.Outline.color = outlineColor;
+
+            var fillColor = isDamaged ? damageBase : _ownerColor;
+            fillColor.a = _alpha;
+            if (isDamaged) fillColor.a *= 1f - _pulse;
+            pip.Fill.color = fillColor;
+        }
+    }
+
     private void ApplyIconColor()
     {
         var color = Dead ? Color.white : _ownerColor;
-        color.a = _healthIcon.color.a;
+        color.a = _alpha;
         _healthIcon.color = color;
         ApplyBorderColor();
+        if (ShowingPips) ApplyPipColors();
     }
 
     public void SetAlpha(float alpha)
     {
+        if (Mathf.Approximately(_alpha, alpha)) return;
+        _alpha = alpha;
         var color = _healthIcon.color;
         color.a = alpha;
         _healthIcon.color = color;
         if (_statusGroup != null) _statusGroup.alpha = Mathf.Max(alpha, 0.85f);
         if (_cooldownGroup != null) _cooldownGroup.alpha = Mathf.Max(alpha, 0.9f);
         ApplyBorderColor();
+        if (ShowingPips) ApplyPipColors();
     }
 
     private void ApplyBorderColor()
     {
         var color = _ownerColor;
-        color.a = _borderAlpha / 255f * _healthIcon.color.a;
+        color.a = _borderAlpha / 255f * _alpha;
         _border.color = color;
     }
 }

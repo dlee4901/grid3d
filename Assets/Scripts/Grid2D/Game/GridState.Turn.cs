@@ -15,27 +15,37 @@ public sealed partial class GridState
         if (!_moveOnly.Contains(entity.Uid)) _moveOnly.Add(entity.Uid);
     }
 
-    internal void SpendActionPoints(int amount)
+    internal void ResetTurnActions()
     {
-        if (amount <= 0) return;
-        ActionPoints = System.Math.Max(0, ActionPoints - amount);
-    }
-
-    internal void GrantActionPoints(int amount)
-    {
-        if (amount <= 0) return;
-        ActionPoints += amount;
-    }
-
-    public int StartingActionPoints(int player)
-    {
-        if (!Definition.RosterMode) return 0;
-        var points = 1;
-        foreach (var index in Definition.BonusActionSquares)
+        if (!Definition.RosterMode)
         {
-            if (IsOwnedBy(_entities[index], player)) points++;
+            SummonsRemaining = 0;
+            MovesRemaining = 0;
+            return;
         }
-        return points;
+        SummonsRemaining = 1;
+        MovesRemaining = 1;
+    }
+
+    internal void SpendSummon()
+    {
+        SummonsRemaining = System.Math.Max(0, SummonsRemaining - 1);
+    }
+
+    internal void SpendMove()
+    {
+        MovesRemaining = System.Math.Max(0, MovesRemaining - 1);
+    }
+
+    internal void GrantMove(int amount = 1)
+    {
+        if (amount <= 0) return;
+        MovesRemaining += amount;
+    }
+
+    internal bool HasRemainingTurnAction()
+    {
+        return CanSummonAny(ActivePlayer) || GetAvailableEntityPositions().Count > 0;
     }
 
     internal void MarkActed(Entity entity, bool opener)
@@ -61,16 +71,26 @@ public sealed partial class GridState
 
     internal void ResolveForcedPasses()
     {
-        while (!IsGameOver && !HasPendingDraw && GetAvailableEntityPositions().Count == 0 && !CanSummonAny(ActivePlayer))
+        while (!IsGameOver && !HasPendingDraw && !IsMulliganPhase && !HasRemainingTurnAction())
         {
             _consecutivePasses++;
-            if (_consecutivePasses >= RemainingPlayers())
+            if (_consecutivePasses >= RemainingPlayers() && (!Definition.CardManaMode || !CanAnyPlayerGainResources()))
             {
                 Outcome = GameOutcome.Draw;
                 return;
             }
             StartNextTurn();
         }
+    }
+
+    private bool CanAnyPlayerGainResources()
+    {
+        for (var player = 1; player <= Definition.PlayerCount; player++)
+        {
+            if (_eliminated[player]) continue;
+            if (_maxMana[player] < Definition.MaxManaCap || _reserves[player].Count > 0) return true;
+        }
+        return false;
     }
 
     internal bool Forfeit(int player)
@@ -88,7 +108,12 @@ public sealed partial class GridState
         {
             if (_pendingDraws[i].Player == player) _pendingDraws.RemoveAt(i);
         }
+        for (var i = _pendingSpells.Count - 1; i >= 0; i--)
+        {
+            if (_pendingSpells[i].Player == player) _pendingSpells.RemoveAt(i);
+        }
         _eliminated[player] = true;
+        _mulliganDone[player] = true;
         CheckVictory();
         if (IsGameOver || player != ActivePlayer) return true;
         _consecutivePasses = 0;
@@ -98,6 +123,13 @@ public sealed partial class GridState
     }
 
     public bool IsEliminated(int player) => player >= 1 && player <= Definition.PlayerCount && _eliminated[player];
+
+    internal void EliminatePlayer(int player)
+    {
+        if (IsGameOver || player < 1 || player > Definition.PlayerCount || _eliminated[player]) return;
+        _eliminated[player] = true;
+        CheckVictory();
+    }
 
     public bool IsWinner(int player) => Outcome == GameOutcome.Victory && Definition.SideOf(player) == Winner;
 
@@ -162,10 +194,10 @@ public sealed partial class GridState
                 Triggers.Emit(new TriggerEvent(GameEvent.TurnEnd, entity));
         Triggers.Resolve();
         ClearTriggeredStatuses();
+        ClaimCaptureSquares(ActivePlayer);
         CheckEliminations();
         if (IsGameOver) return;
-        RequestFillHand(ActivePlayer);
-        PromoteCaptureZoneUnits(ActivePlayer);
+        if (!Definition.CardManaMode) RequestFillHand(ActivePlayer);
         BeginTurn(NextPlayer(ActivePlayer));
     }
 
@@ -223,30 +255,20 @@ public sealed partial class GridState
         }
     }
 
-    private void PromoteCaptureZoneUnits(int player)
-    {
-        if (Definition.RosterMode || Definition.HasPlayerCaptures) return;
-        var entities = new List<Entity>(ResolutionOrder.Entities);
-        foreach (var entity in entities)
-        {
-            if (!Definition.IsCaptureZone(entity.Position)) continue;
-            if (!IsOwnedBy(entity, player)) continue;
-            ResolutionOrder.MoveToFront(entity);
-        }
-    }
-
     private void BeginTurn(int player)
     {
         ActivePlayer = player;
         Turn++;
-        ActionPoints = StartingActionPoints(player);
+        ResetTurnActions();
+        if (Definition.CardManaMode) StartCardManaTurn(player);
         _acted.Clear();
         _moveOnly.Clear();
         _usedAbilityThisTurn.Clear();
         _turnUsedAbility = false;
-        TickCapture();
+        ScoreCaptureSquares(ActivePlayer);
         if (IsGameOver) return;
         TickWindups(ActivePlayer);
+        TickPendingSpells(ActivePlayer);
         CheckEliminations();
         if (IsGameOver) return;
         foreach (var entity in ResolutionOrder.Entities)

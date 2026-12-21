@@ -55,18 +55,42 @@ public sealed class MatchSetup
         return null;
     }
 
-    public static string ValidateTeam(GridDefinition map, int seat, TeamData team)
+    public static string ValidateTeam(GridDefinition map, int seat, TeamData team, bool requireFullDeck = true)
     {
         if (team.MapId != map.Id) return $"team is for map '{team.MapId}'";
         if (team.UnitStartPositions.Count == 0) return "team has no units";
         var cost = 0;
         var occupied = new HashSet<int>();
-        var seenUnits = new HashSet<string>(System.StringComparer.Ordinal);
+        var unitCounts = new Dictionary<string, int>(System.StringComparer.Ordinal);
+        var usesDeckRules = map.CardManaMode || map.DeckSize > 0;
+        if (usesDeckRules && map.DeckSize > 0)
+        {
+            if (requireFullDeck && team.UnitStartPositions.Count != map.DeckSize)
+            {
+                return $"deck size {team.UnitStartPositions.Count} does not match required {map.DeckSize}";
+            }
+            if (!requireFullDeck && team.UnitStartPositions.Count > map.DeckSize)
+            {
+                return $"deck size {team.UnitStartPositions.Count} exceeds {map.DeckSize}";
+            }
+        }
         foreach (var unit in team.UnitStartPositions)
         {
             if (!IdRegistry<EntityConfig>.TryGet(unit.UnitId, out var config)) return $"unknown unit '{unit.UnitId}'";
             if (config.Cost <= 0) return $"unit '{unit.UnitId}' cannot be drafted";
-            if (map.RosterMode && !seenUnits.Add(unit.UnitId)) return $"duplicate unit '{unit.UnitId}'";
+            var nextCount = unitCounts.GetValueOrDefault(unit.UnitId, 0) + 1;
+            unitCounts[unit.UnitId] = nextCount;
+            if (usesDeckRules)
+            {
+                if (nextCount > map.MaxCardCopies)
+                {
+                    return $"card '{unit.UnitId}' exceeds max {map.MaxCardCopies} copies";
+                }
+            }
+            else if (map.RosterMode && nextCount > 1)
+            {
+                return $"duplicate unit '{unit.UnitId}'";
+            }
             if (!map.RosterMode)
             {
                 var gridPosition = new GridPosition(map.Shape, unit.Position);
@@ -77,6 +101,7 @@ public sealed class MatchSetup
             }
             cost += config.Cost;
         }
+        if (usesDeckRules) return null;
         return cost > map.MaxTeamCost ? $"team cost {cost} exceeds {map.MaxTeamCost}" : null;
     }
 

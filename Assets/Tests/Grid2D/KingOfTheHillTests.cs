@@ -3,11 +3,23 @@ using NUnit.Framework;
 
 public class KingOfTheHillTests
 {
-    private static GridDefinition Map(int x, int y, int player1, int player2)
+    private static GridDefinition Map(int x, int y, int player1, int player2, int winPoints, params int[] captureSquares)
     {
         var map = new GridDefinition
         {
-            Id = $"Test.Map.Koth.{x}x{y}", X = x, Y = y, MaxTeamCost = 100,
+            Id = $"Test.Map.Koth.{x}x{y}.{winPoints}",
+            X = x,
+            Y = y,
+            MaxTeamCost = 100,
+            CaptureWinPoints = winPoints,
+            Terrain = new List<TerrainPlacement>
+            {
+                new TerrainPlacement
+                {
+                    TerrainType = "Capture",
+                    PositionValues = new List<int>(captureSquares)
+                }
+            },
             PlayerStartPositions = new List<PositionConfig>
             {
                 new() { PositionValues = new List<int> { player1 } },
@@ -27,137 +39,146 @@ public class KingOfTheHillTests
         return executor;
     }
 
-    private static TurnExecutor Start(int x, int y, int player1, int player2)
-        => Start(Map(x, y, player1, player2), player1, player2);
-
-    private static void PassRounds(TurnExecutor executor, int rounds)
+    [Test]
+    public void Arena7x7_HasExpectedTerrainTreesAndWinScore()
     {
-        for (var i = 0; i < rounds; i++)
+        ContentRegistry.RegisterAll();
+        var map = NewMapConfigs.Arena_7x7;
+        var state = new GridState(map);
+
+        Assert.AreEqual(7, map.X);
+        Assert.AreEqual(7, map.Y);
+        Assert.AreEqual(20, map.CaptureWinPoints);
+        Assert.IsTrue(map.HasCaptureTiles);
+        Assert.IsTrue(map.IsSymmetric);
+
+        var captureSquares = new[] { 8, 12, 24, 36, 40 };
+        foreach (var index in captureSquares)
         {
-            Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
-            Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
+            var pos = new GridPosition(map.Shape, index);
+            Assert.AreEqual(TerrainType.Capture, map.GetTerrain(pos));
+            Assert.IsFalse(map.IsSummonable(pos));
         }
+
+        Assert.AreEqual(TerrainType.Water, map.GetTerrain(new GridPosition(map.Shape, 21)));
+        Assert.AreEqual(TerrainType.Water, map.GetTerrain(new GridPosition(map.Shape, 27)));
+
+        var chasms = new[] { 16, 18, 30, 32 };
+        foreach (var index in chasms)
+        {
+            Assert.AreEqual(TerrainType.Chasm, map.GetTerrain(new GridPosition(map.Shape, index)));
+        }
+
+        var bottomTree = state.GetEntity(10);
+        var topTree = state.GetEntity(38);
+        Assert.NotNull(bottomTree);
+        Assert.AreEqual("Tree", bottomTree.Id);
+        Assert.NotNull(topTree);
+        Assert.AreEqual("Tree", topTree.Id);
     }
 
     [Test]
-    public void EvenMap_ZoneIsCenterTwoByTwo()
+    public void EndingTurnOnCaptureSquare_ClaimsIt_AndScoresAtTurnStart()
     {
-        var map = Map(8, 8, 0, 63);
-        CollectionAssert.AreEquivalent(new[] { 27, 28, 35, 36 }, map.CaptureZone);
-    }
+        var executor = Start(Map(4, 4, 5, 0, 3, 5, 6), 5, 0);
+        var capturePos = new GridPosition(executor.State, 5);
+        Assert.AreEqual(0, executor.State.GetCaptureOwnerSide(capturePos));
+        Assert.AreEqual(0, executor.State.GetCapturePoints(1));
 
-    [Test]
-    public void OddMap_ZoneIsCenterPlus()
-    {
-        var map = Map(9, 9, 0, 80);
-        CollectionAssert.AreEquivalent(new[] { 31, 39, 40, 41, 49 }, map.CaptureZone);
-    }
-
-    [Test]
-    public void MixedParityMap_HasNoZone()
-    {
-        Assert.IsEmpty(Map(4, 3, 0, 11).CaptureZone);
-    }
-
-    [Test]
-    public void SoleHolder_WinsAtStartOfThirdOwnTurn()
-    {
-        var executor = Start(4, 4, 5, 0);
-        Assert.AreEqual(0, executor.State.GetCaptureHold(1));
-        PassRounds(executor, 2);
-        Assert.AreEqual(2, executor.State.GetCaptureHold(1));
         Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
-        Assert.IsFalse(executor.State.IsGameOver);
+        Assert.AreEqual(1, executor.State.GetCaptureOwnerSide(capturePos));
+        Assert.AreEqual(0, executor.State.GetCapturePoints(1));
+
         Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
+        Assert.AreEqual(1, executor.State.GetCapturePoints(1));
+        Assert.IsFalse(executor.State.IsGameOver);
+
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
+        Assert.AreEqual(2, executor.State.GetCapturePoints(1));
+        Assert.IsFalse(executor.State.IsGameOver);
+
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
+        Assert.AreEqual(3, executor.State.GetCapturePoints(1));
         Assert.AreEqual(GameOutcome.Victory, executor.State.Outcome);
         Assert.AreEqual(1, executor.State.Winner);
     }
 
     [Test]
-    public void ContestedZone_DoesNotCount()
+    public void CapturedSquare_PersistsAfterLeaving_AndFlipsWhenOpponentEndsTurnOnIt()
     {
-        var executor = Start(3, 3, 1, 7);
-        PassRounds(executor, 3);
-        Assert.AreEqual(0, executor.State.GetCaptureHold(1));
-        Assert.AreEqual(0, executor.State.GetCaptureHold(2));
-        Assert.IsFalse(executor.State.IsGameOver);
-    }
+        var executor = Start(Map(4, 4, 5, 6, 10, 5), 5, 6);
+        var capturePos = new GridPosition(executor.State, 5);
 
-    [Test]
-    public void LeavingZone_ResetsHold()
-    {
-        var executor = Start(4, 4, 5, 15);
-        PassRounds(executor, 2);
-        Assert.AreEqual(2, executor.State.GetCaptureHold(1));
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, 5, new[] { 4 })));
-        Assert.AreEqual(2, executor.State.GetCaptureHold(1));
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
+        Assert.AreEqual(1, executor.State.GetCaptureOwnerSide(capturePos));
+
         Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
-        Assert.AreEqual(0, executor.State.GetCaptureHold(1));
-        Assert.IsFalse(executor.State.IsGameOver);
+        Assert.AreEqual(1, executor.State.GetCapturePoints(1));
+
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, 5, new[] { 9 })));
+        Assert.AreEqual(1, executor.State.GetCaptureOwnerSide(capturePos));
+
+        Assert.IsTrue(executor.Apply(new AbilityCommand(2, TestContent.Step, 6, new[] { 5 })));
+        Assert.AreEqual(2, executor.State.GetCaptureOwnerSide(capturePos));
+        Assert.AreEqual(1, executor.State.GetCapturePoints(1));
+
+        Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
+        Assert.AreEqual(1, executor.State.GetCapturePoints(2));
     }
 
     [Test]
-    public void Acting_DoesNotChangeResolutionOrder()
-    {
-        var executor = Start(4, 4, 0, 15);
-        var before = new List<Entity>(executor.State.ResolutionOrder.Entities);
-        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, 0, new[] { 1 }, autoEndTurn: false)));
-        CollectionAssert.AreEqual(before, executor.State.ResolutionOrder.Entities);
-    }
-
-    [Test]
-    public void EndTurn_AppliesLeadOnlyToActivePlayersCaptureZoneUnits_InPriorityOrder()
+    public void MultipleCapturedSquares_AwardOnePointEachAtTurnStart()
     {
         var map = new GridDefinition
         {
-            Id = "Test.Map.Koth.Priority",
+            Id = "Test.Map.MultiCapture",
             X = 4,
             Y = 4,
             MaxTeamCost = 100,
+            CaptureWinPoints = 5,
+            Terrain = new List<TerrainPlacement>
+            {
+                new TerrainPlacement
+                {
+                    TerrainType = "Capture",
+                    PositionValues = new List<int>
+                    {
+                        5,
+                        6
+                    }
+                }
+            },
             PlayerStartPositions = new List<PositionConfig>
             {
-                new()
-                {
-                    PositionValues = new List<int> { 0, 5, 6 }
-                },
-                new()
-                {
-                    PositionValues = new List<int> { 15, 10 }
-                }
+                new() { PositionValues = new List<int> { 5, 6 } },
+                new() { PositionValues = new List<int> { 0 } }
             }
         };
         map.Init();
         var executor = TurnExecutor.ForDefinition(map);
         executor.Apply(new LoadTeamCommand(1, new TeamData("P1", map.Id, new List<(int, string)>
         {
-            (0, TestContent.Step),
             (5, TestContent.Step),
             (6, TestContent.Step)
         })));
-        executor.Apply(new LoadTeamCommand(2, new TeamData("P2", map.Id, new List<(int, string)>
-        {
-            (15, TestContent.Step),
-            (10, TestContent.Step)
-        })));
+        executor.Apply(new LoadTeamCommand(2, TestGame.Team(map, 0, TestContent.Step)));
         executor.Apply(new SpawnTeamsCommand());
 
-        var p2Outside = executor.State.GetEntity(15);
-        var p1Outside = executor.State.GetEntity(0);
-        var p2Zone = executor.State.GetEntity(10);
-        var p1ZoneA = executor.State.GetEntity(5);
-        var p1ZoneB = executor.State.GetEntity(6);
-        CollectionAssert.AreEqual(
-            new[] { p2Outside, p1Outside, p2Zone, p1ZoneA, p1ZoneB },
-            executor.State.ResolutionOrder.Entities);
-
         Assert.IsTrue(executor.Apply(new EndTurnCommand(1)));
-        CollectionAssert.AreEqual(
-            new[] { p1ZoneB, p1ZoneA, p2Outside, p1Outside, p2Zone },
-            executor.State.ResolutionOrder.Entities);
+        Assert.AreEqual(2, executor.State.GetActiveCaptureCount(1));
 
         Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
-        CollectionAssert.AreEqual(
-            new[] { p2Zone, p1ZoneB, p1ZoneA, p2Outside, p1Outside },
-            executor.State.ResolutionOrder.Entities);
+        Assert.AreEqual(2, executor.State.GetCapturePoints(1));
+    }
+
+    [Test]
+    public void Acting_DoesNotChangeResolutionOrder()
+    {
+        var executor = Start(Map(4, 4, 0, 15, 20, 5, 6, 9, 10), 0, 15);
+        var before = new List<Entity>(executor.State.ResolutionOrder.Entities);
+        Assert.IsTrue(executor.Apply(new AbilityCommand(1, TestContent.Step, 0, new[] { 1 }, autoEndTurn: false)));
+        CollectionAssert.AreEqual(before, executor.State.ResolutionOrder.Entities);
     }
 }

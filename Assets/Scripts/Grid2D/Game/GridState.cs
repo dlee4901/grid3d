@@ -10,14 +10,16 @@ public sealed partial class GridState
     public int StartingTimeMs { get; }
     public int Turn { get; private set; } = 1;
     public int ActivePlayer { get; private set; } = 1;
-    public int ActionPoints { get; private set; }
+    public int SummonsRemaining { get; private set; }
+    public int MovesRemaining { get; private set; }
     public GameOutcome Outcome { get; private set; } = GameOutcome.InProgress;
     public int Winner { get; private set; }
     public bool IsGameOver => Outcome != GameOutcome.InProgress;
     public bool HasPendingDraw => _pendingDraws.Count > 0;
     public PendingDraw? NextPendingDraw => _pendingDraws.Count > 0 ? _pendingDraws[0] : null;
     public IReadOnlyList<PendingDraw> PendingDraws => _pendingDraws;
-    public bool CanPlayerAct(int player) => !IsGameOver && !HasPendingDraw && ActivePlayer == player;
+    public bool IsMulliganPhase => Definition.CardManaMode && !IsGameOver && !HasPendingDraw && HasPendingMulligan();
+    public bool CanPlayerAct(int player) => !IsGameOver && !HasPendingDraw && !IsMulliganPhase && ActivePlayer == player;
     public bool HasActed(Entity entity) => _acted.Contains(entity.Uid);
     public bool UsedAbilityThisTurn(Entity entity) => _usedAbilityThisTurn.Contains(entity.Uid);
     public int X => Definition.X;
@@ -29,7 +31,8 @@ public sealed partial class GridState
     private readonly TerrainType[] _terrain;
     private readonly bool[] _treasureMarks;
     private readonly int[] _timeMs;
-    private readonly int[] _captureHolds;
+    private readonly int[] _capturePoints;
+    private readonly int[] _captureOwners;
     private readonly bool[] _eliminated;
     private int _consecutivePasses;
     private readonly List<int> _acted = new();
@@ -40,8 +43,31 @@ public sealed partial class GridState
     private readonly TeamData[] _loadedTeams;
     private readonly List<string>[] _hands;
     private readonly List<string>[] _reserves;
-    private readonly bool[] _freeShuffleUsed;
+    private readonly bool[] _freeRefreshUsed;
+    private readonly int[] _maxMana;
+    private readonly int[] _currentMana;
+    private readonly bool[] _mulliganDone;
+    public sealed class PendingSpell
+    {
+        public int Player { get; }
+        public string SpellId { get; }
+        public int Position { get; }
+        public GridDirectionFacing Facing { get; }
+        public int RemainingTurns { get; set; }
+
+        public PendingSpell(int player, string spellId, int position, GridDirectionFacing facing, int remainingTurns)
+        {
+            Player = player;
+            SpellId = spellId;
+            Position = position;
+            Facing = facing;
+            RemainingTurns = remainingTurns;
+        }
+    }
+
     private readonly List<PendingDraw> _pendingDraws = new();
+    private readonly List<PendingSpell> _pendingSpells = new();
+    public IReadOnlyList<PendingSpell> PendingSpells => _pendingSpells;
     private readonly List<EntityMove> _moves = new();
     private readonly Dictionary<int, GridDirection?> _hitDirections = new();
     private readonly Dictionary<int, GridDirection> _fallDirections = new();
@@ -61,8 +87,12 @@ public sealed partial class GridState
         _loadedTeams = new TeamData[PlayerSlots];
         _hands = new List<string>[PlayerSlots];
         _reserves = new List<string>[PlayerSlots];
-        _freeShuffleUsed = new bool[PlayerSlots];
-        _captureHolds = new int[PlayerSlots];
+        _freeRefreshUsed = new bool[PlayerSlots];
+        _maxMana = new int[PlayerSlots];
+        _currentMana = new int[PlayerSlots];
+        _mulliganDone = new bool[PlayerSlots];
+        _capturePoints = new int[PlayerSlots];
+        _captureOwners = new int[definition.Size];
         _eliminated = new bool[PlayerSlots];
 
         _timeMs = new int[PlayerSlots];
@@ -71,9 +101,10 @@ public sealed partial class GridState
             _timeMs[p] = startingTimeMs;
             _hands[p] = new List<string>();
             _reserves[p] = new List<string>();
+            _mulliganDone[p] = !definition.CardManaMode;
         }
         SeedStartingEntities();
-        ActionPoints = StartingActionPoints(ActivePlayer);
+        ResetTurnActions();
     }
     private void SeedStartingEntities()
     {
@@ -84,7 +115,8 @@ public sealed partial class GridState
             foreach (var position in Definition.ResolvePositions(spec))
             {
                 if (!IsTraversable(position)) continue;
-                SetEntityPosition(position, Definition.CreateEntity(entityConfig, Definition.GetSpawnPlayer(position)));
+                var owner = spec.Player > 0 ? spec.Player : Definition.GetSpawnPlayer(position);
+                SetEntityPosition(position, Definition.CreateEntity(entityConfig, owner));
             }
         }
     }
@@ -93,27 +125,34 @@ public sealed partial class GridState
         if (Definition.RosterMode)
         {
             _pendingDraws.Clear();
+            _pendingSpells.Clear();
             for (var player = 1; player <= Definition.PlayerCount; player++)
             {
                 _hands[player].Clear();
                 _reserves[player].Clear();
-                _freeShuffleUsed[player] = false;
+                _freeRefreshUsed[player] = false;
+                _maxMana[player] = 0;
+                _currentMana[player] = 0;
+                _mulliganDone[player] = !Definition.CardManaMode;
                 var team = _loadedTeams[player];
                 if (team == null) continue;
-                var seen = new HashSet<string>(StringComparer.Ordinal);
+                var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+                var maxCopies = Definition.CardManaMode || Definition.DeckSize > 0 ? Definition.MaxCardCopies : 1;
                 foreach (var placement in team.UnitStartPositions)
                 {
                     if (!IdRegistry<EntityConfig>.TryGet(placement.UnitId, out var config)) continue;
-                    if (!seen.Add(placement.UnitId)) continue;
+                    var nextCount = counts.GetValueOrDefault(placement.UnitId, 0) + 1;
+                    if (nextCount > maxCopies) continue;
+                    counts[placement.UnitId] = nextCount;
                     _reserves[player].Add(placement.UnitId);
                     if (!spawnPlaced) continue;
                     var pos = new GridPosition(this, placement.Position);
                     if (pos.IsValid()) SetEntityPosition(pos, Definition.CreateEntity(config, player));
                 }
                 DeckRng.SortCanonical(_reserves[player]);
-                RequestFillHand(player);
+                if (!MoveOpeningHandUnits(player)) RequestFillHand(player);
             }
-            ActionPoints = StartingActionPoints(ActivePlayer);
+            ResetTurnActions();
             foreach (var entity in ResolutionOrder.Entities) Triggers.Emit(new TriggerEvent(GameEvent.GameStart, entity));
             Triggers.Resolve();
             return;
@@ -151,15 +190,21 @@ public sealed partial class GridState
         if (teamData == null || teamData.MapId != Definition.Id) return false;
         if (Definition.RosterMode)
         {
+            var usesDeckRules = Definition.CardManaMode || Definition.DeckSize > 0;
+            if (usesDeckRules && Definition.DeckSize > 0 && teamData.UnitStartPositions.Count != Definition.DeckSize) return false;
             var totalCost = 0;
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            var maxCopies = usesDeckRules ? Definition.MaxCardCopies : 1;
             foreach (var unit in teamData.UnitStartPositions)
             {
                 if (!IdRegistry<EntityConfig>.TryGet(unit.UnitId, out var config)) return false;
                 if (config.Cost <= 0) return false;
-                if (!seen.Add(unit.UnitId)) return false;
+                var nextCount = counts.GetValueOrDefault(unit.UnitId, 0) + 1;
+                if (nextCount > maxCopies) return false;
+                counts[unit.UnitId] = nextCount;
                 totalCost += config.Cost;
             }
+            if (usesDeckRules) return true;
             return totalCost <= Definition.MaxTeamCost;
         }
         foreach (var unit in teamData.UnitStartPositions)
@@ -215,7 +260,6 @@ public sealed partial class GridState
         ResolutionOrder.Add(entity);
         RefreshAuras();
         TryClaimTreasure(entity, position);
-        if (GetEntity(position) == entity) CheckPlayerCapture(entity, position);
         return true;
     }
     internal void ClearMoves()
@@ -230,6 +274,7 @@ public sealed partial class GridState
                                        IReadOnlyList<GridPosition> passedThrough = null, bool forced = false, GridPosition? forceSource = null)
     {
         if (!TryGetEntity(startPosition, out var entity)) return false;
+        if (forced && IsUnmovable(entity)) return false;
         var canFly = flying || IsFlying(entity);
         var canEnter = IsTraversable(targetPosition, canFly) || (forced && CanForceMoveInto(targetPosition));
         if (!canEnter) return false;
@@ -254,7 +299,6 @@ public sealed partial class GridState
             return true;
         }
         TryClaimTreasure(entity, targetPosition);
-        if (GetEntity(targetPosition) == entity) CheckPlayerCapture(entity, targetPosition);
         if (!forced) Triggers.Emit(new TriggerEvent(GameEvent.TileLeft, entity, position: startPosition));
         return true;
     }
@@ -262,6 +306,7 @@ public sealed partial class GridState
     {
         if (firstPosition.Equals(secondPosition)) return false;
         if (!TryGetEntity(firstPosition, out var first) || !TryGetEntity(secondPosition, out var second)) return false;
+        if (IsUnmovable(first) || IsUnmovable(second)) return false;
         _entities[firstPosition.Dim1] = second;
         _entities[secondPosition.Dim1] = first;
         first.SetPosition(secondPosition);
@@ -319,6 +364,39 @@ public sealed partial class GridState
         RefreshAuras();
         return true;
     }
+    internal bool SetTerrain(GridPosition position, TerrainType terrain, bool requireEmpty = false)
+    {
+        if (!position.IsValid()) return false;
+        var occupant = _entities[position.Dim1];
+        if (requireEmpty && occupant != null) return false;
+        var current = _terrain[position.Dim1];
+        if (IdRegistry<TerrainConfig>.TryGet(current.ToString(), out var currentConfig) && currentConfig.Immutable)
+        {
+            return false;
+        }
+        _terrain[position.Dim1] = terrain;
+        if (terrain == TerrainType.Chasm && occupant != null && !IsFlying(occupant))
+        {
+            Kill(occupant, null, 0);
+        }
+        else
+        {
+            RefreshAuras();
+        }
+        return true;
+    }
+    internal bool ReturnToHand(Entity entity)
+    {
+        if (entity == null || !IsOnBoard(entity)) return false;
+        if (!entity.TryGetComponent<ControlComponent>(out var control)) return false;
+        var owner = control.PlayerController;
+        if (!RemoveEntity(entity.Position)) return false;
+        if (owner >= 1 && owner <= Definition.PlayerCount)
+        {
+            _hands[owner].Add(entity.Id);
+        }
+        return true;
+    }
     internal void RefreshAuras()
     {
         foreach (var entity in ResolutionOrder.Entities)
@@ -369,7 +447,7 @@ public sealed partial class GridState
         foreach (var pos in steps.GetPositions())
         {
             var target = GetEntity(pos);
-            if (target == null || (aura.Relation & Occupants.Of(source, target)) == 0) continue;
+            if (target == null || IsUntargetableBy(target, source) || (aura.Relation & Occupants.Of(source, target)) == 0) continue;
             if (statusConfig.Id == "Speed" && amount < 0 && PreventsNegativeSpeed(target)) continue;
             if (target.TryGetComponent<StatusComponent>(out var targetStatuses))
                 targetStatuses.AddAura(statusConfig, sourceId, amount);
@@ -393,6 +471,7 @@ public sealed partial class GridState
         if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
         for (var i = 0; i < abilities.List.Count; i++)
         {
+            if (abilities.List[i].Config.Flying) return true;
             var effects = abilities.List[i].Effects;
             for (var j = 0; j < effects.Count; j++)
             {
@@ -423,7 +502,8 @@ public sealed partial class GridState
         var hash = StateHasher.Create();
         hash.Add(Turn);
         hash.Add(ActivePlayer);
-        hash.Add(ActionPoints);
+        hash.Add(SummonsRemaining);
+        hash.Add(MovesRemaining);
         hash.Add((int)Outcome);
         hash.Add(Winner);
         hash.Add(_consecutivePasses);
@@ -438,9 +518,12 @@ public sealed partial class GridState
         for (var player = 1; player <= Definition.PlayerCount; player++)
         {
             hash.Add(_timeMs[player]);
-            hash.Add(_captureHolds[player]);
+            hash.Add(_capturePoints[player]);
             hash.Add(_eliminated[player]);
-            hash.Add(_freeShuffleUsed[player]);
+            hash.Add(_freeRefreshUsed[player]);
+            hash.Add(_maxMana[player]);
+            hash.Add(_currentMana[player]);
+            hash.Add(_mulliganDone[player]);
             hash.Add(_hands[player].Count);
             foreach (var unitId in _hands[player]) hash.Add(unitId);
             hash.Add(_reserves[player].Count);
@@ -451,11 +534,22 @@ public sealed partial class GridState
         {
             hash.Add(pending.Player);
             hash.Add(pending.Count);
+            hash.Add(pending.OpeningHandOnly);
+        }
+        hash.Add(_pendingSpells.Count);
+        foreach (var spell in _pendingSpells)
+        {
+            hash.Add(spell.Player);
+            hash.Add(spell.SpellId);
+            hash.Add(spell.Position);
+            hash.Add((int)spell.Facing);
+            hash.Add(spell.RemainingTurns);
         }
         foreach (var entity in _entities) AddEntity(ref hash, entity);
         for (var i = 0; i < _terrain.Length; i++)
         {
             hash.Add((int)_terrain[i]);
+            hash.Add(_captureOwners[i]);
             hash.Add(_treasureMarks[i]);
         }
         hash.Add(ResolutionOrder.Entities.Count);

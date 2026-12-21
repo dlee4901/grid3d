@@ -1596,9 +1596,6 @@ MonoBehaviour:
   _multiplayer: {fileID: 7600000000000000121}
   _teams: {fileID: 7600000000000000122}
   _quit: {fileID: 7600000000000000124}
-  _unavailableColor:
-    serializedVersion: 2
-    rgba: 1627389951
 --- !u!224 &8234104354390261569 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 1962995438677507884, guid: 2eb9a3fea81f94fb69bd37a9b328499d, type: 3}

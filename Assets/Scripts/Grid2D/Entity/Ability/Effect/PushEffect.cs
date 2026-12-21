@@ -7,6 +7,15 @@ public sealed class PushEffect : AbilityEffect
 
     public override bool TryGetValueRange(GridState state, out int min, out int max) => Distance.TryGetRange(out min, out max);
 
+    public override string DescribeClause(bool compact, string formattedValue)
+    {
+        if (string.IsNullOrEmpty(formattedValue)) return null;
+        var term = Pull ? "[pull]" : "[push]";
+        if (compact) return $"{term} {formattedValue}";
+        var unit = formattedValue == "1" ? "tile" : "tiles";
+        return $"{term} {formattedValue} {unit}.";
+    }
+
     internal override void Apply(in EffectContext ctx)
     {
         if (ctx.Target == null || ctx.State.IsUnmovable(ctx.Target)) return;

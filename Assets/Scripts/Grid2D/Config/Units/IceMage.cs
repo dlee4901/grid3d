@@ -6,13 +6,13 @@ public static partial class NewUnitConfigs
     {
         Id = "IceMage",
         DisplayName = "Ice Mage",
-        Cost = 3,
-        Health = 3,
+        Cost = 4,
+        Health = 2,
         Abilities = new List<string>
         {
             "MoveOrthogonal3",
             "IceMageSummon",
-            "IceMageMove",
+            "IceMageTurnEnd",
             "IceMagePassive"
         }
     };
@@ -24,39 +24,38 @@ public static partial class NewAbilityConfigs
     {
         Id = "IceMageSummon",
         DisplayName = "Flash Freeze",
-        Description = "Apply {Stun} to self and units in area.",
+        Windup = 1,
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.Played
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = GridSelection.Steps(GridDirection.Orthogonal, 1, minDistance: 0)
+            Shape = GridSelection.Steps(GridDirection.Orthogonal, 1)
         },
         Effects = new List<AbilityEffect>
         {
             new StatusEffect
             {
-                Relation = Occupant.Units,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Status = "Stun",
                 Amount = 1
             }
         }
     };
 
-    public static readonly AbilityConfig IceMageMove = new()
+    public static readonly AbilityConfig IceMageTurnEnd = new()
     {
-        Id = "IceMageMove",
+        Id = "IceMageTurnEnd",
         DisplayName = "Frost Nova",
-        Cooldown = 1,
-        Description = "Deal {Damage} damage to all units in area.",
+        Windup = 1,
         Trigger = new Trigger
         {
-            On = GameEvent.Moved
+            On = GameEvent.TurnEnd
         },
         EffectTarget = new ShapeTargeting
         {
-            Shape = GridSelection.Ray(GridDirection.All, 2)
+            Shape = GridSelection.Steps(GridDirection.All, 1)
         },
         Effects = new List<AbilityEffect>
         {
@@ -72,14 +71,14 @@ public static partial class NewAbilityConfigs
     {
         Id = "IceMagePassive",
         DisplayName = "Permafrost",
-        Description = "Surrounding units have -1 Speed.",
+        Description = "Surrounding units have -1 [speed].",
         Auras = new List<StatusAura>
         {
             new StatusAura
             {
                 Status = "Speed",
                 Amount = -1,
-                Relation = Occupant.Units & ~Occupant.Self,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 EffectTarget = new ShapeTargeting
                 {
                     Shape = GridSelection.Steps(GridDirection.All, 1),

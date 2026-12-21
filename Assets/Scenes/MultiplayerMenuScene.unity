@@ -1283,6 +1283,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b070df0cd0e3a68e99373fb781aa32a5, type: 2}
   - {fileID: 11400000, guid: 0118ed7a325fc84cc89b33c23e969173, type: 2}
   - {fileID: 11400000, guid: aef35f66a3ada30dd756e1476cfb1b1a, type: 2}
+  - {fileID: 11400000, guid: d2b5f83c014e4962a730915e0f4b28d6, type: 2}
+  - {fileID: 11400000, guid: 1d44c9ebce424282b378de47edd88692, type: 2}
+  - {fileID: 11400000, guid: 6f39050276bc42afa3b4a3aa38d2eaef, type: 2}
+  - {fileID: 11400000, guid: 04b5eb752dc94d898b26c21e005b496c, type: 2}
   _statusAssets:
   - {fileID: 11400000, guid: 190e0b47e4be94b7fb081cb8a1031d5c, type: 2}
   - {fileID: 11400000, guid: a6a7eec2751a447929fa1c32792c7aa5, type: 2}
@@ -1388,6 +1392,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 356d09aa2d961457b9ad09a964a5fbb8, type: 2}
   - {fileID: 11400000, guid: a6321308b51f1484ca48073979c95333, type: 2}
   - {fileID: 11400000, guid: ef0455b84fd5b49abbb3f6f5359e49f5, type: 2}
+  - {fileID: 11400000, guid: e3c6094d125f4a73b841a26f105c39e7, type: 2}
+  - {fileID: 11400000, guid: f4d71a5e23604b84c952b370216d4af8, type: 2}
+  - {fileID: 11400000, guid: 05e82b6f34714c95da63c481327e5b09, type: 2}
+  - {fileID: 11400000, guid: c4f8a21e7b3d49c68a51f0e2d3b94c71, type: 2}
   _autoStart: 0
   _mapId: KOTH_8x8
   _team1Id: 

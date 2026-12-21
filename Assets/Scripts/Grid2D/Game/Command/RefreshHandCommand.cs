@@ -1,11 +1,11 @@
-public sealed class ShuffleHandCommand : Command
+public sealed class RefreshHandCommand : Command
 {
     public override int IssuingPlayer { get; }
     public override bool RequiresActiveTurn => true;
     public byte[] Seed { get; }
     public int ElapsedMs { get; }
 
-    public ShuffleHandCommand(int issuingPlayer, byte[] seed = null, int elapsedMs = 0)
+    public RefreshHandCommand(int issuingPlayer, byte[] seed = null, int elapsedMs = 0)
     {
         IssuingPlayer = issuingPlayer;
         Seed = seed != null ? (byte[])seed.Clone() : null;
@@ -14,11 +14,11 @@ public sealed class ShuffleHandCommand : Command
 
     internal override bool ApplyTo(GridState state)
     {
-        if (!state.ShuffleHand(IssuingPlayer, Seed)) return false;
+        if (!state.RefreshHand(IssuingPlayer, Seed)) return false;
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.CheckEliminations();
         if (state.IsGameOver) return true;
-        if (state.ActionPoints <= 0) state.AdvanceTurn();
+        if (!state.HasRemainingTurnAction()) state.AdvanceTurn();
         else state.ResolveForcedPasses();
         return true;
     }

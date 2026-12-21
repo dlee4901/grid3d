@@ -26,6 +26,7 @@ public partial class EntityRenderer : LoggableBehaviour
         public EntityModel Visual;
         public Health Counter;
         public Entity Entity;
+        public string EntityId;
         public bool Shown;
         public float Height;
         public GridPosition Cell;
@@ -63,6 +64,7 @@ public partial class EntityRenderer : LoggableBehaviour
     [SerializeField] private float _referenceDistance = 10f;
     [SerializeField] private float _minScale = 0.6f;
     [SerializeField] private bool _showHealthCounters = true;
+    [SerializeField] private bool _useHealthPips = true;
     [SerializeField] private float _pulseStrength = 0.35f;
     [SerializeField] private float _pulseFrequency = 1f;
     [SerializeField] private float _secondsPerCell = 0.1f;
@@ -99,6 +101,7 @@ public partial class EntityRenderer : LoggableBehaviour
     [SerializeField] private float _deathHoldSeconds = 0.35f;
     [SerializeField] private float _chasmFallGravity = 30f;
     [SerializeField] private float _chasmFallDepth = 3.5f;
+    [SerializeField] private float _waterSinkDepth = 0.18f;
     [SerializeField] private float _treeFallSeconds = 0.45f;
     [SerializeField] private float _treeFallHoldSeconds = 0.35f;
 
@@ -136,6 +139,23 @@ public partial class EntityRenderer : LoggableBehaviour
             _showHealthCounters = value;
             foreach (var view in _views.Values) ApplyCounterVisibility(view);
         }
+    }
+
+    public bool UseHealthPips
+    {
+        get => _useHealthPips;
+        set
+        {
+            if (_useHealthPips == value) return;
+            _useHealthPips = value;
+            foreach (var view in _views.Values) view.Counter.SetUsePips(_useHealthPips);
+        }
+    }
+
+    private void OnValidate()
+    {
+        if (!Application.isPlaying) return;
+        foreach (var view in _views.Values) view.Counter.SetUsePips(_useHealthPips);
     }
 
     public bool ShowTriggerCooldowns
@@ -371,7 +391,12 @@ public partial class EntityRenderer : LoggableBehaviour
                 renderCell = realPosition;
                 shadowEntity = entity;
             }
-            if (!_views.TryGetValue(entity.Uid, out var view) && !TryCreateView(entity, out view)) continue;
+            if (_views.TryGetValue(entity.Uid, out var view) && view.EntityId != entity.Id)
+            {
+                DestroyView(entity.Uid, view);
+                view = null;
+            }
+            if (view == null && !TryCreateView(entity, out view)) continue;
             if (!_gridManager.IsPreviewing) view.PreviewOnly = false;
             view.Entity = entity;
             view.Shown = entity.Uid != _hiddenUid;
@@ -477,7 +502,7 @@ public partial class EntityRenderer : LoggableBehaviour
         }
         if (_destinationShadow == null) return;
         var shadowTransform = _destinationShadow.transform;
-        shadowTransform.position = _gridRenderer.CellCenter(projected.Position);
+        shadowTransform.position = CellPosition(projected.Position, projected);
         shadowTransform.rotation = RotationOf(projected.Facing);
         _destinationShadow.SetActive(true);
     }
@@ -597,13 +622,16 @@ public partial class EntityRenderer : LoggableBehaviour
         var rotation = RotationOf(entity.Facing);
         view = new EntityView
         {
-            Model = Instantiate(assets.Model3D, _gridRenderer.CellCenter(entity.Position), rotation, transform),
+            Model = Instantiate(assets.Model3D, CellPosition(entity.Position, entity), rotation, transform),
             Counter = Instantiate(_healthPrefab, _overlay.Canvas.transform),
             Entity = entity,
+            EntityId = entity.Id,
             Cell = entity.Position,
             PreviewOnly = _gridManager.IsPreviewing,
             LastRealHealth = entity.TryGetComponent<HealthComponent>(out var health) ? health.Current : -1
         };
+        view.Counter.SetUsePips(_useHealthPips);
+        view.Counter.SetAlignPipsLeft(false);
         view.Guide = view.Model.transform.position;
         var landed = _landedMapId == Displayed.Definition.Id && _landed.Contains(LandingKey(entity));
         _viewsMapId = Displayed.Definition.Id;
@@ -612,6 +640,14 @@ public partial class EntityRenderer : LoggableBehaviour
         view.Height = ModelHeight(view.Model);
         _views[entity.Uid] = view;
         return true;
+    }
+
+    private void DestroyView(int uid, EntityView view)
+    {
+        Destroy(view.Model);
+        Destroy(view.Counter.gameObject);
+        EntityOverlayRenderer.DestroyMarkers(view.Markers);
+        _views.Remove(uid);
     }
 
     private static string LandingKey(Entity entity)

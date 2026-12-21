@@ -8,6 +8,6 @@ public sealed class GrantActionPointsEffect : AbilityEffect
     {
         if (ctx.Source == null || Amount <= 0) return;
         if (!ctx.State.IsOwnedBy(ctx.Source, ctx.State.ActivePlayer)) return;
-        ctx.State.GrantActionPoints(Amount);
+        ctx.State.GrantMove(Amount);
     }
 }

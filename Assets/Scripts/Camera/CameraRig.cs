@@ -47,6 +47,7 @@ public class CameraRig : LoggableBehaviour
     private float _shownDistance;
     private float _distanceVelocity;
     private bool _handingOff;
+    private float _bottomInsetFraction;
 
     private static (float Yaw, float Elevation, float Distance)? _handoff;
 
@@ -105,6 +106,12 @@ public class CameraRig : LoggableBehaviour
     {
         _bounds = bounds;
         _focus = bounds.center;
+    }
+
+    public void SetBottomInsetFraction(float fraction)
+    {
+        _bottomInsetFraction = Mathf.Clamp(fraction, 0f, 0.45f);
+        if (_targets != null) Apply(_active);
     }
 
     public void ResetView()
@@ -168,7 +175,9 @@ public class CameraRig : LoggableBehaviour
     {
         var yaw = BaseYaw(index) + _shownYaw;
         var rotation = Quaternion.Euler(0f, yaw, 0f);
-        var position = _shownFocus - (rotation * Vector3.right) * HorizontalInsetOffset(index);
+        var position = _shownFocus
+            - (rotation * Vector3.right) * HorizontalInsetOffset(index)
+            - (rotation * Vector3.forward) * VerticalInsetOffset(index);
         _targets[index].SetPositionAndRotation(position, rotation);
         var elevation = _shownElevation * Mathf.Deg2Rad;
         var height = _shownDistance * Mathf.Sin(elevation);
@@ -185,6 +194,13 @@ public class CameraRig : LoggableBehaviour
         var halfHeight = _shownDistance * Mathf.Tan(_playerCameras[index].Lens.FieldOfView * 0.5f * Mathf.Deg2Rad);
         var halfWidth = halfHeight * ((float)Screen.width / Screen.height);
         return insetFraction * halfWidth;
+    }
+
+    private float VerticalInsetOffset(int index)
+    {
+        if (_bottomInsetFraction <= 0f || Screen.height <= 0) return 0f;
+        var halfHeight = _shownDistance * Mathf.Tan(_playerCameras[index].Lens.FieldOfView * 0.5f * Mathf.Deg2Rad);
+        return _bottomInsetFraction * halfHeight;
     }
 
     private static float BaseYaw(int index) => index == 1 ? 180f : 0f;

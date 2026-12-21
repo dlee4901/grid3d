@@ -51,6 +51,11 @@ public static class ContentVisualsSync
                 Debug.LogError($"[ContentSync] two {typeof(TVisuals).Name} assets use id '{asset.Id}'");
         }
 
+        foreach (var existing in byId.Values)
+        {
+            configure?.Invoke(existing);
+        }
+
         foreach (var field in container.GetFields(BindingFlags.Public | BindingFlags.Static))
         {
             if (field.GetValue(null) is not TConfig config || byId.ContainsKey(config.Id)) continue;
@@ -73,11 +78,22 @@ public static class ContentVisualsSync
 
     private static void AssignModel(EntityAssets assets)
     {
+        if (assets.Model3D != null)
+        {
+            return;
+        }
         var name = assets.Id.Replace(" ", "");
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{CharacterPrefabsFolder}/{name}.prefab")
                      ?? FindPrefabInSubfolders(name);
-        if (prefab != null) assets.Model3D = prefab;
-        else Debug.LogWarning($"[ContentSync] no prefab named '{name}' in {CharacterPrefabsFolder}; set Model3D on '{assets.Id}' by hand");
+        if (prefab != null)
+        {
+            assets.Model3D = prefab;
+            EditorUtility.SetDirty(assets);
+        }
+        else
+        {
+            Debug.LogWarning($"[ContentSync] no prefab named '{name}' in {CharacterPrefabsFolder}; set Model3D on '{assets.Id}' by hand");
+        }
     }
 
     private static GameObject FindPrefabInSubfolders(string name)

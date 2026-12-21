@@ -4,7 +4,7 @@ public sealed class StatusAura
 {
     public string Status { get; init; }
     public Value Amount { get; init; } = 1;
-    public Occupant Relation { get; init; } = Occupant.Units;
+    public Occupant Relation { get; init; } = Occupant.Occupied;
     public GridSelection Area { get; init; }
     public EffectTargeting EffectTarget { get; init; }
     public Condition When { get; init; } = Condition.Always;
@@ -32,6 +32,10 @@ public class AbilityConfig : EffectConfig
     public int Delay { get; init; } = 0;
     public bool Locked { get; init; } = false;
     public bool Unmovable { get; init; } = false;
+    public bool Flying { get; init; } = false;
+    public bool UntargetableByAllies { get; init; } = false;
+    public bool BlocksEnemySummon { get; init; } = false;
+    public bool AllowsAllySummon { get; init; } = false;
     public bool PreventRoot { get; init; } = false;
     public bool PreventNegativeSpeed { get; init; } = false;
     public bool IgnoresFrost { get; init; } = false;

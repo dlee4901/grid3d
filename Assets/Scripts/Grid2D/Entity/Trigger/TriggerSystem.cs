@@ -35,7 +35,6 @@ internal sealed class TriggerSystem
         {
             var trigger = triggered.Trigger;
             if (trigger == null || trigger.On != e.On) continue;
-            if (e.On == GameEvent.Moved && _state.IsInWater(holder)) continue;
             var ability = ReactionInstance.OwnerOf(triggered) as Ability;
             if (ability != null && (ability.Cooldown > 0 || ability.Locked)) continue;
             if (!(self && e.On == GameEvent.Died) && !_state.IsOnBoard(holder)) continue;

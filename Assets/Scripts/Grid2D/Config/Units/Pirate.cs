@@ -24,10 +24,9 @@ public static partial class NewAbilityConfigs
     {
         Id = "PirateSummon",
         DisplayName = "Broadside",
-        Description = "Deal {Damage} damage to all units in area.",
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.Played
         },
         Steps = new List<EffectStep>
         {
@@ -63,7 +62,6 @@ public static partial class NewAbilityConfigs
         Id = "PirateMove",
         DisplayName = "Pistol Shot",
         Cooldown = 1,
-        Description = "1. Target lowest-HP enemy in range.\n2. Deal {Damage} damage.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -89,7 +87,6 @@ public static partial class NewAbilityConfigs
         Id = "PirateTurnStart",
         DisplayName = "Cutlass",
         Cooldown = 1,
-        Description = "Deal {Damage} damage to unit ahead.",
         Trigger = new Trigger
         {
             On = GameEvent.TurnStart

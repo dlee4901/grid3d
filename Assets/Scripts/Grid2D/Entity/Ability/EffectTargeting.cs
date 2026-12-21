@@ -52,12 +52,13 @@ public sealed class ShapeTargeting : EffectTargeting
 {
     public GridSelection Shape { get; init; }
     public bool? IsArea { get; init; }
+    public bool IsWave { get; init; }
     public int MaxHits { get; init; }
     public Occupant HitFilter { get; init; } = Occupant.Occupied & ~Occupant.Self;
     public Value DistanceBonus { get; init; }
     public bool ApplyRangeBonus { get; init; } = true;
 
-    public override bool IsAreaDamage => IsArea ?? IsNonLinear(Shape);
+    public override bool IsAreaDamage => IsArea ?? (MaxHits == 0 && !IsWave);
     public bool DrawsProjectileLines => !IsAreaDamage && HasSingleLaneRay(Shape, MaxHits, DistanceBonus != null);
 
     public bool MatchesHit(Entity source, Entity target)
@@ -147,7 +148,6 @@ public sealed class SeekTargeting : EffectTargeting
     public GridSelection Range { get; init; }
     public Occupant Filter { get; init; } = Occupant.Hostile;
     public SeekRule Rule { get; init; } = SeekRule.LowestHealth;
-    public bool PrioritizeUnits { get; init; } = true;
 
     internal override GridSteps ResolveSteps(in EffectContext ctx)
     {
@@ -174,29 +174,31 @@ public sealed class SeekTargeting : EffectTargeting
     public Entity Pick(GridSource origin)
     {
         if (Range == null) return null;
+        var effectiveFilter = (Filter & Occupant.Enemy) != 0 ? Filter | Occupant.Neutral : Filter;
         var candidates = GetRangeSteps(origin);
         var matching = new HashSet<Entity>();
         foreach (var position in candidates.GetPositions())
         {
             if (!origin.Grid.TryGetEntity(position, out var entity)) continue;
-            if ((Filter & Occupants.Of(origin.Entity, entity)) == 0) continue;
+            if (origin.Grid.IsUntargetableBy(entity, origin.Entity)) continue;
+            if ((effectiveFilter & Occupants.Of(origin.Entity, entity)) == 0) continue;
             matching.Add(entity);
         }
         if (matching.Count == 0) return null;
 
         Entity best = null;
-        var bestIsObstacle = true;
+        var bestIsNeutral = true;
         var bestScore = int.MaxValue;
         foreach (var entity in origin.Grid.ResolutionOrder.GetOrderByPriority(matching))
         {
-            var isObstacle = PrioritizeUnits && entity.IsObstacle;
+            var isNeutral = Occupants.Between(origin.Entity, entity) == Occupant.Neutral;
             var score = Score(entity, candidates.GetShortestDistance(entity.Position));
-            var betterPriority = bestIsObstacle && !isObstacle;
-            var betterScore = isObstacle == bestIsObstacle && score < bestScore;
+            var betterPriority = bestIsNeutral && !isNeutral;
+            var betterScore = isNeutral == bestIsNeutral && score < bestScore;
             if (best == null || betterPriority || betterScore)
             {
                 best = entity;
-                bestIsObstacle = isObstacle;
+                bestIsNeutral = isNeutral;
                 bestScore = score;
             }
         }

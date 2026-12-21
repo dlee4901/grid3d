@@ -14,7 +14,7 @@ public class AbilityPreviewState : AbilityInputState
             return;
         }
         var currentPath = EffectivePath();
-        Show(Targets, currentPath, MovePath.NextSteps(Source, Ability, Selectable, currentPath));
+        Show(Targets, currentPath.Count > 0 ? currentPath : null, MovePath.NextSteps(Source, Ability, Selectable, currentPath));
     }
 
     public override void OnPress(GridSource pressed)
@@ -44,7 +44,7 @@ public class AbilityPreviewState : AbilityInputState
         if (Path is { Count: > 0 }) return new List<GridPosition>(Path);
         if (Targets.Count == 1)
         {
-            var auto = Selectable.PathTo(Source.Position, Targets[0]);
+            var auto = MovePath.ShortestPath(Source, Ability, Selectable, Targets[0]);
             if (auto != null) return auto;
         }
         return new List<GridPosition>();

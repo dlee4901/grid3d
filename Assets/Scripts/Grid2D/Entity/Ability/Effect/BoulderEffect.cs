@@ -27,6 +27,7 @@ public sealed class BoulderEffect : AbilityEffect
             tiles.Add(next);
             last = next;
             if (state.TryGetEntity(next, out var hit) && hit.Uid != origin.Entity.Uid) break;
+            if (state.IsChasm(next)) break;
         }
         if (last.HasValue && previewLines != null) previewLines.Add((origin.Position, last.Value));
     }
@@ -62,6 +63,11 @@ public sealed class BoulderEffect : AbilityEffect
                     pushEffect.Apply(ctx.At(next, hit, i, hitDirection));
                 }
                 spawnPos = ctx.State.IsTraversable(next) ? next : stopEmpty;
+                break;
+            }
+            if (ctx.State.IsChasm(next))
+            {
+                spawnPos = null;
                 break;
             }
             stopEmpty = next;

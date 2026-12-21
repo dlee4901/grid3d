@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -16,8 +15,9 @@ public class RosterView : StateView
     [SerializeField] private RectTransform[] _bottomObstacles;
     [SerializeField] private InteractableUI _expandButton;
     [SerializeField] private RectTransform _expandArrow;
-    [SerializeField] private InteractableUI _shuffleButton;
-    [SerializeField] private TMP_Text _shuffleLabel;
+    [SerializeField] private InteractableUI _refreshButton;
+    [SerializeField] private Image _refreshBorder;
+    [SerializeField] private Image _refreshIcon;
     [SerializeField] private SquarePortrait _iconPrefab;
     [SerializeField] private PortraitElements _iconElements = PortraitElements.Health;
     [SerializeField] private GridPalette _palette;
@@ -71,7 +71,7 @@ public class RosterView : StateView
         _gridManager.Player.TargetingChanged += RenderShown;
         _gridManager.StateChanged += OnStateChanged;
         if (_expandButton != null) _expandButton.OnClickCompleted += ToggleExpand;
-        if (_shuffleButton != null) _shuffleButton.OnClickCompleted += OnShuffleClicked;
+        if (_refreshButton != null) _refreshButton.OnClickCompleted += OnRefreshClicked;
         ApplyExpandState();
         base.OnGameStarted();
     }
@@ -86,7 +86,7 @@ public class RosterView : StateView
         base.OnDestroy();
         EndDrag(clearHighlights: false);
         if (_expandButton != null) _expandButton.OnClickCompleted -= ToggleExpand;
-        if (_shuffleButton != null) _shuffleButton.OnClickCompleted -= OnShuffleClicked;
+        if (_refreshButton != null) _refreshButton.OnClickCompleted -= OnRefreshClicked;
         if (_gridManager != null)
         {
             _gridManager.StateChanged -= OnStateChanged;
@@ -122,14 +122,16 @@ public class RosterView : StateView
 
     protected override void Render(GridState shown)
     {
-        var visible = shown.Definition.RosterMode;
+        var visible = shown.Definition.RosterMode && !shown.Definition.CardManaMode;
         if (_container != null) _container.gameObject.SetActive(visible);
+        var railFill = transform.Find("Fill");
+        if (railFill != null) railFill.gameObject.SetActive(visible);
         if (!visible)
         {
             EndDrag(clearHighlights: false);
             if (_overflowPanel != null) _overflowPanel.SetActive(false);
             if (_expandButton != null) _expandButton.gameObject.SetActive(false);
-            if (_shuffleButton != null) _shuffleButton.gameObject.SetActive(false);
+            if (_refreshButton != null) _refreshButton.gameObject.SetActive(false);
             return;
         }
 
@@ -177,35 +179,45 @@ public class RosterView : StateView
         _hadReserves = reserves.Count > 0;
         if (_expandButton != null) _expandButton.gameObject.SetActive(reserves.Count > 0);
         ApplyExpandState();
-        RenderShuffleButton(shown, seat, isLocalOwner);
+        RenderRefreshButton(shown, seat, isLocalOwner);
     }
 
-    private void RenderShuffleButton(GridState shown, int seat, bool isLocalOwner)
+    private void RenderRefreshButton(GridState shown, int seat, bool isLocalOwner)
     {
-        if (_shuffleButton == null) return;
-        _shuffleButton.gameObject.SetActive(isLocalOwner);
+        if (_refreshButton == null) return;
+        _refreshButton.gameObject.SetActive(isLocalOwner);
         if (!isLocalOwner) return;
 
-        var canShuffle = _gridManager.Player.CanAct && shown.CanShuffle(seat);
-        if (_shuffleLabel == null) return;
-        _shuffleLabel.text = shown.HasFreeShuffle(seat) ? "Shuffle (Free)" : "Shuffle (1)";
-        Color labelColor;
+        var canRefresh = _gridManager.Player.CanAct && shown.CanRefresh(seat);
+        var isFree = shown.HasFreeRefresh(seat);
+        Color tint;
         if (_uiPalette != null)
         {
-            labelColor = canShuffle ? _uiPalette.SelectedText : _uiPalette.UnselectedText;
+            tint = canRefresh ? _uiPalette.SelectedText : _uiPalette.UnselectedText;
         }
         else
         {
-            labelColor = canShuffle ? Color.white : Color.gray;
+            tint = canRefresh ? Color.white : Color.gray;
         }
-        _shuffleLabel.color = labelColor;
+        if (_refreshIcon != null) _refreshIcon.color = tint;
+        if (_refreshBorder == null) return;
+        if (isFree)
+        {
+            var freeColor = _uiPalette != null ? _uiPalette.ActionActive : Color.yellow;
+            if (!canRefresh) freeColor.a = tint.a;
+            _refreshBorder.color = freeColor;
+        }
+        else
+        {
+            _refreshBorder.color = tint;
+        }
     }
 
-    private void OnShuffleClicked()
+    private void OnRefreshClicked()
     {
         var seat = ResolveSeat();
         if (seat != _gridManager.LocalSeat) return;
-        _gridManager.Player.ShuffleHand();
+        _gridManager.Player.RefreshHand();
     }
 
     private void ResizeActiveRail(int slots)

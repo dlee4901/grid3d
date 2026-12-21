@@ -79,15 +79,15 @@ public sealed class AbilityCommand : Command
         state.Triggers.Resolve();
         if (state.Definition.RosterMode)
         {
-            if (state.ActionPoints < 1) return false;
-            state.SpendActionPoints(1);
+            if (state.MovesRemaining < 1) return false;
+            state.SpendMove();
         }
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.CheckEliminations();
         if (state.IsGameOver) return true;
         if (state.Definition.RosterMode)
         {
-            if (state.ActionPoints <= 0) state.AdvanceTurn();
+            if (!state.HasRemainingTurnAction()) state.AdvanceTurn();
             else state.ResolveForcedPasses();
             return true;
         }

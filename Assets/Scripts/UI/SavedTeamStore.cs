@@ -31,12 +31,13 @@ public static class SavedTeamStore
         return null;
     }
 
-    public static string ValidateTeam(SavedTeam team, GridDefinition map)
+    public static string ValidateTeam(SavedTeam team, GridDefinition map, bool requireFullDeck = true)
     {
-        var issue = team.Validate(map);
+        var issue = team.Validate(map, requireFullDeck);
         if (issue != null) return issue;
         foreach (var unit in team.Units)
         {
+            if (IdRegistry<EntityConfig>.TryGet(unit.UnitId, out var config) && config.IsSpell) continue;
             if (!IdRegistry<EntityAssets>.TryGet(unit.UnitId, out var assets) || assets.Model3D == null)
             {
                 return $"unit '{unit.UnitId}' is missing visuals";

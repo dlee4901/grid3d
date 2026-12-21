@@ -6,8 +6,8 @@ public static partial class NewUnitConfigs
     {
         Id = "FireMage",
         DisplayName = "Fire Mage",
-        Cost = 3,
-        Health = 3,
+        Cost = 4,
+        Health = 2,
         Abilities = new List<string>
         {
             "MoveOrthogonal3",
@@ -23,14 +23,36 @@ public static partial class NewAbilityConfigs
     public static readonly AbilityConfig FireMageSummon = new()
     {
         Id = "FireMageSummon",
-        DisplayName = "Firebreath",
-        Description = "Deal {Damage} damage to all units in cone.",
+        DisplayName = "Ignite",
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.Played
         },
         EffectTarget = new ShapeTargeting
         {
+            Shape = GridSelection.Steps(GridDirection.All, 1)
+        },
+        Effects = new List<AbilityEffect>
+        {
+            new DamageEffect
+            {
+                Relation = Occupant.Occupied & ~Occupant.Self,
+                Amount = 1
+            }
+        }
+    };
+
+    public static readonly AbilityConfig FireMageMove = new()
+    {
+        Id = "FireMageMove",
+        DisplayName = "Firebreath",
+        Trigger = new Trigger
+        {
+            On = GameEvent.Moved
+        },
+        EffectTarget = new ShapeTargeting
+        {
+            IsWave = true,
             Shape = new GridSelection
             {
                 MinDistance = 1,
@@ -63,52 +85,10 @@ public static partial class NewAbilityConfigs
         }
     };
 
-    public static readonly AbilityConfig FireMageMove = new()
-    {
-        Id = "FireMageMove",
-        DisplayName = "Fireball",
-        Cooldown = 1,
-        Description = "1. Target lowest-HP enemy in range.\n2. Deal {Damage} damage in area around target.",
-        Trigger = new Trigger
-        {
-            On = GameEvent.Moved
-        },
-        Steps = new List<EffectStep>
-        {
-            new EffectStep
-            {
-                Target = new SeekTargeting
-                {
-                    Range = GridSelection.Steps(GridDirection.Orthogonal, 2),
-                    Filter = Occupant.Hostile,
-                    Rule = SeekTargeting.SeekRule.LowestHealth
-                }
-            },
-            new EffectStep
-            {
-                FromPrevious = true,
-                Target = new ShapeTargeting
-                {
-                    Shape = GridSelection.Steps(GridDirection.All, 1, minDistance: 0),
-                    ApplyRangeBonus = false
-                },
-                Effects = new List<AbilityEffect>
-                {
-                    new DamageEffect
-                    {
-                        Relation = Occupant.Occupied & ~Occupant.Self,
-                        Amount = 2
-                    }
-                }
-            }
-        }
-    };
-
     public static readonly AbilityConfig FireMagePassive = new()
     {
         Id = "FireMagePassive",
         DisplayName = "Blaze",
-        Description = "While below starting health, gain +1 Range.",
         Auras = new List<StatusAura>
         {
             new StatusAura

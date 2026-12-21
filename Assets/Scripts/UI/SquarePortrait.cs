@@ -24,6 +24,7 @@ public class SquarePortrait : LoggableBehaviour
     [SerializeField] private Image _portrait;
     [SerializeField] private Image _border;
     [SerializeField] private Health _health;
+    [SerializeField] private bool _useHealthPips = true;
     [FormerlySerializedAs("_topCounter")] [SerializeField] private Counter _counter;
     [SerializeField] private GameObject _cooldown;
     [SerializeField] private TMP_Text _cooldownText;
@@ -32,6 +33,31 @@ public class SquarePortrait : LoggableBehaviour
     public RectTransform Visual => _visual;
     public Health Health => _health;
     public Image Image => _portrait;
+
+    public bool UseHealthPips
+    {
+        get => _useHealthPips;
+        set
+        {
+            if (_useHealthPips == value) return;
+            _useHealthPips = value;
+            ApplyHealthStyle();
+        }
+    }
+
+    private void Awake() => ApplyHealthStyle();
+
+    private void OnValidate()
+    {
+        if (Application.isPlaying) ApplyHealthStyle();
+    }
+
+    private void ApplyHealthStyle()
+    {
+        if (_health == null) return;
+        _health.SetUsePips(_useHealthPips);
+        _health.SetAlignPipsLeft(true);
+    }
 
     public Rect TooltipAnchor
     {
@@ -102,7 +128,11 @@ public class SquarePortrait : LoggableBehaviour
 
     public void SetImageColor(Color color) => _portrait.color = color;
 
-    public void SetHealthVisible(bool visible) => _health.gameObject.SetActive(Shows(PortraitElements.Health) && visible);
+    public void SetHealthVisible(bool visible)
+    {
+        ApplyHealthStyle();
+        _health.gameObject.SetActive(Shows(PortraitElements.Health) && visible);
+    }
 
     public void SetCost(int? cost) => SetBadge(_counter, PortraitElements.Cost, CounterStyle.Cost, cost);
 

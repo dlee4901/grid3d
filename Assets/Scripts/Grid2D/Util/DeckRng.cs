@@ -7,16 +7,18 @@ public readonly struct PendingDraw : IEquatable<PendingDraw>
 {
     public int Player { get; }
     public int Count { get; }
+    public bool OpeningHandOnly { get; }
 
-    public PendingDraw(int player, int count)
+    public PendingDraw(int player, int count, bool openingHandOnly = false)
     {
         Player = player;
         Count = count;
+        OpeningHandOnly = openingHandOnly;
     }
 
     public bool Equals(PendingDraw other)
     {
-        return Player == other.Player && Count == other.Count;
+        return Player == other.Player && Count == other.Count && OpeningHandOnly == other.OpeningHandOnly;
     }
 
     public override bool Equals(object obj)
@@ -26,7 +28,7 @@ public readonly struct PendingDraw : IEquatable<PendingDraw>
 
     public override int GetHashCode()
     {
-        return HashCode.Combine(Player, Count);
+        return HashCode.Combine(Player, Count, OpeningHandOnly);
     }
 
     public static bool operator ==(PendingDraw left, PendingDraw right) => left.Equals(right);
@@ -131,7 +133,7 @@ public static class DeckRng
         }
     }
 
-    public static void ShuffleHand(List<string> reserves, List<string> hand, byte[] seed)
+    public static void RefreshHand(List<string> reserves, List<string> hand, byte[] seed)
     {
         var drawCount = hand.Count;
         if (drawCount <= 0 || reserves.Count <= 0) return;
@@ -151,6 +153,40 @@ public static class DeckRng
         }
 
         Draw(reserves, hand, drawCount, seed);
+        for (var i = 0; i < setAside.Count; i++) reserves.Add(setAside[i]);
+        SortCanonical(reserves);
+    }
+
+    public static void Mulligan(List<string> reserves, List<string> hand, IReadOnlyList<int> handIndices, byte[] seed)
+    {
+        if (handIndices == null || handIndices.Count == 0 || hand.Count == 0 || reserves.Count == 0) return;
+
+        var sorted = new List<int>(handIndices.Count);
+        for (var i = 0; i < handIndices.Count; i++) sorted.Add(handIndices[i]);
+        sorted.Sort();
+
+        var setAside = new List<string>(sorted.Count);
+        for (var i = sorted.Count - 1; i >= 0; i--)
+        {
+            var idx = sorted[i];
+            setAside.Add(hand[idx]);
+            hand.RemoveAt(idx);
+        }
+
+        var replaceCount = setAside.Count;
+        if (reserves.Count < replaceCount)
+        {
+            for (var i = 0; i < reserves.Count; i++) hand.Add(reserves[i]);
+            var drawnFromReserves = reserves.Count;
+            reserves.Clear();
+            for (var i = 0; i < setAside.Count; i++) reserves.Add(setAside[i]);
+            SortCanonical(reserves);
+            var remaining = replaceCount - drawnFromReserves;
+            Draw(reserves, hand, remaining, seed);
+            return;
+        }
+
+        Draw(reserves, hand, replaceCount, seed);
         for (var i = 0; i < setAside.Count; i++) reserves.Add(setAside[i]);
         SortCanonical(reserves);
     }

@@ -9,6 +9,20 @@ public sealed class DamageEffect : AbilityEffect
 
     public override bool TryGetValueRange(GridState state, out int min, out int max) => Amount.TryGetRange(out min, out max);
 
+    public override string DescribeClause(bool compact, string formattedValue)
+    {
+        if (string.IsNullOrEmpty(formattedValue)) return null;
+        if (Repeat > 1)
+        {
+            return compact
+                ? $"{formattedValue}×{Repeat} [damage]"
+                : $"Deal {formattedValue} [damage] {Repeat} times.";
+        }
+        return compact
+            ? $"{formattedValue} [damage]"
+            : $"Deal {formattedValue} [damage].";
+    }
+
     private static bool FromAbility(in EffectContext ctx)
     {
         if (ctx.Ability != null) return true;

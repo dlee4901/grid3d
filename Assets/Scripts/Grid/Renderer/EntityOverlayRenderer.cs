@@ -60,12 +60,23 @@ public sealed class EntityOverlayRenderer
         _overlayCanvas = null;
     }
 
+    private const float PipDomeBaseOffset = 0.24f;
+    private const float PipTopDownBaseOffset = 0.36f;
+    private const float PipSteepnessMin = 0.5f;
+    private const float PipTileHalfWidth = 0.44f;
+    private const float PipIdleAlpha = 0.75f;
+
     public void ProjectCounter(Camera renderingCamera, Health counter, Vector3 modelPosition, float modelHeight, float pulse)
     {
         if (!counter.gameObject.activeSelf) return;
+        var counterTransform = (RectTransform)counter.transform;
+        if (counter.ShowingPips)
+        {
+            ProjectPipsAtBase(renderingCamera, counter, counterTransform, modelPosition, pulse);
+            return;
+        }
         var world = modelPosition + Vector3.up * (modelHeight + _overlayHeight);
         var screen = renderingCamera.WorldToScreenPoint(world);
-        var counterTransform = (RectTransform)counter.transform;
         if (screen.z <= 0f)
         {
             counterTransform.localScale = Vector3.zero;
@@ -77,6 +88,38 @@ public sealed class EntityOverlayRenderer
         counterTransform.localScale = Vector3.one * Mathf.Clamp(_referenceDistance / screen.z, _minScale, 1f);
         counter.SetPulse(counter.Change != 0 ? pulse : 0f);
         counter.SetAlpha(counter.Change != 0 ? 1f : 0.5f);
+    }
+
+    private void ProjectPipsAtBase(Camera renderingCamera, Health counter, RectTransform counterTransform, Vector3 modelPosition, float pulse)
+    {
+        var boardUp = Vector3.ProjectOnPlane(renderingCamera.transform.up, Vector3.up);
+        if (boardUp.sqrMagnitude < 0.0001f) boardUp = Vector3.ProjectOnPlane(renderingCamera.transform.forward, Vector3.up);
+        boardUp.Normalize();
+        var steepness = Mathf.Abs(Vector3.Dot((modelPosition - renderingCamera.transform.position).normalized, Vector3.down));
+        var topDownFactor = Mathf.InverseLerp(PipSteepnessMin, 1f, steepness);
+        var baseOffset = Mathf.Lerp(PipDomeBaseOffset, PipTopDownBaseOffset, topDownFactor);
+        var world = modelPosition - boardUp * baseOffset;
+        var screen = renderingCamera.WorldToScreenPoint(world);
+        if (screen.z <= 0f)
+        {
+            counterTransform.localScale = Vector3.zero;
+            return;
+        }
+        var scale = Mathf.Clamp(_referenceDistance / screen.z, _minScale, 1f);
+        var leftScreen = renderingCamera.WorldToScreenPoint(world - renderingCamera.transform.right * PipTileHalfWidth);
+        var rightScreen = renderingCamera.WorldToScreenPoint(world + renderingCamera.transform.right * PipTileHalfWidth);
+        var tileScreenWidth = Mathf.Abs(rightScreen.x - leftScreen.x);
+        var canvasScale = _overlayCanvas != null && _overlayCanvas.scaleFactor > 0f ? _overlayCanvas.scaleFactor : 1f;
+        var pipScreenWidth = counter.PipRowWidth * canvasScale;
+        if (pipScreenWidth > 0f && tileScreenWidth > 0f)
+        {
+            scale = Mathf.Min(scale, tileScreenWidth / pipScreenWidth);
+        }
+        counterTransform.pivot = new Vector2(0.5f, 0.5f);
+        counterTransform.position = new Vector3(screen.x, screen.y, 0f);
+        counterTransform.localScale = Vector3.one * scale;
+        counter.SetPulse(counter.Change != 0 ? pulse : 0f);
+        counter.SetAlpha(counter.Change != 0 ? 1f : PipIdleAlpha);
     }
 
     public static void ApplyCounterVisibility(

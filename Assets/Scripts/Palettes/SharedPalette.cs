@@ -6,7 +6,7 @@ public class SharedPalette : ScriptableObject
 {
     [Header("Team Ownership Colors")]
     [SerializeField] private Color _ally = new(48f / 255f, 144f / 255f, 1f, 1f);
-    [SerializeField] private Color _neutral = new(176f / 255f, 96f / 255f, 1f, 1f);
+    [SerializeField] private Color _neutral = new(128f / 255f, 128f / 255f, 128f / 255f, 1f);
     [SerializeField] private Color _enemy = new(230f / 255f, 50f / 255f, 60f / 255f, 1f);
 
     [Header("Objective Colors")]

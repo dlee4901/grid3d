@@ -38,7 +38,11 @@ public class InteractableUI : LoggableBehaviour, IPointerEnterHandler, IPointerE
 
     private void Start()
     {
-        _frame = GetComponentInChildren<ButtonFrame>(true);
+        var frame = GetComponentInChildren<ButtonFrame>(true);
+        if (frame != null && frame.GetComponentInParent<InteractableUI>(true) == this)
+        {
+            _frame = frame;
+        }
         _baseScale = transform.localScale;
         _started = true;
         ApplyVisual();

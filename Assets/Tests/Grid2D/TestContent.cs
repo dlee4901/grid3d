@@ -47,7 +47,7 @@ public class TestContent
 
     public static readonly CountingEffect Counter = new();
     public static readonly CountingEffect AllyCounter = new() { Relation = Occupant.Ally };
-    public static readonly CountingEffect NotSelfCounter = new() { Relation = Occupant.Units & ~Occupant.Self };
+    public static readonly CountingEffect NotSelfCounter = new() { Relation = Occupant.Occupied & ~Occupant.Self };
 
     public static void ResetCounters()
     {
@@ -92,7 +92,7 @@ public class TestContent
             Id = Explode,
             Trigger = new Trigger { On = GameEvent.Died },
             Area = GridSelection.Steps(GridDirection.Orthogonal, 1),
-            Effects = new List<AbilityEffect> { new DamageEffect { Relation = Occupant.Units, Amount = 2 } }
+            Effects = new List<AbilityEffect> { new DamageEffect { Relation = Occupant.Occupied, Amount = 2 } }
         });
         Register(new AbilityConfig
         {
@@ -100,7 +100,7 @@ public class TestContent
             Trigger = new Trigger
             {
                 On = GameEvent.Died,
-                Subject = Occupant.Units & ~Occupant.Self,
+                Subject = Occupant.Occupied & ~Occupant.Self,
                 Range = GridSelection.Steps(GridDirection.Orthogonal, 3)
             },
             Effects = new List<AbilityEffect> { new StatusEffect { Relation = Occupant.Self, Status = "Strength", Amount = 1 } }
@@ -171,8 +171,8 @@ public class TestContent
             },
             Effects = new List<AbilityEffect>
             {
-                new CooldownEffect { Relation = Occupant.Units & ~Occupant.Self, Turns = 2, When = Var.Distance >= 2 },
-                new DamageEffect { Relation = Occupant.Units & ~Occupant.Self, Amount = Value.If(Var.Distance <= 1, 5, 3) }
+                new CooldownEffect { Relation = Occupant.Occupied & ~Occupant.Self, Turns = 2, When = Var.Distance >= 2 },
+                new DamageEffect { Relation = Occupant.Occupied & ~Occupant.Self, Amount = Value.If(Var.Distance <= 1, 5, 3) }
             }
         });
         RegisterUnit(new AbilityConfig { Id = Tough, Targeting = SelfOnly(), Effects = Idle() }, health: 10);
@@ -285,7 +285,7 @@ public class TestContent
             {
                 new DamageEffect
                 {
-                    Relation = Occupant.Units & ~Occupant.Self,
+                    Relation = Occupant.Occupied & ~Occupant.Self,
                     Amount = 3,
                     When = Is.FirstInLine
                 }
@@ -325,7 +325,7 @@ public class TestContent
     private static PositionTargeting DistinctPair() => new()
     {
         Targets = 2,
-        SelectableArea = GridSelection.Steps(GridDirection.All, 4, minDistance: 0, selectable: Occupant.Units)
+        SelectableArea = GridSelection.Steps(GridDirection.All, 4, minDistance: 0, selectable: Occupant.Occupied)
     };
 
     private static void RegisterCostlyUnit()

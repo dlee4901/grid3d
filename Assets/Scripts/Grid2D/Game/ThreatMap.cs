@@ -74,7 +74,6 @@ public static class ThreatMap
 
             if (onMove.Count == 0) return;
             if (StatusComponent.IsMoveLocked(_unit)) return;
-            if (_state.IsInWater(_unit)) return;
 
             var origin = new GridSource(_state, _unit.Position, _unit);
             var unitFlying = _state.IsFlying(_unit);
@@ -87,12 +86,10 @@ public static class ThreatMap
                 }
                 var teleport = IsTeleportMove(move);
                 var moveFlying = unitFlying || IsFlyingMove(move);
-                var ignoresWater = moveFlying || _state.IgnoresWater(_unit);
                 var selectable = move.Targeting.GetSelectableSteps(origin);
                 foreach (var target in AllPositions(selectable))
                 {
                     if (!_state.IsTraversable(target, moveFlying)) continue;
-                    if (!ignoresWater && _state.IsWater(target)) continue;
                     var distance = selectable.GetShortestDistance(target);
                     foreach (var facing in ArrivalFacings(selectable, target, teleport))
                     {

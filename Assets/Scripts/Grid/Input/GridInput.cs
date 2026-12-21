@@ -10,6 +10,7 @@ public class GridInput : LoggableBehaviour
     private Camera _camera;
     private GridState _state;
     private InputAction _selectAction;
+    private float _groundLevel;
     private bool _initialized;
 
     private bool _isLocked;
@@ -31,15 +32,13 @@ public class GridInput : LoggableBehaviour
     public event Action OnCancelClicked;
     public event Action OnReleasedOffGrid;
 
-    // public event Action<bool> OnLockChanged;
-    // public bool IsLocked => _isLocked;
-
-    public void Init(Grid grid, Camera camera, GridState state, InputAction selectAction)
+    public void Init(Grid grid, Camera camera, GridState state, InputAction selectAction, float groundLevel = 0f)
     {
         _grid = grid;
         _camera = camera;
         _state = state;
         _selectAction = selectAction;
+        _groundLevel = groundLevel;
         _initialized = true;
     }
 
@@ -83,8 +82,27 @@ public class GridInput : LoggableBehaviour
 
     private GridSource? PointerCell()
     {
+        if (TryPointerCellAtGroundLevel(out var projected)) return projected;
         UnityUtil.GetMouseWorldPosition(_camera, out var worldPos, out var error);
         if (error) return null;
+        return CellAtWorldPosition(worldPos);
+    }
+
+    private bool TryPointerCellAtGroundLevel(out GridSource cell)
+    {
+        cell = default;
+        if (_camera == null || Mouse.current == null) return false;
+        var ray = _camera.ScreenPointToRay(Mouse.current.position.ReadValue());
+        var topPlane = new Plane(Vector3.up, new Vector3(0f, _groundLevel, 0f));
+        if (!topPlane.Raycast(ray, out var enter) || enter <= 0f) return false;
+        var resolved = CellAtWorldPosition(ray.GetPoint(enter));
+        if (!resolved.HasValue) return false;
+        cell = resolved.Value;
+        return true;
+    }
+
+    private GridSource? CellAtWorldPosition(Vector3 worldPos)
+    {
         var cell = _grid.WorldToCell(worldPos);
         var gridPosition = new GridPosition(_state, (cell.x, cell.y));
         if (!gridPosition.IsValid()) return null;

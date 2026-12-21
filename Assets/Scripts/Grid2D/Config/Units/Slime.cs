@@ -6,11 +6,12 @@ public static partial class NewUnitConfigs
     {
         Id = "Slime",
         DisplayName = "Slime",
-        Cost = 1,
+        Cost = 0,
         Health = 2,
         Abilities = new List<string>
         {
-            "MoveOrthogonal2"
+            "March",
+            "Bite"
         }
     };
 }

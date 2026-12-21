@@ -8,6 +8,13 @@ public sealed class StatusEffect : AbilityEffect
 
     public override bool TryGetValueRange(GridState state, out int min, out int max) => Amount.TryGetRange(out min, out max);
 
+    public override string DescribeClause(bool compact, string formattedValue)
+    {
+        if (string.IsNullOrEmpty(formattedValue)) return null;
+        if (compact) return formattedValue;
+        return OnCaster ? $"Gain {formattedValue}." : $"Apply {formattedValue}.";
+    }
+
     internal override void Apply(in EffectContext ctx)
     {
         var recipient = OnCaster ? ctx.Source : ctx.Target;

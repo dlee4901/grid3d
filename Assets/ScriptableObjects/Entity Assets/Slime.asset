@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EntityAssets
   <Id>k__BackingField: Slime
   Model3D: {fileID: 8406972995845697189, guid: 614f2d7d73a894026ad6cd2cb98063f1, type: 3}
-  Model2D: {fileID: 21300000, guid: f72cc20190fe4357b239a2713aa92ba2, type: 3}
+  Model2D: {fileID: 21300000, guid: 01e4a7dbf631b42ac802ea74ed325d79, type: 3}

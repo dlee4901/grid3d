@@ -22,6 +22,14 @@ SLOW [counter] - costs COUNTER more to move through square
 
 ##########################################
 
+DECK
+
+DRAW
+
+
+
+##########################################
+
 TERRAIN
 PLAIN - default square with no effect
 WATER - stops movement and on move triggers
