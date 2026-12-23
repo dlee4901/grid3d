@@ -43,6 +43,7 @@ public sealed class GridDefinition : IDisplayNamed
     public int MaxCardCopies { get; init; } = 2;
     public int DeckSize { get; init; }
     public int MaxManaCap { get; init; } = 10;
+    public int MaxHandSize { get; init; } = 10;
     public bool RequireSummonSource { get; init; }
     public int ActiveRosterSize { get; init; } = 3;
     public IReadOnlyList<SeatTransform> SeatTransforms { get; init; }
@@ -99,6 +100,7 @@ public sealed class GridDefinition : IDisplayNamed
             MaxCardCopies = maxCardCopies,
             DeckSize = DeckSize,
             MaxManaCap = maxManaCap,
+            MaxHandSize = MaxHandSize,
             RequireSummonSource = RequireSummonSource,
             ActiveRosterSize = openingHandSize,
             SeatTransforms = SeatTransforms,
@@ -127,6 +129,7 @@ public sealed class GridDefinition : IDisplayNamed
             MaxCardCopies = MaxCardCopies,
             DeckSize = deckSize,
             MaxManaCap = MaxManaCap,
+            MaxHandSize = MaxHandSize,
             RequireSummonSource = RequireSummonSource,
             ActiveRosterSize = ActiveRosterSize,
             SeatTransforms = SeatTransforms,

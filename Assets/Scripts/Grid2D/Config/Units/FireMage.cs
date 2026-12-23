@@ -89,6 +89,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "FireMagePassive",
         DisplayName = "Blaze",
+        Description = "This entity has +1 range.",
         Auras = new List<StatusAura>
         {
             new StatusAura

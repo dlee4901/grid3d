@@ -10,7 +10,7 @@ public static partial class NewUnitConfigs
         Health = 2,
         Abilities = new List<string>
         {
-            "MoveTeleportOrthogonal3",
+            "MoveLinearPhaseOrthogonal3",
             "LightningMageMove"
         }
     };
@@ -18,13 +18,13 @@ public static partial class NewUnitConfigs
 
 public static partial class NewAbilityConfigs
 {
-    private static readonly GridSelection LightningSpreadStart = GridSelection.Steps(GridDirection.Orthogonal, 1);
+    private static readonly GridSelection LightningSpreadStart = GridSelection.Ray(GridDirection.Orthogonal, 1);
 
     public static readonly AbilityConfig LightningMageMove = new()
     {
         Id = "LightningMageMove",
         DisplayName = "Arc Flash",
-        Description = "Deal {Damage} [damage]. Spreads through adjacent units and Water.",
+        Description = "Damage chains to orthogonally adjacent entities and water terrain.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved

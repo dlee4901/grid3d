@@ -14,47 +14,19 @@ public enum TooltipTagKind
     Delay
 }
 
-public enum EffectPillKind
-{
-    Damage,
-    Push,
-    Pull,
-    Status,
-    StatBuff,
-    Summon,
-    Draw,
-    Kill,
-    Bounce,
-    Terrain
-}
-
 public readonly struct TooltipTag
 {
     public string Label { get; }
     public string LinkId { get; }
     public TooltipTagKind Kind { get; }
+    public IReadOnlyList<string> Parameters { get; }
 
-    public TooltipTag(string label, string linkId, TooltipTagKind kind)
+    public TooltipTag(string label, string linkId, TooltipTagKind kind, IReadOnlyList<string> parameters = null)
     {
         Label = label;
         LinkId = linkId;
         Kind = kind;
-    }
-}
-
-public readonly struct TooltipEffectPill
-{
-    public string Label { get; }
-    public string Value { get; }
-    public string LinkId { get; }
-    public EffectPillKind Kind { get; }
-
-    public TooltipEffectPill(string label, string value, string linkId, EffectPillKind kind)
-    {
-        Label = label;
-        Value = value;
-        LinkId = linkId;
-        Kind = kind;
+        Parameters = parameters;
     }
 }
 
@@ -64,18 +36,65 @@ public sealed class TooltipSection
     public string Body;
 }
 
+public enum CardStatBadgeKind
+{
+    Damage,
+    Keyword
+}
+
+public readonly struct CardBadgeParam
+{
+    public string Text { get; }
+    public string ColorHex { get; }
+    public string LinkId { get; }
+
+    public CardBadgeParam(string text, string colorHex, string linkId)
+    {
+        Text = text;
+        ColorHex = colorHex;
+        LinkId = linkId;
+    }
+}
+
+public readonly struct CardStatBadge
+{
+    public CardStatBadgeKind Kind { get; }
+    public string Label { get; }
+    public string Value { get; }
+    public string ColorHex { get; }
+    public string LinkId { get; }
+    public IReadOnlyList<CardBadgeParam> Params { get; }
+
+    public CardStatBadge(
+        CardStatBadgeKind kind,
+        string label,
+        string value,
+        string colorHex,
+        string linkId,
+        IReadOnlyList<CardBadgeParam> parameters = null)
+    {
+        Kind = kind;
+        Label = label;
+        Value = value;
+        ColorHex = colorHex;
+        LinkId = linkId;
+        Params = parameters;
+    }
+}
+
 public sealed class TooltipContent
 {
     public string Title;
     public TooltipTagKind? TitleIcon;
     public int? Cost;
     public bool HideDivider;
+    public string EntityCardUnitId;
     public readonly List<TooltipTag> Tags = new();
-    public readonly List<TooltipEffectPill> EffectPills = new();
     public readonly List<TooltipSection> Sections = new();
     public readonly List<GlyphShape> Shapes = new();
     public string Body;
     public string CardBody;
+    public readonly List<CardStatBadge> CardBadges = new();
     public readonly Dictionary<string, TooltipContent> Links = new();
 }
 
@@ -87,16 +106,13 @@ public static class TooltipText
     private static string KindColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipKind : new Color(160f / 255f, 160f / 255f, 168f / 255f, 1f));
 
     private static string TriggerColor => ColorUtility.ToHtmlStringRGB(UIPalette.Active != null ? UIPalette.Active.TooltipTrigger : new Color(176f / 255f, 216f / 255f, 1f, 1f));
-    private const string OnMoveDescription = "Triggers after this unit finishes a voluntary move. Disabled when ending a move on Water.";
+    private const string OnMoveDescription = "Triggers after this entity finishes a voluntary move.";
     private static readonly Regex StepPrefixRegex = new(@"^\s*\d+\.\s*", RegexOptions.Compiled);
-    private static readonly Regex DealDamageRegex = new(@"\bDeal\s+((?:<[^>]+>)*\d+(?:–\d+)?(?:</[^>]+>)*)\s+damage\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex PushRegex = new(@"\bPush\s+(?:units\s+)?((?:<[^>]+>)*\d+(?:</[^>]+>)*)\s+squares?(?:\s+away)?", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex RedundantAreaRegex = new(
-        @"\s+(?:to\s+all\s+units\s+in\s+(?:area|cone|line|range)|to\s+all\s+surrounding\s+units|to\s+units\s+in\s+area|to\s+all\s+units\s+hit|to\s+first\s+unit\s+hit|to\s+orthogonally\s+adjacent\s+(?:enemies|units)|to\s+the\s+square\s+ahead|to\s+unit\s+ahead|to\s+a\s+square|to\s+a\s+unit|in\s+area\s+around\s+target|on\s+the\s+square\s+ahead|in\s+range)(?=[\.,;\s]|$)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex MultiSpaceRegex = new(@"\s{2,}", RegexOptions.Compiled);
+    private static readonly Regex DealDamageAndRegex = new(@"\bDeal\s+((?:<[^>]+>)*\d+(?:–\d+)?(?:</[^>]+>)*)\s+(?:\[damage\]|damage\b)\s+and\s+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DealDamagePeriodRegex = new(@"\bDeal\s+((?:<[^>]+>)*\d+(?:–\d+)?(?:</[^>]+>)*)\s+(?:\[damage\]|damage\b)\.\s+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DealDamageRegex = new(@"\bDeal\s+((?:<[^>]+>)*\d+(?:–\d+)?(?:</[^>]+>)*)\s+(?:\[damage\]|damage\b)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex PlainTermRegex = new(
-        @"<link=[^>]+>.*?</link>|<[^>]+>|\b(damage|dmg|health|hp|speed|spd|range|rng|push|pull|summon|draw|mana|delay|kill)\b",
+        @"<link=[^>]+>.*?</link>|<[^>]+>|\b(lead|draw|attack|atk|defense|def|speed|spd|range|rng|barrier|shield|silence|stun|root|revive|spread|kill|terraform|plain|water|chasm|damage|dmg|health|hp|push|pull|summon|mana|delay)\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public static TooltipContent ForAbility(Ability ability, GridState state, Entity caster, bool isSpell = false)
@@ -116,7 +132,7 @@ public static class TooltipText
             {
                 Title = $"Delay {config.Windup}",
                 TitleIcon = TooltipTagKind.Delay,
-                Body = $"{Kind("Timing")}\nTelegraphs its area when triggered and fires after {TurnsLabel(config.Windup)}."
+                Body = $"{Kind("Timing")}\nCounts down at start of your turn, triggering when reaching 0."
             };
             content.Tags.Add(new TooltipTag(config.Windup.ToString(), "tm:delay", TooltipTagKind.Delay));
         }
@@ -133,15 +149,14 @@ public static class TooltipText
             content.Tags.Add(new TooltipTag(keyword.ToString(), id, TooltipTagKind.Keyword));
         }
 
-        var panels = TargetingShape.BuildPanels(ability);
+        var panels = TargetingShape.BuildPanels(ability, isSpell);
         for (var i = 0; i < panels.Count; i++)
         {
             content.Shapes.Add(GlyphShape.FromPanel(panels[i]));
         }
 
-        PopulateEffectPills(ability, state, caster, content);
-        content.Body = BuildBody(config, state, caster, content, compact: false);
-        content.CardBody = content.EffectPills.Count > 0 ? "" : BuildBody(config, state, caster, content, compact: true);
+        content.Body = BuildBody(config, state, caster, content, cardStyle: false);
+        content.CardBody = BuildBody(config, state, caster, content, cardStyle: true);
         return content;
     }
 
@@ -151,10 +166,11 @@ public static class TooltipText
         var signed = status.Config.Counter == StatusCounter.Signed;
         if (signed)
         {
-            var countText = status.Count > 0 ? $"+{status.Count}" : status.Count.ToString();
+            var showPlus = status.Config.Id != "Speed";
+            var countText = status.Count > 0 && showPlus ? $"+{status.Count}" : status.Count.ToString();
             content.Title = $"{content.Title} {countText}";
         }
-        else if (status.Count > 0) content.Title = $"{content.Title} {status.Count}";
+        else if (status.Config.Counter != StatusCounter.None && status.Count > 0) content.Title = $"{content.Title} {status.Count}";
         if (status.Config.Param == StatusParam.SourceUid)
         {
             var source = state.GetEntityByUid(status.Param);
@@ -217,12 +233,12 @@ public static class TooltipText
                 lines.Add(string.Join(", ", names));
             }
         }
-        lines.Add(Kind("Hold to inspect"));
         var content = new TooltipContent
         {
             Title = DisplayNames.Of(config),
             Body = string.Join("\n", lines),
-            HideDivider = true
+            HideDivider = true,
+            EntityCardUnitId = config.Id
         };
         if (config.Cost > 0) content.Cost = config.Cost;
         AddEntityTags(config, content);
@@ -287,7 +303,7 @@ public static class TooltipText
     {
         if (ability.Targeting != null)
         {
-            RegisterTrigger("move", "Move", "Action", "Player-targeted movement ability.", TooltipTagKind.Move, content);
+            RegisterTrigger("move", "Move", "Action", "Voluntary movement action.", TooltipTagKind.Move, content);
             AddMoveModifierTags(ability, content);
             return;
         }
@@ -297,10 +313,10 @@ public static class TooltipText
             switch (ability.Trigger.On)
             {
                 case GameEvent.Played:
-                    RegisterTrigger("play", "On Play", "Trigger", "Triggers when this unit is played from hand.", TooltipTagKind.Trigger, content);
+                    RegisterTrigger("play", "On Play", "Trigger", "Triggers when this entity is played from hand.", TooltipTagKind.Trigger, content);
                     return;
                 case GameEvent.Summoned:
-                    RegisterTrigger("summon", "On Summon", "Trigger", "Triggers when this unit is summoned by an ability.", TooltipTagKind.Trigger, content);
+                    RegisterTrigger("summon", "On Summon", "Trigger", "Triggers when this entity is summoned by an ability.", TooltipTagKind.Trigger, content);
                     return;
                 case GameEvent.Moved:
                     RegisterTrigger("moved", "On Move", "Trigger", OnMoveDescription, TooltipTagKind.Trigger, content);
@@ -312,13 +328,13 @@ public static class TooltipText
                     RegisterTrigger("turnend", "At Turn End", "Trigger", "Triggers at the end of your turn in priority order.", TooltipTagKind.Trigger, content);
                     return;
                 case GameEvent.Died:
-                    RegisterTrigger("death", "On Death", "Trigger", "Triggers when this unit dies.", TooltipTagKind.Trigger, content);
+                    RegisterTrigger("death", "On Death", "Trigger", "Triggers when this entity dies.", TooltipTagKind.Trigger, content);
                     return;
                 case GameEvent.DamageTaken:
-                    RegisterTrigger("damaged", "When Damaged", "Trigger", "Triggers when this unit takes damage.", TooltipTagKind.Trigger, content);
+                    RegisterTrigger("damaged", "When Damaged", "Trigger", "Triggers when this entity takes damage.", TooltipTagKind.Trigger, content);
                     return;
                 case GameEvent.DamageDealt:
-                    RegisterTrigger("hit", "On Hit", "Trigger", "Triggers when this unit deals damage.", TooltipTagKind.Trigger, content);
+                    RegisterTrigger("hit", "On Hit", "Trigger", "Triggers when this entity deals damage.", TooltipTagKind.Trigger, content);
                     return;
                 case GameEvent.GameStart:
                     RegisterTrigger("gamestart", "At Game Start", "Trigger", "Triggers at the start of the match.", TooltipTagKind.Trigger, content);
@@ -333,7 +349,7 @@ public static class TooltipText
                 if (reaction.Trigger == null) continue;
                 if (reaction.Trigger.On == GameEvent.Died && reaction.Trigger.Subject != Occupant.Self)
                 {
-                    RegisterTrigger("kill", "On Kill", "Trigger", "Triggers when this unit kills another unit.", TooltipTagKind.Trigger, content);
+                    RegisterTrigger("kill", "On Kill", "Trigger", "Triggers when this entity kills another entity.", TooltipTagKind.Trigger, content);
                     return;
                 }
             }
@@ -345,15 +361,19 @@ public static class TooltipText
             {
                 if (ReferenceEquals(ability.Config.Auras[i].When, Is.SourceDamaged))
                 {
-                    RegisterTrigger("damaged_state", "When Damaged", "Condition", "Active while this unit is below its starting Health.", TooltipTagKind.State, content);
+                    RegisterTrigger("damaged_state", "If Damaged", "Condition", "Active while this entity is below its starting Health.", TooltipTagKind.State, content);
                     return;
                 }
             }
         }
 
-        if (isSpell) return;
+        if (isSpell)
+        {
+            RegisterTrigger("play", "On Play", "Trigger", "Triggers when this spell is played from hand.", TooltipTagKind.Trigger, content);
+            return;
+        }
 
-        RegisterTrigger("passive", "Passive", "Trigger", "Always active while this unit is on the board.", TooltipTagKind.Passive, content);
+        RegisterTrigger("passive", "Passive", "Trigger", "Always active while this entity is on the board.", TooltipTagKind.Passive, content);
     }
 
     private static void AddMoveModifierTags(Ability ability, TooltipContent content)
@@ -378,19 +398,19 @@ public static class TooltipText
 
         if (traversal != null && traversal.Linear)
         {
-            RegisterMoveModifier("linear", "Linear", "Must move in a straight line without turning.", content);
+            RegisterMoveModifier("straight", "Straight", "Cannot turn while moving.", content);
         }
         if (teleport)
         {
-            RegisterMoveModifier("teleport", "Teleport", "Jumps directly to an open tile in range.", content);
+            RegisterMoveModifier("teleport", "Teleport", "Can move through entities. Ignore terrain while moving.", content);
         }
         else if (flying)
         {
-            RegisterMoveModifier("fly", "Fly", "Ignores units and terrain while moving.", content);
+            RegisterMoveModifier("fly", "Fly", "Can move through entities. Ignore terrain while moving.", content);
         }
         else if (traversal != null && (traversal.Passthrough & Occupant.Occupied) != 0)
         {
-            RegisterMoveModifier("phase", "Phase", "Can pass through units while moving.", content);
+            RegisterMoveModifier("pass", "Pass", "Can move through entities.", content);
         }
     }
 
@@ -417,7 +437,7 @@ public static class TooltipText
 
         if (target is SeekTargeting seek)
         {
-            RegisterTargeting("seek", "Seek", DescribeSeek(seek), content);
+            RegisterTargeting("seek", "Seek", DescribeSeek(seek), content, SeekParameters(seek));
             return;
         }
 
@@ -426,8 +446,8 @@ public static class TooltipText
             if (shape.MaxHits > 0)
             {
                 var desc = shape.MaxHits == 1
-                    ? "Travels in a line and hits the first unit in its path."
-                    : $"Travels in a line and hits up to {shape.MaxHits} units in its path.";
+                    ? "Travels in a line and hits the first entity in its path."
+                    : $"Travels in a line and hits up to {shape.MaxHits} entities in its path.";
                 RegisterTargeting("projectile", "Projectile", desc, content);
                 return;
             }
@@ -444,7 +464,7 @@ public static class TooltipText
             {
                 if (ability.Effects[i] is BoulderEffect)
                 {
-                    RegisterTargeting("projectile", "Projectile", "Rolls forward and hits the first unit in its path.", content);
+                    RegisterTargeting("projectile", "Projectile", "Rolls forward and hits the first entity in its path.", content);
                     return;
                 }
                 if (ability.Effects[i] is TreeFallEffect)
@@ -454,6 +474,27 @@ public static class TooltipText
                 }
             }
         }
+    }
+
+    private static string[] SeekParameters(SeekTargeting seek)
+    {
+        var parameters = new List<string>(2);
+        var rule = seek.Rule switch
+        {
+            SeekTargeting.SeekRule.LowestHealth => "Lowest",
+            SeekTargeting.SeekRule.HighestHealth => "Highest",
+            SeekTargeting.SeekRule.Closest => "Closest",
+            SeekTargeting.SeekRule.Farthest => "Farthest",
+            _ => null
+        };
+        if (!string.IsNullOrEmpty(rule)) parameters.Add(rule);
+
+        var hasEnemy = (seek.Filter & Occupant.Enemy) != 0;
+        var hasAlly = (seek.Filter & Occupant.Ally) != 0;
+        if (hasEnemy && !hasAlly) parameters.Add("Enemy");
+        else if (hasAlly && !hasEnemy) parameters.Add("Ally");
+
+        return parameters.Count > 0 ? parameters.ToArray() : null;
     }
 
     private static string DescribeSeek(SeekTargeting seek)
@@ -466,11 +507,13 @@ public static class TooltipText
             SeekTargeting.SeekRule.Farthest => "farthest",
             _ => "matching"
         };
-        var who = (seek.Filter & Occupant.Enemy) != 0 ? "enemy" : (seek.Filter & Occupant.Ally) != 0 ? "ally" : "unit";
+        var hasEnemy = (seek.Filter & Occupant.Enemy) != 0;
+        var hasAlly = (seek.Filter & Occupant.Ally) != 0;
+        var who = hasEnemy && !hasAlly ? "enemy" : hasAlly && !hasEnemy ? "ally" : "entity";
         return $"Automatically targets the {rule} {who} in range.";
     }
 
-    private static void RegisterTargeting(string key, string label, string description, TooltipContent content)
+    private static void RegisterTargeting(string key, string label, string description, TooltipContent content, IReadOnlyList<string> parameters = null)
     {
         var id = $"tgt:{key}";
         content.Links[id] = new TooltipContent
@@ -478,7 +521,7 @@ public static class TooltipText
             Title = label,
             Body = $"{Kind("Targeting")}\n{description}"
         };
-        content.Tags.Add(new TooltipTag(label, id, TooltipTagKind.Targeting));
+        content.Tags.Add(new TooltipTag(label, id, TooltipTagKind.Targeting, parameters));
     }
 
     private static void RegisterTrigger(string key, string label, string kind, string description, TooltipTagKind tagKind, TooltipContent content)
@@ -512,165 +555,19 @@ public static class TooltipText
 
     private static string Body(EffectConfig config, GridState state, Entity caster, TooltipContent content)
     {
-        return BuildBody(config, state, caster, content, compact: false);
+        return BuildBody(config, state, caster, content, cardStyle: false);
     }
 
-    private static void PopulateEffectPills(Ability ability, GridState state, Entity caster, TooltipContent content)
-    {
-        if (ability == null || ability.Targeting != null) return;
-        var config = ability.Config;
-        if (config == null || !string.IsNullOrEmpty(config.Description)) return;
-
-        var pills = new List<TooltipEffectPill>();
-        var allSupported = true;
-        if (config.Effects is { Count: > 0 })
-        {
-            allSupported = TryCollectEffectPills(config.Effects, state, caster, content, pills);
-        }
-        else if (config.Steps is { Count: > 0 })
-        {
-            for (var i = 0; i < config.Steps.Count; i++)
-            {
-                if (!TryCollectEffectPills(config.Steps[i].Effects, state, caster, content, pills))
-                {
-                    allSupported = false;
-                    break;
-                }
-            }
-        }
-        else if (config.Auras is { Count: > 0 })
-        {
-            for (var i = 0; i < config.Auras.Count; i++)
-            {
-                var aura = config.Auras[i];
-                if (aura.EffectTarget != null || string.IsNullOrEmpty(aura.Status) || aura.Amount == null || !aura.Amount.TryGetConstant(out var amount))
-                {
-                    allSupported = false;
-                    break;
-                }
-                var signed = amount > 0 ? $"+{amount}" : amount.ToString();
-                var label = aura.Status.ToUpperInvariant();
-                string linkId = null;
-                if (GameTerms.TryParse(aura.Status, out var termInfo))
-                {
-                    linkId = EnsureTermLink(termInfo, content);
-                    label = termInfo.FullLabel.ToUpperInvariant();
-                }
-                else if (IdRegistry<StatusConfig>.TryGet(aura.Status, out var statusConfig))
-                {
-                    linkId = $"st:{statusConfig.Id}";
-                    content.Links[linkId] = ForStatusConfig(statusConfig, state);
-                    label = DisplayNames.Of(statusConfig).ToUpperInvariant();
-                }
-                pills.Add(new TooltipEffectPill(label, signed, linkId, EffectPillKind.StatBuff));
-            }
-        }
-
-        if (allSupported && pills.Count > 0)
-        {
-            content.EffectPills.AddRange(pills);
-        }
-    }
-
-    private static bool TryCollectEffectPills(List<AbilityEffect> effects, GridState state, Entity caster, TooltipContent content, List<TooltipEffectPill> pills)
-    {
-        if (effects == null || effects.Count == 0) return true;
-        for (var i = 0; i < effects.Count; i++)
-        {
-            var effect = effects[i];
-            if (effect is DamageEffect damage)
-            {
-                if (!damage.TryGetValueRange(state, out var min, out var max)) return false;
-                var val = min == max ? min.ToString() : $"{min}–{max}";
-                if (damage.Repeat > 1) val = $"{val}×{damage.Repeat}";
-                var linkId = EnsureTermLink(GameTerms.Get(GameTerm.Damage), content);
-                pills.Add(new TooltipEffectPill("DMG", val, linkId, EffectPillKind.Damage));
-                continue;
-            }
-            if (effect is PushEffect push)
-            {
-                if (!push.TryGetValueRange(state, out var min, out var max)) return false;
-                var val = min == max ? min.ToString() : $"{min}–{max}";
-                var term = push.Pull ? GameTerm.Pull : GameTerm.Push;
-                var linkId = EnsureTermLink(GameTerms.Get(term), content);
-                pills.Add(new TooltipEffectPill(push.Pull ? "PULL" : "PUSH", val, linkId, push.Pull ? EffectPillKind.Pull : EffectPillKind.Push));
-                continue;
-            }
-            if (effect is StatusEffect status)
-            {
-                if (!status.TryGetValueRange(state, out var min, out var max)) return false;
-                var val = min == 0 && max == 0 ? null : (min == max ? min.ToString() : $"{min}–{max}");
-                var label = status.Status?.ToUpperInvariant() ?? "STATUS";
-                string linkId = null;
-                if (IdRegistry<StatusConfig>.TryGet(status.Status, out var statusConfig))
-                {
-                    linkId = $"st:{statusConfig.Id}";
-                    content.Links[linkId] = ForStatusConfig(statusConfig, state);
-                    label = DisplayNames.Of(statusConfig).ToUpperInvariant();
-                }
-                pills.Add(new TooltipEffectPill(label, val, linkId, EffectPillKind.Status));
-                continue;
-            }
-            if (effect is DrawEffect draw)
-            {
-                if (!draw.TryGetValueRange(state, out var min, out var max)) return false;
-                var val = min == max ? min.ToString() : $"{min}–{max}";
-                var linkId = EnsureTermLink(GameTerms.Get(GameTerm.Draw), content);
-                pills.Add(new TooltipEffectPill("DRAW", val, linkId, EffectPillKind.Draw));
-                continue;
-            }
-            if (effect is KillEffect)
-            {
-                var linkId = EnsureTermLink(GameTerms.Get(GameTerm.Kill), content);
-                pills.Add(new TooltipEffectPill("KILL", null, linkId, EffectPillKind.Kill));
-                continue;
-            }
-            if (effect is ReturnToHandEffect)
-            {
-                var linkId = EnsureTermLink(GameTerms.Get(GameTerm.Bounce), content);
-                pills.Add(new TooltipEffectPill("BOUNCE", null, linkId, EffectPillKind.Bounce));
-                continue;
-            }
-            if (effect is SpawnEffect spawn && !string.IsNullOrEmpty(spawn.Unit) && IdRegistry<EntityConfig>.TryGet(spawn.Unit, out var unitConfig))
-            {
-                var linkId = $"unit:{unitConfig.Id}";
-                content.Links[linkId] = ForEntityConfig(unitConfig);
-                pills.Add(new TooltipEffectPill("SUMMON", DisplayNames.Of(unitConfig), linkId, EffectPillKind.Summon));
-                continue;
-            }
-            if (effect is SetTerrainEffect terrain)
-            {
-                var terrainName = Humanize(terrain.Terrain.ToString());
-                var linkId = $"terrain:{terrain.Terrain}";
-                content.Links[linkId] = ForTerrain(terrain.Terrain, state);
-                pills.Add(new TooltipEffectPill("TILE", terrainName, linkId, EffectPillKind.Terrain));
-                continue;
-            }
-            return false;
-        }
-        return true;
-    }
-
-    private static string EnsureTermLink(GameTermInfo info, TooltipContent content)
-    {
-        var id = $"term:{info.Key}";
-        if (!content.Links.ContainsKey(id))
-        {
-            content.Links[id] = ForTerm(info);
-        }
-        return id;
-    }
-
-    private static string BuildBody(EffectConfig config, GridState state, Entity caster, TooltipContent content, bool compact)
+    private static string BuildBody(EffectConfig config, GridState state, Entity caster, TooltipContent content, bool cardStyle)
     {
         if (config == null) return "";
         string raw;
         if (string.IsNullOrEmpty(config.Description))
         {
-            raw = AutoDescribeEffects(config, state, caster, content, compact);
+            raw = AutoDescribeEffects(config, state, caster, content, cardStyle);
             if (string.IsNullOrEmpty(raw) && config is AbilityConfig abilityConfig && abilityConfig.Auras is { Count: > 0 })
             {
-                raw = AutoDescribeAuras(abilityConfig.Auras);
+                raw = AutoDescribeAuras(abilityConfig.Auras, state, content, cardStyle);
             }
         }
         else
@@ -680,37 +577,281 @@ public static class TooltipText
                 if (!Descriptions.TryGetEffect(config, token, out var effect)) return $"{{{token}}}";
                 return FormatEffectValue(effect, token, state, caster, content) ?? $"{{{token}}}";
             });
-            if (compact) raw = CompressLegacyCardDescription(raw);
+            if (cardStyle)
+            {
+                RegisterCardBadges(config, state, caster, content);
+                if (DealDamageRegex.IsMatch(raw))
+                {
+                    raw = FormatCardSentences(raw, content);
+                }
+            }
         }
-        return RenderTerms(raw, content, compact: false);
+        return RenderTerms(raw, content, cardStyle);
     }
 
-    private static string AutoDescribeAuras(List<StatusAura> auras)
+    private static void RegisterCardBadges(EffectConfig config, GridState state, Entity caster, TooltipContent content)
+    {
+        RegisterEffectBadges(config.Effects, state, caster, content);
+        if (config.Steps != null)
+        {
+            for (var i = 0; i < config.Steps.Count; i++)
+            {
+                RegisterEffectBadges(config.Steps[i].Effects, state, caster, content);
+            }
+        }
+    }
+
+    private static void RegisterEffectBadges(List<AbilityEffect> effects, GridState state, Entity caster, TooltipContent content)
+    {
+        if (effects == null) return;
+        for (var i = 0; i < effects.Count; i++)
+        {
+            var effect = effects[i];
+            var token = effect.EffectiveDescriptionToken ?? effect.GetType().Name;
+            var value = FormatEffectValue(effect, token, state, caster, content);
+            TryRegisterEffectBadge(effect, value, content);
+        }
+    }
+
+    private static bool TryRegisterEffectBadge(AbilityEffect effect, string value, TooltipContent content)
+    {
+        if (effect is DamageEffect damage && !string.IsNullOrEmpty(value) && !HasCardBadge(content, CardStatBadgeKind.Damage))
+        {
+            var label = damage.Repeat > 1 ? $"{value}×{damage.Repeat}" : value;
+            RegisterDamageBadge(content, label);
+            return true;
+        }
+        if (effect is SpreadDamageEffect && !string.IsNullOrEmpty(value) && !HasCardBadge(content, CardStatBadgeKind.Damage))
+        {
+            RegisterDamageBadge(content, value);
+            return true;
+        }
+        if (effect is PushEffect push && !string.IsNullOrEmpty(value))
+        {
+            RegisterTermBadge(content, push.Pull ? GameTerm.Pull : GameTerm.Push, value);
+            return true;
+        }
+        if (effect is DrawEffect && !string.IsNullOrEmpty(value))
+        {
+            RegisterTermBadge(content, GameTerm.Draw, value);
+            return true;
+        }
+        if (effect is SpawnEffect spawnEffect
+            && !string.IsNullOrEmpty(spawnEffect.Unit)
+            && IdRegistry<EntityConfig>.TryGet(spawnEffect.Unit, out var unitConfig))
+        {
+            RegisterSummonBadge(content, unitConfig);
+            return true;
+        }
+        if (effect is SetTerrainEffect setTerrain
+            && TryGetTerrainTerm(setTerrain.Terrain, out var terrainTerm))
+        {
+            RegisterTerraformBadge(content, terrainTerm);
+            return true;
+        }
+        if (effect is LeadEffect)
+        {
+            RegisterTermBadge(content, GameTerm.Lead);
+            return true;
+        }
+        if (effect is BoulderEffect boulder)
+        {
+            if (!string.IsNullOrEmpty(value) && !HasCardBadge(content, CardStatBadgeKind.Damage))
+            {
+                RegisterDamageBadge(content, value);
+            }
+            if (boulder.Push.TryGetRange(out var pMin, out var pMax) && pMax > 0)
+            {
+                var pushVal = pMin == pMax ? pMin.ToString() : $"{pMin}–{pMax}";
+                RegisterTermBadge(content, GameTerm.Push, pushVal);
+            }
+            if (!string.IsNullOrEmpty(boulder.SpawnUnit) && IdRegistry<EntityConfig>.TryGet(boulder.SpawnUnit, out var boulderUnit))
+            {
+                RegisterSummonBadge(content, boulderUnit);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static string FormatCardSentences(string rawBody, TooltipContent content)
+    {
+        if (string.IsNullOrEmpty(rawBody)) return "";
+        var lines = rawBody.Trim().Split('\n');
+        var sentences = new List<string>(lines.Length);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = StepPrefixRegex.Replace(lines[i].Trim(), "").Trim();
+            if (string.IsNullOrEmpty(line)) continue;
+            if (!HasCardBadge(content, CardStatBadgeKind.Damage))
+            {
+                var andMatch = DealDamageAndRegex.Match(line);
+                if (andMatch.Success && andMatch.Index == 0)
+                {
+                    RegisterDamageBadge(content, andMatch.Groups[1].Value);
+                    line = CapitalizeFirstLetter(line.Substring(andMatch.Length).Trim());
+                    if (!string.IsNullOrEmpty(line)) sentences.Add(line);
+                    continue;
+                }
+                var periodMatch = DealDamagePeriodRegex.Match(line);
+                if (periodMatch.Success && periodMatch.Index == 0)
+                {
+                    RegisterDamageBadge(content, periodMatch.Groups[1].Value);
+                    line = CapitalizeFirstLetter(line.Substring(periodMatch.Length).Trim());
+                    if (!string.IsNullOrEmpty(line)) sentences.Add(line);
+                    continue;
+                }
+                var plainMatch = DealDamageRegex.Match(line);
+                if (plainMatch.Success && plainMatch.Index == 0)
+                {
+                    RegisterDamageBadge(content, plainMatch.Groups[1].Value);
+                    line = line.Substring(plainMatch.Length).TrimStart(' ', '.');
+                    if (!string.IsNullOrEmpty(line)) sentences.Add(line);
+                    continue;
+                }
+            }
+            line = DealDamageRegex.Replace(line, "[damage] $1");
+            sentences.Add(line);
+        }
+        return string.Join(" ", sentences);
+    }
+
+    private static bool HasCardBadge(TooltipContent content, CardStatBadgeKind kind)
+    {
+        for (var i = 0; i < content.CardBadges.Count; i++)
+        {
+            if (content.CardBadges[i].Kind == kind) return true;
+        }
+        return false;
+    }
+
+    private static void RegisterDamageBadge(TooltipContent content, string value)
+    {
+        content.CardBadges.Add(new CardStatBadge(CardStatBadgeKind.Damage, null, value, null, "term:damage"));
+        if (!content.Links.ContainsKey("term:damage"))
+        {
+            content.Links["term:damage"] = ForTerm(GameTerms.Get(GameTerm.Damage));
+        }
+    }
+
+    private static void RegisterTermBadge(TooltipContent content, GameTerm term, string value = null)
+    {
+        var info = GameTerms.Get(term);
+        var linkId = $"term:{info.Key}";
+        content.CardBadges.Add(new CardStatBadge(CardStatBadgeKind.Keyword, info.FullLabel.ToUpperInvariant(), value, info.ColorHex, linkId));
+        if (!content.Links.ContainsKey(linkId))
+        {
+            content.Links[linkId] = ForTerm(info);
+        }
+    }
+
+    private static void RegisterSummonBadge(TooltipContent content, EntityConfig unitConfig)
+    {
+        var summonInfo = GameTerms.Get(GameTerm.Summon);
+        var summonLinkId = $"term:{summonInfo.Key}";
+        if (!content.Links.ContainsKey(summonLinkId))
+        {
+            content.Links[summonLinkId] = ForTerm(summonInfo);
+        }
+        var unitLinkId = $"unit:{unitConfig.Id}";
+        if (!content.Links.ContainsKey(unitLinkId))
+        {
+            content.Links[unitLinkId] = ForEntityConfig(unitConfig);
+        }
+        var parameters = new List<CardBadgeParam>
+        {
+            new CardBadgeParam(DisplayNames.Of(unitConfig).ToUpperInvariant(), "FFFFFF", unitLinkId)
+        };
+        content.CardBadges.Add(new CardStatBadge(
+            CardStatBadgeKind.Keyword,
+            "SUMMON",
+            null,
+            summonInfo.ColorHex,
+            summonLinkId,
+            parameters));
+    }
+
+    private static void RegisterTerraformBadge(TooltipContent content, GameTerm terrainTerm)
+    {
+        var terraformInfo = GameTerms.Get(GameTerm.Terraform);
+        var terraformLinkId = $"term:{terraformInfo.Key}";
+        if (!content.Links.ContainsKey(terraformLinkId))
+        {
+            content.Links[terraformLinkId] = ForTerm(terraformInfo);
+        }
+        var terrainInfo = GameTerms.Get(terrainTerm);
+        var terrainLinkId = $"term:{terrainInfo.Key}";
+        if (!content.Links.ContainsKey(terrainLinkId))
+        {
+            content.Links[terrainLinkId] = ForTerm(terrainInfo);
+        }
+        var parameters = new List<CardBadgeParam>
+        {
+            new CardBadgeParam(terrainInfo.FullLabel.ToUpperInvariant(), terrainInfo.ColorHex, terrainLinkId)
+        };
+        content.CardBadges.Add(new CardStatBadge(
+            CardStatBadgeKind.Keyword,
+            "TERRAFORM",
+            null,
+            terraformInfo.ColorHex,
+            terraformLinkId,
+            parameters));
+    }
+
+    private static bool TryGetTerrainTerm(TerrainType terrain, out GameTerm term)
+    {
+        switch (terrain)
+        {
+            case TerrainType.Plain:
+                term = GameTerm.Plain;
+                return true;
+            case TerrainType.Water:
+                term = GameTerm.Water;
+                return true;
+            case TerrainType.Chasm:
+                term = GameTerm.Chasm;
+                return true;
+            default:
+                term = default;
+                return false;
+        }
+    }
+
+    private static string CapitalizeFirstLetter(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        if (text[0] == '[') return text;
+        if (char.IsLower(text[0])) return char.ToUpperInvariant(text[0]) + text.Substring(1);
+        return text;
+    }
+
+    private static string AutoDescribeAuras(List<StatusAura> auras, GridState state, TooltipContent content, bool cardStyle)
     {
         var clauses = new List<string>();
         for (var i = 0; i < auras.Count; i++)
         {
             var aura = auras[i];
             if (string.IsNullOrEmpty(aura.Status) || aura.Amount == null || !aura.Amount.TryGetConstant(out var amount)) continue;
-            var signed = amount > 0 ? $"+{amount}" : amount.ToString();
-            clauses.Add($"Gain {signed} [{aura.Status.ToLowerInvariant()}].");
+            var signed = amount > 0 && aura.Status != "Speed" ? $"+{amount}" : amount.ToString();
+            var statusKey = aura.Status.ToLowerInvariant();
+            clauses.Add($"Gain {signed} [{statusKey}].");
         }
         return string.Join(" ", clauses);
     }
 
-    private static string AutoDescribeEffects(EffectConfig config, GridState state, Entity caster, TooltipContent content, bool compact)
+    private static string AutoDescribeEffects(EffectConfig config, GridState state, Entity caster, TooltipContent content, bool cardStyle)
     {
         var clauses = new List<string>();
-        AppendEffectClauses(config.Effects, state, caster, content, compact, clauses);
+        AppendEffectClauses(config.Effects, state, caster, content, cardStyle, clauses);
         if (config.Steps != null)
         {
             for (var i = 0; i < config.Steps.Count; i++)
             {
-                AppendEffectClauses(config.Steps[i].Effects, state, caster, content, compact, clauses);
+                AppendEffectClauses(config.Steps[i].Effects, state, caster, content, cardStyle, clauses);
             }
         }
         if (clauses.Count == 0) return "";
-        if (compact) return string.Join(". ", clauses);
+        if (cardStyle) return string.Join(" ", clauses);
         if (clauses.Count == 1) return clauses[0];
         for (var i = 0; i < clauses.Count; i++)
         {
@@ -719,7 +860,7 @@ public static class TooltipText
         return string.Join("\n", clauses);
     }
 
-    private static void AppendEffectClauses(List<AbilityEffect> effects, GridState state, Entity caster, TooltipContent content, bool compact, List<string> clauses)
+    private static void AppendEffectClauses(List<AbilityEffect> effects, GridState state, Entity caster, TooltipContent content, bool cardStyle, List<string> clauses)
     {
         if (effects == null) return;
         for (var i = 0; i < effects.Count; i++)
@@ -727,7 +868,15 @@ public static class TooltipText
             var effect = effects[i];
             var token = effect.EffectiveDescriptionToken ?? effect.GetType().Name;
             var value = FormatEffectValue(effect, token, state, caster, content);
-            var clause = effect.DescribeClause(compact, value);
+            if (cardStyle && TryRegisterEffectBadge(effect, value, content))
+            {
+                if (effect is SetTerrainEffect setTerrain && setTerrain.RequireEmpty)
+                {
+                    clauses.Add("Can only target empty squares.");
+                }
+                continue;
+            }
+            var clause = effect.DescribeClause(cardStyle, value);
             if (!string.IsNullOrEmpty(clause)) clauses.Add(clause);
         }
     }
@@ -757,76 +906,52 @@ public static class TooltipText
             var id = $"st:{statusConfig.Id}";
             content.Links[id] = ForStatusConfig(statusConfig, state);
             var label = DisplayNames.Of(statusConfig);
-            var text = min == 0 && max == 0 ? label : $"{value} {label}";
+            var text = statusConfig.Counter == StatusCounter.None || (min == 0 && max == 0) ? label : $"{value} {label}";
             return Link(id, LinkColor, text);
         }
         return value;
     }
 
-    private static string RenderTerms(string text, TooltipContent content, bool compact)
+    private static string RenderTerms(string text, TooltipContent content, bool cardStyle)
     {
         if (string.IsNullOrEmpty(text)) return "";
-        var replaced = Descriptions.ReplaceTerms(text, info => FormatTermLink(info, content, compact));
+        var replaced = Descriptions.ReplaceTerms(text, info => FormatTermLink(info, content, cardStyle, null, allowCardSymbol: true));
         return PlainTermRegex.Replace(replaced, match =>
         {
             if (!match.Groups[1].Success) return match.Value;
-            return GameTerms.TryParse(match.Groups[1].Value, out var info)
-                ? FormatTermLink(info, content, compact)
+            var matchedText = match.Groups[1].Value;
+            return GameTerms.TryParse(matchedText, out var info)
+                ? FormatTermLink(info, content, cardStyle, matchedText, allowCardSymbol: false)
                 : match.Value;
         });
     }
 
-    private static string FormatTermLink(GameTermInfo info, TooltipContent content, bool compact)
+    private static string FormatTermLink(
+        GameTermInfo info,
+        TooltipContent content,
+        bool cardStyle,
+        string displayText = null,
+        bool allowCardSymbol = true)
     {
         var id = $"term:{info.Key}";
         if (!content.Links.ContainsKey(id))
         {
             content.Links[id] = ForTerm(info);
         }
-        var label = compact ? info.ShortLabel : info.FullLabel;
-        return Link(id, info.ColorHex, label);
-    }
-
-    private static string CompressLegacyCardDescription(string rawBody)
-    {
-        if (string.IsNullOrEmpty(rawBody)) return "";
-        var clean = rawBody.Trim();
-        var rawLines = clean.Split('\n');
-        var parts = new List<string>();
-
-        for (var i = 0; i < rawLines.Length; i++)
+        if (allowCardSymbol && cardStyle && TermIconSprites.IsCardSymbol(info.Key))
         {
-            var line = StepPrefixRegex.Replace(rawLines[i].Trim(), "").Trim();
-            if (string.IsNullOrEmpty(line)) continue;
-            if (IsPureShapeBoilerplate(line)) continue;
-
-            line = DealDamageRegex.Replace(line, "$1 [damage]");
-            line = PushRegex.Replace(line, "[push] $1");
-            line = RedundantAreaRegex.Replace(line, "");
-            line = line.Replace("Target lowest-HP enemy", "Lowest-HP enemy");
-            line = line.Replace("to lowest-HP enemy", "(lowest-HP)");
-            line = line.Replace("Summon a ", "[summon] ");
-            line = line.Replace("Apply ", "");
-            line = line.Replace("Grant ", "");
-            line = line.Replace("Roll a boulder up to 2 squares ahead", "Roll boulder");
-            line = line.Replace("Send a 3-wide wave forward equal to distance moved", "[range] = dist. moved");
-            line = line.Replace("Range equals distance moved", "[range] = dist. moved");
-            line = line.Replace("spreading through adjacent units and Water", "spreads via units & Water");
-            line = line.Replace("on empty squares", "on empty tiles");
-            line = MultiSpaceRegex.Replace(line, " ").Trim().TrimEnd('.');
-            if (!string.IsNullOrEmpty(line)) parts.Add(line);
+            return Link(id, info.ColorHex, $"<sprite name=\"{info.Key}\" color=#{info.ColorHex}>");
         }
-
-        return string.Join(". ", parts);
+        if (!string.IsNullOrEmpty(displayText))
+        {
+            return Link(id, info.ColorHex, displayText);
+        }
+        var text = TermIconSprites.HasIcon(info.Key)
+            ? $"<sprite name=\"{info.Key}\" color=#{info.ColorHex}> {info.FullLabel}"
+            : info.FullLabel;
+        return Link(id, info.ColorHex, text);
     }
 
-    private static bool IsPureShapeBoilerplate(string line)
-    {
-        var lower = line.ToLowerInvariant().TrimEnd('.');
-        return lower == "fire a projectile ahead"
-            || lower == "fire a projectile ahead across the board"
-            || lower == "shoot a projectile ahead";
-    }
 
     private static TooltipContent Breakdown(string token, DamageRoll roll)
     {

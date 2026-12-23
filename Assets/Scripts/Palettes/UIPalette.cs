@@ -10,6 +10,7 @@ public class UIPalette : ScriptableObject
 
     [Header("Shared Colors")]
     [SerializeField] private SharedPalette _shared;
+    [SerializeField] private CardPalette _cardPalette;
 
     [Header("Panel & Tooltip Backgrounds")]
     [SerializeField] private Color _panelFace = new(128f / 255f, 128f / 255f, 128f / 255f, 128f / 255f);
@@ -83,6 +84,7 @@ public class UIPalette : ScriptableObject
     public event Action Changed;
 
     public SharedPalette Shared => _shared;
+    public CardPalette Card => _cardPalette;
     public Color ButtonFill => _buttonFill;
     public Color ButtonBorder => _buttonBorder;
     public Color Lit => _lit;

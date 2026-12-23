@@ -8,6 +8,11 @@ public sealed partial class GridState
         if (!_usedAbilityThisTurn.Contains(entity.Uid)) _usedAbilityThisTurn.Add(entity.Uid);
     }
 
+    internal void MarkSummonedThisTurn(Entity entity)
+    {
+        if (entity != null && !_summonedThisTurn.Contains(entity.Uid)) _summonedThisTurn.Add(entity.Uid);
+    }
+
     internal void GrantMoveAction(Entity entity)
     {
         if (entity == null) return;
@@ -194,6 +199,7 @@ public sealed partial class GridState
                 Triggers.Emit(new TriggerEvent(GameEvent.TurnEnd, entity));
         Triggers.Resolve();
         ClearTriggeredStatuses();
+        ClearEndOfTurnStatuses(ActivePlayer);
         ClaimCaptureSquares(ActivePlayer);
         CheckEliminations();
         if (IsGameOver) return;
@@ -208,6 +214,7 @@ public sealed partial class GridState
         {
             if (!IsOnBoard(entity)) continue;
             if (!IsOwnedBy(entity, player)) continue;
+            if (StatusComponent.IsAbilityLocked(entity)) continue;
             if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) continue;
             foreach (var ability in abilities.List)
             {
@@ -255,6 +262,21 @@ public sealed partial class GridState
         }
     }
 
+    private void ClearEndOfTurnStatuses(int player)
+    {
+        foreach (var entity in new List<Entity>(ResolutionOrder.Entities))
+        {
+            if (!IsOwnedBy(entity, player)) continue;
+            if (!entity.TryGetComponent<StatusComponent>(out var statuses)) continue;
+            for (var i = statuses.Statuses.Count - 1; i >= 0; i--)
+            {
+                var status = statuses.Statuses[i];
+                if (status.Config.Counter != StatusCounter.None) continue;
+                ApplyStatus(entity, status.Config, -status.Count);
+            }
+        }
+    }
+
     private void BeginTurn(int player)
     {
         ActivePlayer = player;
@@ -264,6 +286,7 @@ public sealed partial class GridState
         _acted.Clear();
         _moveOnly.Clear();
         _usedAbilityThisTurn.Clear();
+        _summonedThisTurn.Clear();
         _turnUsedAbility = false;
         ScoreCaptureSquares(ActivePlayer);
         if (IsGameOver) return;

@@ -8,7 +8,7 @@ public static partial class NewMapConfigs
         DisplayName = "Arena 7x7",
         X = 7,
         Y = 7,
-        DeckSize = 30,
+        DeckSize = 20,
         RosterMode = true,
         CaptureWinPoints = 20,
         Terrain = new List<TerrainPlacement>

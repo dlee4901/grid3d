@@ -50,9 +50,12 @@ public class TargetingDisplay
         ShowSummonEffectArea(_highlights, _manager.GridState, _manager.LocalSeat, unitId, target, facing);
         ShowPreviewedTreeFalls();
         _highlights.Highlight(new HashSet<GridPosition> { target }, HighlightType.ConfirmTarget);
-        var facingSteps = DirectionTargeting.SummonFacing.GetSelectableSteps(new GridSource(_manager.GridState, target));
-        var summonSide = _manager.GridState.Definition.SideOf(_manager.LocalSeat);
-        _highlights.ShowSquareDirections(target, facingSteps, GridUtil.ToDirection(facing), summonSide);
+        if (IdRegistry<EntityConfig>.TryGet(unitId, out var config) && !config.IsSpell && config.HasFacing)
+        {
+            var facingSteps = DirectionTargeting.SummonFacing.GetSelectableSteps(new GridSource(_manager.GridState, target));
+            var summonSide = _manager.GridState.Definition.SideOf(_manager.LocalSeat);
+            _highlights.ShowSquareDirections(target, facingSteps, GridUtil.ToDirection(facing), summonSide);
+        }
     }
 
     public static void ShowSummonEffectArea(
@@ -65,6 +68,7 @@ public class TargetingDisplay
     {
         if (string.IsNullOrEmpty(unitId) || !IdRegistry<EntityConfig>.TryGet(unitId, out var config)) return;
         var previewEntity = state.Definition.CreateEntity(config, seat, facing);
+        previewEntity.SetPosition(target);
         if (!previewEntity.TryGetComponent<AbilityComponent>(out var abilities)) return;
         var origin = new GridSource(state, target, previewEntity);
         var rangeTiles = new HashSet<GridPosition>();
@@ -72,7 +76,9 @@ public class TargetingDisplay
         var seekLines = new List<(GridPosition From, GridPosition To)>();
         foreach (var ability in abilities.List)
         {
-            if (ability.Trigger == null || ability.Trigger.On != GameEvent.Played) continue;
+            var isSpellCast = config.IsSpell && !config.TargetsDeck && ability.Trigger == null;
+            var isPlayedTrigger = ability.Trigger != null && ability.Trigger.On == GameEvent.Played;
+            if (!isSpellCast && !isPlayedTrigger) continue;
             AddTriggeredEffectTiles(ability, origin, 0, rangeTiles, effectTiles, seekLines);
         }
         if (rangeTiles.Count > 0) highlights.Highlight(rangeTiles, HighlightType.EffectRange);

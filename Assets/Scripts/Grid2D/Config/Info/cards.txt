@@ -1,131 +1,118 @@
 #################################
-ENTITY <name> <cost> <health>
-<MOVE label> <(MOVE targeting)>
-- <trigger> [delay] <(targeting)>
-1. effects
+<name> <cost> <health>
+<MOVE label>:[params] <directions>
+- <TRIGGER> [delay] [target type] <(targeting)> <effects>
 #################################
 
 Skeleton 1 1
-WALK 2 (orthogonal 2 nonlinear)
-- PLAY gain REVIVE
-- MOVE (north 1 linear) DMG 1
+MOVE:2 +
+- ON MOVE (north 1 linear) DMG:1
+- ON DEATH (self) SUMMON:Graveyard
 
 Archer 2 1
-WALK 3 (orthogonal 3 nonlinear)
-- PLAY (north 3 linear projectile) DMG 1
-- MOVE (north 3 linear projectile) DMG 1
+MOVE:3 +
+- ON PLAY projectile (north 3 linear) DMG:1
+- ON MOVE projectile (north 3 linear) DMG:1
 
 Rogue 2 1
-NIMBLE WALK 3 (orthogonal 3 nonlinear passthru:entities)
-- PLAY (north 2 linear projectile) ROOT 1
-- MOVE (orthogonal 1 linear seek:enemy,lowest) DMG 1
+MOVE:3:pass +
+- ON PLAY projectile (north 2 linear) "Root entity."
+- ON MOVE (north 1 linear) DMG:1
 
 Knight 3 2
-WALK 3 (orthogonal 3 nonlinear) 
-- PLAY (north 1 linear) 
-1. SHIELD
-2. PUSH 1
-- MOVE (orthogonal 1 linear seek:enemy,lowest) DMG 2
+MOVE:3 +
+- ON PLAY (north 1 linear) PUSH:1 "Gain Shield."
+- ON MOVE (north 1 linear) DMG:2
 
 Sniper 3 2
-WALK 2 (orthogonal 2 nonlinear)
-- TURN START 1 (north linear projectile) DMG 1
+MOVE:2 +
+- AT TURN START 1 projectile (north linear) DMG:1
 
 Fire Mage 4 2
-WALK 3 (orthogonal 3 nonlinear)
-- PLAY (all 1 nonlinear) DMG 1
-- MOVE (north 1 linear chain:(north cone 0:1 nonlinear wave)) DMG 2
-- HP < 3 (self) RANGE 1
+MOVE:3 +
+- ON PLAY (all 1 nonlinear) DMG:1
+- ON MOVE wave (north 1 linear chain:(north cone 0:1 nonlinear)) DMG:2
+- IF DAMAGED (self) "This entity has +1 range."
 
 Water Mage 4 2
-WALK ORTHOGONAL (orthogonal linear)
-- PLAY (all 0) TERRAIN:WATER
-- MOVE (north X=traversed linear width:1 wave) DMG 1
-- PASSIVE (self) ignore WATER effects
+MOVE:linear +
+- ON PLAY (all 0) TRANSFORM:WATER
+- ON MOVE wave (north X linear width:1) DMG:1 "Range equals distance moved."
+- PASSIVE (self) "Immune to water terrain effects."
 
 Earth Mage 4 3
-(orthogonal 3 nonlinear)
-- PLAY 1 (north 1 linear width:1) 
-1. DMG 1
-2. PUSH 1
-3. SUMMON Stone
-- MOVE (north 2 linear projectile:1)
-1. DMG 1
-3. SUMMON Stone
+MOVE:3 +
+- ON PLAY 1 (north 1 linear width:1) DMG:1 PUSH:1 SUMMON:Stone
+- ON MOVE projectile (north 2 linear) DMG:1 SUMMON:Stone
 
 Ice Mage 4 2
-WALK 3 (orthogonal 3 nonlinear)
-- PLAY 1 (orthogonal 1 nonlinear) STUN
-- TURN END 1 (all 1 nonlinear) DMG 1
-- PASSIVE (all 1 nonlinear) SPEED -1
+MOVE:3 +
+- ON PLAY 1 (orthogonal 1 nonlinear) "Stun entities."
+- AT TURN END 1 (all 1 nonlinear) DMG:1
+- PASSIVE (all 1 nonlinear) "Surrounding entities have -1 speed."
 
 Wind Mage 4 2
-FLY 3 (orthogonal 3 nonlinear passthru:entities,terrain)
-- PLAY 1 (all 1 linear)
-1. PUSH 2
-2. DMG 1 
-- MOVE (north 1 linear width:1)
-1. PUSH 2
-2. DMG 1
-- PASSIVE (all 0:1 nonlinear) SPEED 1
+MOVE:3:fly +
+- ON PLAY 1 (all 1 linear) PUSH:2 DMG:1
+- ON MOVE (north 1 linear width:1) PUSH:2 DMG:1
+- PASSIVE (all 0:1 nonlinear) "This and surrounding entities have +1 speed."
 
 Lightning Mage 4 2
-TELEPORT 3 (orthogonal 3 nonlinear passthru:entities,terrain)
-- MOVE (orthogonal 1 nonlinear)
-1. DMG 1
-2. SPREAD entities, water
+MOVE:3:linear:phase +
+- ON MOVE (orthogonal 1 linear) DMG:1 "Damage chains to orthogonally adjacent entities and water terrain."
 
-skeleton spawner 7 3
-- TURN END 1 (north 1 linear) SUMMON Skeleton
-- PASSIVE (self) cannot be MOVED
+Skeleton Spawner 5 3
+MOVE:0
+- AT TURN END 1 (north 1 linear) SUMMON:Skeleton
 
-#############################################################################
+##########################
+SUMMONS
+##########################
+Stone 0 3
+MOVE:0
+
+Graveyard 0 1
+MOVE:0
+- ON SUMMON 2 (self) "Set health to 0." SUMMON:Skeleton.
+
 
 ########################
 SPELL <name> <cost> 
-[delay] <(targeting)>
-- effects
+[delay] <(targeting)> effects
 ########################
 
-lightning bolt 1
-(all 0)
-- DMG 1
+Spotlight 1
+(all 0) LEAD
 
-barrier 3
-(all 0)
-- BARRIER
+Lightning Bolt 1
+(all 0) DMG:1
 
-recall 3
-1 (all 0)
-- return ALLY ENTITY to hand
+Protect 3
+(all 0) "Grant barrier to entity."
 
-draw 3
-(deck)
-- DRAW 2
+Recall 3
+1 (all 0) "Move ally entity to hand."
 
-geyser 4
-(all 0)
-- DMG 1
-- transform square into WATER
+Accelerate 3
+(deck) DRAW:2
 
-fireball 4
-(orthogonal 3 nonlinear) 
-- DMG 2
+Geyser 4
+(all 0) DMG:1 TERRAFORM:WATER
 
-return 5
-1 (all 0)
-- return ALLY or ENEMY entity to owner's hand
+Fireball 4
+(orthogonal 3 nonlinear) DMG:2
 
-flash freeze 6
-(all 3 linear) 
-- DMG 2
-- STUN
+Return 5
+1 (all 0) "Move entity to owner's hand."
 
-collapse 6
-(all 0)
-- transform vacant square into CHASM
+Flash Freeze 6
+(all 3 linear) DMG:2 "Stun entities."
 
-destroy 7
-(all 0)
-- KILL
+Collapse 6
+(all 0) TERRAFORM:CHASM "Can only target empty squares."
 
+Abduct 7
+(all 0) "Move entity to hand."
+
+Assassinate 7
+(all 0) "Kill entity."

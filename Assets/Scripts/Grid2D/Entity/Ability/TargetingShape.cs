@@ -129,29 +129,46 @@ public static class TargetingShape
         return cells.Count > 0;
     }
 
-    public static List<AbilityShapePanel> BuildPanels(Ability ability)
+    public static List<AbilityShapePanel> BuildPanels(Ability ability, bool isSpell = false)
     {
         var panels = new List<AbilityShapePanel>();
         if (ability == null) return panels;
 
+        BuildPanelsCore(ability, panels);
+
+        if (isSpell)
+        {
+            for (var i = 0; i < panels.Count; i++)
+            {
+                var panel = panels[i];
+                if (!panel.ShowCaster) continue;
+                panels[i] = new AbilityShapePanel(panel.Label, false, true, panel.Cells);
+            }
+        }
+
+        return panels;
+    }
+
+    private static void BuildPanelsCore(Ability ability, List<AbilityShapePanel> panels)
+    {
         if (ability.Targeting != null)
         {
             var movePanel = BuildMovePanel(ability.Targeting);
             if (movePanel != null) panels.Add(movePanel);
-            return panels;
+            return;
         }
 
         if (ability.Steps is { Count: >= 2 })
         {
             BuildStepPanels(ability.Steps, panels);
-            if (panels.Count > 0) return panels;
+            if (panels.Count > 0) return;
         }
 
         if (ability.EffectTarget != null)
         {
             var effectPanel = BuildEffectTargetPanel(ability.EffectTarget);
             if (effectPanel != null) panels.Add(effectPanel);
-            return panels;
+            return;
         }
 
         if (ability.Effects != null)
@@ -161,17 +178,17 @@ public static class TargetingShape
                 if (effect is BoulderEffect boulder)
                 {
                     panels.Add(BuildBoulderPanel(boulder));
-                    return panels;
+                    return;
                 }
                 if (effect is TreeFallEffect treeFall)
                 {
                     panels.Add(BuildTreeFallPanel(treeFall));
-                    return panels;
+                    return;
                 }
                 if (effect is SpreadDamageEffect spread && spread.StartShape != null)
                 {
                     panels.Add(BuildSpreadPanel(spread.StartShape));
-                    return panels;
+                    return;
                 }
             }
         }
@@ -186,13 +203,11 @@ public static class TargetingShape
                     if (cells.Count > 0)
                     {
                         panels.Add(new AbilityShapePanel("Area", true, false, cells));
-                        return panels;
+                        return;
                     }
                 }
             }
         }
-
-        return panels;
     }
 
     private static AbilityShapePanel BuildMovePanel(PositionTargeting targeting)

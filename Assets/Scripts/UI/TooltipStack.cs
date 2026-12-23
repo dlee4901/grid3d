@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -6,17 +7,55 @@ using UnityEngine.UI;
 public class TooltipStack : MonoBehaviour
 {
     private const string UnitLinkPrefix = "unit:";
+    private const float CardGap = 8f;
+
+    private sealed class StackEntry
+    {
+        public GameObject Root;
+        public Tooltip Tooltip;
+        public CardItemView Card;
+        public TooltipSide Side;
+
+        public bool Contains(Vector2 screenPoint)
+        {
+            if (Tooltip != null) return Tooltip.Contains(screenPoint);
+            if (Card != null) return RectTransformUtility.RectangleContainsScreenPoint(Card.VisualRect, screenPoint, null);
+            return false;
+        }
+
+        public bool TryGetLink(Vector2 screenPoint, out string id, out TooltipContent content, out Rect bounds)
+        {
+            if (Tooltip != null && Tooltip.TryGetLink(screenPoint, out id, out bounds))
+            {
+                if (Tooltip.Content.Links.TryGetValue(id, out content)) return true;
+            }
+            if (Card != null && Card.TryGetKeywordAt(screenPoint, out content, out bounds))
+            {
+                id = !string.IsNullOrEmpty(content.EntityCardUnitId) ? $"{UnitLinkPrefix}{content.EntityCardUnitId}" : "";
+                return true;
+            }
+            id = null;
+            content = null;
+            bounds = default;
+            return false;
+        }
+    }
 
     [SerializeField] private Tooltip _tooltipPrefab;
     [SerializeField] private float _linkHoldTime = 0.3f;
 
-    private readonly List<Tooltip> _open = new();
+    private readonly List<StackEntry> _open = new();
     private Object _owner;
     private RectTransform _rootSource;
-    private Tooltip _heldTooltip;
+    private StackEntry _heldEntry;
     private string _heldLinkId;
+    private TooltipContent _heldLinkContent;
     private Rect _heldLinkBounds;
     private float _heldAt;
+
+    private GridManager _gridManager;
+    private TMP_FontAsset _font;
+    private SquarePortrait _portraitPrefab;
 
     public event System.Action Closed;
     public event System.Action<string> EntityLinkHeld;
@@ -58,14 +97,131 @@ public class TooltipStack : MonoBehaviour
     private void Open(TooltipContent content, Rect anchor, TooltipSide side)
     {
         transform.SetAsLastSibling();
+        if (!string.IsNullOrEmpty(content.EntityCardUnitId) && TryOpenEntityCard(content.EntityCardUnitId, anchor, side))
+        {
+            return;
+        }
         var tooltip = Instantiate(_tooltipPrefab, transform);
-        _open.Add(tooltip);
+        _open.Add(new StackEntry
+        {
+            Root = tooltip.gameObject,
+            Tooltip = tooltip,
+            Side = side
+        });
         tooltip.Show(content, anchor, side);
     }
 
-    private void OnLinkPressed(Tooltip parent, string link, Rect anchor)
+    private bool TryOpenEntityCard(string unitId, Rect anchor, TooltipSide side)
     {
-        if (!parent.Content.Links.TryGetValue(link, out var content)) return;
+        if (!IdRegistry<EntityConfig>.TryGet(unitId, out _)) return false;
+        ResolveCardDependencies();
+        if (_gridManager == null || !_gridManager.IsGameStarted || _gridManager.GridState == null) return false;
+
+        var state = _gridManager.GridState;
+        var teamColor = UIPalette.Active != null
+            ? UIPalette.Active.TeamColorForSide(state.Definition.SideOf(_gridManager.LocalSeat), _gridManager.ViewerSide)
+            : Color.white;
+
+        var card = CardItemView.Create(transform, _font, _portraitPrefab, CardItemView.DefaultPortraitSize);
+        card.RootRect.anchorMin = new Vector2(0f, 1f);
+        card.RootRect.anchorMax = new Vector2(0f, 1f);
+        card.RootRect.pivot = new Vector2(0f, 1f);
+        card.BindUnit(unitId, state, teamColor);
+        card.FitSlotToFullHeight();
+        card.SetVisualState(playable: false, selected: false, mulliganReplace: false, hidden: false);
+        PlaceCard(card.RootRect, anchor, side);
+
+        _open.Add(new StackEntry
+        {
+            Root = card.gameObject,
+            Card = card,
+            Side = side
+        });
+        return true;
+    }
+
+    private void PlaceCard(RectTransform cardRect, Rect anchor, TooltipSide side)
+    {
+        var canvas = GetComponentInParent<Canvas>();
+        var scale = canvas != null && canvas.rootCanvas != null ? canvas.rootCanvas.scaleFactor : 1f;
+        var size = cardRect.rect.size * scale;
+        var gap = CardGap * scale;
+
+        Vector2 topLeft;
+        switch (side)
+        {
+            case TooltipSide.Right:
+                topLeft = new Vector2(anchor.xMax + gap, anchor.yMax);
+                if (topLeft.x + size.x > Screen.width)
+                {
+                    topLeft.x = anchor.xMin - gap - size.x;
+                }
+                break;
+            case TooltipSide.RightBottom:
+                topLeft = new Vector2(anchor.xMax + gap, anchor.yMin + size.y);
+                if (topLeft.x + size.x > Screen.width)
+                {
+                    topLeft.x = anchor.xMin - gap - size.x;
+                }
+                break;
+            case TooltipSide.Left:
+                topLeft = new Vector2(anchor.xMin - gap - size.x, anchor.yMax);
+                if (topLeft.x < 0f)
+                {
+                    topLeft.x = anchor.xMax + gap;
+                }
+                break;
+            case TooltipSide.Above:
+                topLeft = new Vector2(anchor.xMin, anchor.yMax + gap + size.y);
+                if (topLeft.y > Screen.height)
+                {
+                    topLeft = new Vector2(anchor.xMax + gap, anchor.yMax);
+                    if (topLeft.x + size.x > Screen.width)
+                    {
+                        topLeft.x = anchor.xMin - gap - size.x;
+                    }
+                }
+                break;
+            default:
+                topLeft = new Vector2(anchor.xMin, anchor.yMin - gap);
+                break;
+        }
+
+        if (side is TooltipSide.Right or TooltipSide.Left && topLeft.y - size.y < 0f)
+        {
+            topLeft.y = anchor.yMin + size.y;
+        }
+        topLeft.x = Mathf.Clamp(topLeft.x, 0f, Mathf.Max(0f, Screen.width - size.x));
+        topLeft.y = Mathf.Clamp(topLeft.y, Mathf.Min(size.y, Screen.height), Screen.height);
+        cardRect.position = topLeft;
+    }
+
+    private void ResolveCardDependencies()
+    {
+        if (_gridManager == null)
+        {
+            _gridManager = FindAnyObjectByType<GridManager>();
+        }
+        if (_font == null)
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                var existing = canvas.rootCanvas.GetComponentInChildren<TMP_Text>(true);
+                if (existing != null && existing.font != null) _font = existing.font;
+            }
+            if (_font == null) _font = TMP_Settings.defaultFontAsset;
+        }
+        if (_portraitPrefab == null)
+        {
+            var orderView = FindAnyObjectByType<ResolutionOrderView>(FindObjectsInactive.Include);
+            if (orderView != null) _portraitPrefab = orderView.IconPrefab;
+        }
+    }
+
+    private void OnLinkPressed(StackEntry parent, TooltipContent content, Rect anchor)
+    {
+        if (content == null) return;
         CloseFrom(_open.IndexOf(parent) + 1);
         Open(content, anchor, parent.Side);
     }
@@ -85,19 +241,19 @@ public class TooltipStack : MonoBehaviour
         {
             if (!pointer.press.isPressed)
             {
-                var tooltip = _heldTooltip;
-                var linkId = _heldLinkId;
+                var entry = _heldEntry;
+                var content = _heldLinkContent;
                 var bounds = _heldLinkBounds;
                 ClearHold();
-                if (tooltip != null && _open.Contains(tooltip))
+                if (entry != null && _open.Contains(entry))
                 {
-                    OnLinkPressed(tooltip, linkId, bounds);
+                    OnLinkPressed(entry, content, bounds);
                 }
                 return;
             }
-            if (_heldTooltip == null
-                || !_open.Contains(_heldTooltip)
-                || !_heldTooltip.TryGetLink(position, out var activeId, out _)
+            if (_heldEntry == null
+                || !_open.Contains(_heldEntry)
+                || !_heldEntry.TryGetLink(position, out var activeId, out _, out _)
                 || activeId != _heldLinkId)
             {
                 ClearHold();
@@ -121,22 +277,24 @@ public class TooltipStack : MonoBehaviour
             break;
         }
         CloseFrom(Mathf.Max(1, deepest + 1));
-        if (deepest < 0 || !_open[deepest].TryGetLink(position, out var id, out var linkBounds)) return;
-        if (id.StartsWith(UnitLinkPrefix) && EntityLinkHeld != null)
+        if (deepest < 0 || !_open[deepest].TryGetLink(position, out var id, out var linkContent, out var linkBounds)) return;
+        if (_open[deepest].Tooltip != null && id.StartsWith(UnitLinkPrefix) && EntityLinkHeld != null)
         {
-            _heldTooltip = _open[deepest];
+            _heldEntry = _open[deepest];
             _heldLinkId = id;
+            _heldLinkContent = linkContent;
             _heldLinkBounds = linkBounds;
             _heldAt = Time.unscaledTime;
             return;
         }
-        OnLinkPressed(_open[deepest], id, linkBounds);
+        OnLinkPressed(_open[deepest], linkContent, linkBounds);
     }
 
     private void ClearHold()
     {
-        _heldTooltip = null;
+        _heldEntry = null;
         _heldLinkId = null;
+        _heldLinkContent = null;
         _heldLinkBounds = default;
     }
 
@@ -146,7 +304,7 @@ public class TooltipStack : MonoBehaviour
         var hadOpen = _open.Count > 0;
         for (var i = _open.Count - 1; i >= index; i--)
         {
-            Destroy(_open[i].gameObject);
+            if (_open[i].Root != null) Destroy(_open[i].Root);
             _open.RemoveAt(i);
         }
         if (_open.Count > 0) return;

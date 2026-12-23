@@ -15,11 +15,11 @@ public sealed class DamageEffect : AbilityEffect
         if (Repeat > 1)
         {
             return compact
-                ? $"{formattedValue}×{Repeat} [damage]"
+                ? $"[damage] {formattedValue}×{Repeat}"
                 : $"Deal {formattedValue} [damage] {Repeat} times.";
         }
         return compact
-            ? $"{formattedValue} [damage]"
+            ? $"[damage] {formattedValue}"
             : $"Deal {formattedValue} [damage].";
     }
 

@@ -2,6 +2,20 @@ using System.Collections.Generic;
 
 public static partial class NewUnitConfigs
 {
+    public static readonly EntityConfig Lead = new()
+    {
+        Id = "Lead",
+        DisplayName = "Spotlight",
+        Cost = 1,
+        Health = 0,
+        HasFacing = false,
+        IsSpell = true,
+        Abilities = new List<string>
+        {
+            "SpellLead"
+        }
+    };
+
     public static readonly EntityConfig LightningBolt = new()
     {
         Id = "LightningBolt",
@@ -19,7 +33,7 @@ public static partial class NewUnitConfigs
     public static readonly EntityConfig Barrier = new()
     {
         Id = "Barrier",
-        DisplayName = "Barrier",
+        DisplayName = "Protect",
         Cost = 3,
         Health = 0,
         HasFacing = false,
@@ -47,7 +61,7 @@ public static partial class NewUnitConfigs
     public static readonly EntityConfig Draw = new()
     {
         Id = "Draw",
-        DisplayName = "Draw",
+        DisplayName = "Accelerate",
         Cost = 3,
         Health = 0,
         HasFacing = false,
@@ -129,10 +143,24 @@ public static partial class NewUnitConfigs
         }
     };
 
+    public static readonly EntityConfig Abduct = new()
+    {
+        Id = "Abduct",
+        DisplayName = "Abduct",
+        Cost = 7,
+        Health = 0,
+        HasFacing = false,
+        IsSpell = true,
+        Abilities = new List<string>
+        {
+            "SpellAbduct"
+        }
+    };
+
     public static readonly EntityConfig Destroy = new()
     {
         Id = "Destroy",
-        DisplayName = "Destroy",
+        DisplayName = "Assassinate",
         Cost = 7,
         Health = 0,
         HasFacing = false,
@@ -146,6 +174,24 @@ public static partial class NewUnitConfigs
 
 public static partial class NewAbilityConfigs
 {
+    public static readonly AbilityConfig SpellLead = new()
+    {
+        Id = "SpellLead",
+        DisplayName = "Spotlight",
+        EffectTarget = new ShapeTargeting
+        {
+            Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
+            ApplyRangeBonus = false
+        },
+        Effects = new List<AbilityEffect>
+        {
+            new LeadEffect
+            {
+                Relation = Occupant.Occupied
+            }
+        }
+    };
+
     public static readonly AbilityConfig SpellLightningBolt = new()
     {
         Id = "SpellLightningBolt",
@@ -168,7 +214,8 @@ public static partial class NewAbilityConfigs
     public static readonly AbilityConfig SpellBarrier = new()
     {
         Id = "SpellBarrier",
-        DisplayName = "Barrier",
+        DisplayName = "Protect",
+        Description = "Grant barrier to entity.",
         EffectTarget = new ShapeTargeting
         {
             Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
@@ -189,8 +236,8 @@ public static partial class NewAbilityConfigs
     {
         Id = "SpellRecall",
         DisplayName = "Recall",
+        Description = "Move ally entity to hand.",
         Windup = 1,
-        Description = "Return an ally to hand.",
         EffectTarget = new ShapeTargeting
         {
             Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
@@ -208,7 +255,7 @@ public static partial class NewAbilityConfigs
     public static readonly AbilityConfig SpellDraw = new()
     {
         Id = "SpellDraw",
-        DisplayName = "Draw",
+        DisplayName = "Accelerate",
         Effects = new List<AbilityEffect>
         {
             new DrawEffect
@@ -264,6 +311,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "SpellReturn",
         DisplayName = "Return",
+        Description = "Move entity to owner's hand.",
         Windup = 1,
         EffectTarget = new ShapeTargeting
         {
@@ -283,6 +331,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "SpellFlashFreeze",
         DisplayName = "Flash Freeze",
+        Description = "Stun entities.",
         EffectTarget = new ShapeTargeting
         {
             Shape = GridSelection.Ray(GridDirection.All, 3, minDistance: 0),
@@ -308,7 +357,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "SpellCollapse",
         DisplayName = "Collapse",
-        Description = "Turn an empty [tile] into Chasm.",
+        Description = "Can only target empty squares.",
         EffectTarget = new ShapeTargeting
         {
             Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
@@ -324,10 +373,31 @@ public static partial class NewAbilityConfigs
         }
     };
 
+    public static readonly AbilityConfig SpellAbduct = new()
+    {
+        Id = "SpellAbduct",
+        DisplayName = "Abduct",
+        Description = "Move entity to hand.",
+        EffectTarget = new ShapeTargeting
+        {
+            Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
+            ApplyRangeBonus = false
+        },
+        Effects = new List<AbilityEffect>
+        {
+            new ReturnToHandEffect
+            {
+                Relation = Occupant.Occupied,
+                ToCasterHand = true
+            }
+        }
+    };
+
     public static readonly AbilityConfig SpellDestroy = new()
     {
         Id = "SpellDestroy",
-        DisplayName = "Destroy",
+        DisplayName = "Assassinate",
+        Description = "Kill entity.",
         EffectTarget = new ShapeTargeting
         {
             Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),

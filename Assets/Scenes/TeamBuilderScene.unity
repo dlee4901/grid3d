@@ -739,6 +739,7 @@ MonoBehaviour:
   _referenceDistance: 10
   _minScale: 0.6
   _showHealthCounters: 1
+  _useHealthPips: 1
   _pulseStrength: 0.35
   _pulseFrequency: 1
   _secondsPerCell: 0.1
@@ -754,6 +755,11 @@ MonoBehaviour:
   _dropGravity: 30
   _dropStagger: 0.05
   _deathHoldSeconds: 0.35
+  _chasmFallGravity: 30
+  _chasmFallDepth: 3.5
+  _waterSinkDepth: 0.18
+  _treeFallSeconds: 0.45
+  _treeFallHoldSeconds: 0.35
 --- !u!4 &477549197
 Transform:
   m_ObjectHideFlags: 0
@@ -1959,6 +1965,19 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1d44c9ebce424282b378de47edd88692, type: 2}
   - {fileID: 11400000, guid: 6f39050276bc42afa3b4a3aa38d2eaef, type: 2}
   - {fileID: 11400000, guid: 04b5eb752dc94d898b26c21e005b496c, type: 2}
+  - {fileID: 11400000, guid: 17bb9235d3a18514d35cbf998c2b584c, type: 2}
+  - {fileID: 11400000, guid: 461988669006c6e5b0b8607eeb6ff689, type: 2}
+  - {fileID: 11400000, guid: 8c1409c21f9f564f93670f7241ae9bb8, type: 2}
+  - {fileID: 11400000, guid: edfb8c9493a007140016c6c2525c627c, type: 2}
+  - {fileID: 11400000, guid: 3779a62d56809d98c36a3be2748407dd, type: 2}
+  - {fileID: 11400000, guid: 55c48343676254ce54dcbfb851037614, type: 2}
+  - {fileID: 11400000, guid: c63eb9f7a797e33a57559a298a245cde, type: 2}
+  - {fileID: 11400000, guid: 91ecfd1671d296301409f868ccaf47fb, type: 2}
+  - {fileID: 11400000, guid: e8b385a4131af3c9cdd1d2da0b789a39, type: 2}
+  - {fileID: 11400000, guid: bf9637a03c2ce40f7ab702a411c4cffd, type: 2}
+  - {fileID: 11400000, guid: 4335f7e74b02cdcd89a2c8af30256cd2, type: 2}
+  - {fileID: 11400000, guid: bf8ef050b9444eeb2596ebf3498e22ba, type: 2}
+  - {fileID: 11400000, guid: b5f554ad2970b4d76af3e67f14536310, type: 2}
   _statusAssets:
   - {fileID: 11400000, guid: 190e0b47e4be94b7fb081cb8a1031d5c, type: 2}
   - {fileID: 11400000, guid: a6a7eec2751a447929fa1c32792c7aa5, type: 2}
@@ -2069,6 +2088,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 05e82b6f34714c95da63c481327e5b09, type: 2}
   - {fileID: 11400000, guid: c4f8a21e7b3d49c68a51f0e2d3b94c71, type: 2}
   _autoStart: 0
+  _cardManaMode: 1
   _mapId: KOTH_8x8
   _team1Id: 
   _team2Id: 
@@ -9074,6 +9094,7 @@ MonoBehaviour:
   _teamListExpandButton: {fileID: 9200000000000000154}
   _teamListExpandArrow: {fileID: 9200000000000000161}
   _teamListColumnCapacity: 6
+  _teamListMainColumns: 2
   _uiPalette: {fileID: 11400000, guid: 38e8d0d7e69e413fb94bbfa90a92b1d2, type: 2}
   _unitCardPrefab: {fileID: 7311822645093315002, guid: 4526baadcccdf43b29ffb6937e6e491e, type: 3}
   _unitCardElements: 4
@@ -9721,6 +9742,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TooltipStack
   _tooltipPrefab: {fileID: 393143515607798169, guid: d4e5f6a7b8c94ad0e1f2a3b4c5d6e7f8, type: 3}
+  _linkHoldTime: 0.3
 --- !u!1001 &629940872486110478
 PrefabInstance:
   m_ObjectHideFlags: 0

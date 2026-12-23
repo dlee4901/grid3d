@@ -7,11 +7,12 @@ public static partial class NewUnitConfigs
         Id = "Stone",
         DisplayName = "Stone",
         Cost = 0,
-        Health = 5,
+        Health = 3,
         HasFacing = false,
+        IsSummon = true,
         Abilities = new List<string>
         {
-            "Unmovable"
+            "Move0"
         }
     };
 }

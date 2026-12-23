@@ -3,7 +3,7 @@ using UnityEngine;
 
 public static class DirectionArrowSprites
 {
-    private const int Resolution = 64;
+    private const int Resolution = 128;
     private const float InvSqrt2 = 0.70710678f;
 
     private static readonly Vector2[] UnitDirs =
@@ -59,48 +59,45 @@ public static class DirectionArrowSprites
             if ((mask & (1 << ((i + 1) & 7))) != 0) hasAdjacent45 = true;
         }
 
+        var isDiagonalOnly = mask == 0xAA;
+        var sampleMask = isDiagonalOnly ? 0x55 : mask;
+
+        var isSingle = count == 1;
         float tail;
         float shaftEnd;
         float shaftHalfWidth;
-        float headBase;
-        float headTip;
-        float headHalfWidth;
-        float hubRadius;
+        float headTip = 0f;
+        float barbBack = 0f;
+        float barbSpread = 0f;
+        float barbHalfWidth = 0f;
 
-        if (count == 1)
+        if (isSingle)
         {
-            tail = -0.78f;
-            shaftEnd = 0.16f;
-            shaftHalfWidth = 0.13f;
-            headBase = 0.08f;
-            headTip = 0.84f;
-            headHalfWidth = 0.44f;
-            hubRadius = 0f;
+            tail = -0.80f;
+            shaftEnd = 0.78f;
+            shaftHalfWidth = 0.11f;
+            headTip = 0.86f;
+            barbBack = 0.34f;
+            barbSpread = 0.44f;
+            barbHalfWidth = 0.10f;
         }
         else if (hasAdjacent45)
         {
             tail = 0f;
-            shaftEnd = 0.52f;
-            shaftHalfWidth = 0.075f;
-            headBase = 0.46f;
-            headTip = 0.92f;
-            headHalfWidth = 0.17f;
-            hubRadius = 0.10f;
+            shaftEnd = 0.86f;
+            shaftHalfWidth = 0.095f;
         }
         else
         {
             tail = 0f;
-            shaftEnd = 0.48f;
-            shaftHalfWidth = 0.095f;
-            headBase = 0.40f;
-            headTip = 0.92f;
-            headHalfWidth = 0.27f;
-            hubRadius = 0.12f;
+            shaftEnd = 0.86f;
+            shaftHalfWidth = 0.125f;
         }
 
-        var headHeight = headTip - headBase;
-        var headHyp = Mathf.Sqrt(headHalfWidth * headHalfWidth + headHeight * headHeight);
-        var aa = 2f / Resolution;
+        var bax = barbBack - headTip;
+        var bay = barbSpread;
+        var barbDenom = bax * bax + bay * bay;
+        var aa = 1.6f / Resolution;
 
         var pixels = new Color32[Resolution * Resolution];
         for (var py = 0; py < Resolution; py++)
@@ -109,24 +106,39 @@ public static class DirectionArrowSprites
             for (var px = 0; px < Resolution; px++)
             {
                 var nx = (px + 0.5f) / Resolution * 2f - 1f;
-                var sdf = hubRadius > 0f ? Mathf.Sqrt(nx * nx + ny * ny) - hubRadius : float.PositiveInfinity;
+                var sx = nx;
+                var sy = ny;
+                if (isDiagonalOnly)
+                {
+                    sx = (nx + ny) * InvSqrt2 * 0.86f;
+                    sy = (ny - nx) * InvSqrt2 * 0.86f;
+                }
+
+                var sdf = float.PositiveInfinity;
 
                 for (var i = 0; i < 8; i++)
                 {
-                    if ((mask & (1 << i)) == 0) continue;
+                    if ((sampleMask & (1 << i)) == 0) continue;
                     var dir = UnitDirs[i];
-                    var along = nx * dir.x + ny * dir.y;
-                    var perp = Mathf.Abs(-nx * dir.y + ny * dir.x);
+                    var along = sx * dir.x + sy * dir.y;
+                    var perp = Mathf.Abs(-sx * dir.y + sy * dir.x);
 
                     var sdx = Mathf.Max(tail - along, along - shaftEnd);
                     var sdy = perp - shaftHalfWidth;
-                    var shaftSdf = Mathf.Sqrt(Mathf.Max(sdx, 0f) * Mathf.Max(sdx, 0f) + Mathf.Max(sdy, 0f) * Mathf.Max(sdy, 0f))
+                    var arrowSdf = Mathf.Sqrt(Mathf.Max(sdx, 0f) * Mathf.Max(sdx, 0f) + Mathf.Max(sdy, 0f) * Mathf.Max(sdy, 0f))
                         + Mathf.Min(Mathf.Max(sdx, sdy), 0f);
 
-                    var sideSdf = ((along - headTip) * headHalfWidth + perp * headHeight) / headHyp;
-                    var triSdf = Mathf.Max(sideSdf, headBase - along);
+                    if (isSingle)
+                    {
+                        var pax = along - headTip;
+                        var pay = perp;
+                        var h = barbDenom > 0f ? Mathf.Clamp01((pax * bax + pay * bay) / barbDenom) : 0f;
+                        var bdx = pax - bax * h;
+                        var bdy = pay - bay * h;
+                        var barbSdf = Mathf.Sqrt(bdx * bdx + bdy * bdy) - barbHalfWidth;
+                        arrowSdf = Mathf.Min(arrowSdf, barbSdf);
+                    }
 
-                    var arrowSdf = Mathf.Min(shaftSdf, triSdf);
                     if (arrowSdf < sdf) sdf = arrowSdf;
                 }
 
@@ -135,14 +147,12 @@ public static class DirectionArrowSprites
             }
         }
 
-        var texture = new Texture2D(Resolution, Resolution, TextureFormat.RGBA32, false)
-        {
-            name = $"DirectionArrow_{mask:X2}",
-            filterMode = FilterMode.Bilinear,
-            wrapMode = TextureWrapMode.Clamp
-        };
+        var texture = new Texture2D(Resolution, Resolution, TextureFormat.RGBA32, true);
+        texture.name = $"DirectionArrow_{mask:X2}";
+        texture.filterMode = FilterMode.Trilinear;
+        texture.wrapMode = TextureWrapMode.Clamp;
         texture.SetPixels32(pixels);
-        texture.Apply(false, true);
+        texture.Apply(true, true);
 
         return Sprite.Create(texture, new Rect(0, 0, Resolution, Resolution), new Vector2(0.5f, 0.5f), Resolution);
     }

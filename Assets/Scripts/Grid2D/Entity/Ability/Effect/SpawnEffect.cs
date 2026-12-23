@@ -12,11 +12,8 @@ public sealed class SpawnEffect : AbilityEffect
 
     public override string DescribeClause(bool compact, string formattedValue)
     {
-        if (string.IsNullOrEmpty(formattedValue))
-        {
-            return compact ? "[summon]" : "[summon] a unit.";
-        }
-        return compact ? $"[summon] {formattedValue}" : $"[summon] {formattedValue}.";
+        if (string.IsNullOrEmpty(formattedValue)) return "[summon] an entity.";
+        return $"[summon] a {formattedValue}.";
     }
 
     internal override void Apply(in EffectContext ctx)
@@ -29,6 +26,7 @@ public sealed class SpawnEffect : AbilityEffect
         ApplyHealth(entity, ctx);
         if (!ctx.State.SetEntityPosition(position, entity)) return;
         ctx.State.MarkActed(entity, false);
+        ctx.State.MarkSummonedThisTurn(entity);
         foreach (var (id, count) in Statuses)
             if (IdRegistry<StatusConfig>.TryGet(id, out var status)) ctx.State.ApplyStatus(entity, status, count);
         ctx.State.Triggers.Emit(new TriggerEvent(GameEvent.Summoned, entity));

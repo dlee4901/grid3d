@@ -34,6 +34,14 @@ public class GridManager : LoggableBehaviour
     public TurnController Turns { get; private set; }
     public Camera MainCamera => _mainCamera;
     public GridRenderer Renderer => _renderer;
+    public GridDirectionFacing PlacementFacing(int seat)
+    {
+        if (_renderer != null && _renderer.CameraRig != null)
+        {
+            return _renderer.CameraRig.ForwardFacing;
+        }
+        return GridState.Definition.FacingOf(seat);
+    }
     public int LocalSeat => _seatMode == SeatMode.Hotseat
         ? (GridState.IsMulliganPhase ? GridState.NextMulliganPlayer : GridState.ActivePlayer)
         : _fixedSeat;
@@ -152,6 +160,7 @@ public class GridManager : LoggableBehaviour
 
         _lastActivePlayer = GridState.ActivePlayer;
         _lastTurn = GridState.Turn;
+        _lastCanAct = GridState.CanPlayerAct(LocalSeat);
         _executor.CommandApplied += OnCommandApplied;
 
         _renderer.Build();
@@ -182,6 +191,7 @@ public class GridManager : LoggableBehaviour
         _executor.MarkSeedBoundary();
         _lastActivePlayer = GridState.ActivePlayer;
         _lastTurn = GridState.Turn;
+        _lastCanAct = GridState.CanPlayerAct(LocalSeat);
         _executor.CommandApplied += OnCommandApplied;
         if (mapChanged) _renderer.Rebuild();
 
@@ -203,6 +213,7 @@ public class GridManager : LoggableBehaviour
         LastCommand = null;
         _lastActivePlayer = GridState.ActivePlayer;
         _lastTurn = GridState.Turn;
+        _lastCanAct = GridState.CanPlayerAct(LocalSeat);
         Input.SetState(GridState);
         Player.Rebind(_dispatcher, GridState);
         Restarted?.Invoke();
@@ -237,6 +248,7 @@ public class GridManager : LoggableBehaviour
 
     private int _lastActivePlayer;
     private int _lastTurn;
+    private bool _lastCanAct;
 
     private void OnCommandApplied(Command command)
     {
@@ -246,11 +258,18 @@ public class GridManager : LoggableBehaviour
         PreviewCommand = null;
         _previewBuild = null;
         var turnChanged = GridState.Turn != _lastTurn || GridState.ActivePlayer != _lastActivePlayer;
+        var canAct = GridState.CanPlayerAct(LocalSeat);
+        var canActChanged = canAct != _lastCanAct;
         _lastTurn = GridState.Turn;
         _lastActivePlayer = GridState.ActivePlayer;
-        if (turnChanged || HasStaleSelection())
+        _lastCanAct = canAct;
+        if (turnChanged || canActChanged || HasStaleSelection() || Player.State is IdleState)
         {
             Player.ResetToIdle();
+        }
+        else if (Player.State is PositionSelectedState)
+        {
+            Player.State.OnEnter();
         }
         StateChanged?.Invoke();
         DisplayChanged?.Invoke();

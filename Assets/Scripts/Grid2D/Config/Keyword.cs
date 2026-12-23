@@ -9,8 +9,8 @@ public static class KeywordText
 
     public static string Describe(Keyword keyword) => keyword switch
     {
-        Keyword.Opener => "If this is the first ability used this turn, this unit can act again.",
-        Keyword.Lead => "Moves this unit to the front of the priority list.",
+        Keyword.Opener => "If this is the first ability used this turn, this entity can act again.",
+        Keyword.Lead => "Move entity to front of priority list.",
         _ => ""
     };
 }

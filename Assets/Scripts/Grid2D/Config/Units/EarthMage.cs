@@ -7,7 +7,7 @@ public static partial class NewUnitConfigs
         Id = "EarthMage",
         DisplayName = "Earth Mage",
         Cost = 4,
-        Health = 6,
+        Health = 3,
         Abilities = new List<string>
         {
             "MoveOrthogonal3",
@@ -55,7 +55,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "EarthMageMove",
         DisplayName = "Boulder",
-        Description = "Deal {Damage} [damage] and [summon] Stone where it stops.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved

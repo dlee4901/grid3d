@@ -146,7 +146,8 @@ public class GridTraversal
     private bool CanEnter(GridState grid, GridPosition position, Entity? sourceEntity)
     {
         if (GroundMove && grid.IsChasm(position)) return false;
-        return (Passthrough & Occupants.At(grid, position, sourceEntity)) != 0;
+        var occupant = grid.GetEntity(position);
+        return (Passthrough & Occupants.Of(sourceEntity, occupant)) != 0;
     }
 
     private List<GridPosition> GetWidthPositions(GridSource source, int width, GridPosition startPosition, GridDirection gridDirection)//(int, int)[] directionVectors)

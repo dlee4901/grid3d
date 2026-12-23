@@ -211,7 +211,7 @@ public class PlayerTimerView : LoggableBehaviour
 
                 var outline = diamondObj.GetComponent<UnityEngine.UI.Outline>();
                 outline.effectColor = ManaInactiveBorder;
-                outline.effectDistance = new Vector2(1.25f, -1.25f);
+                outline.effectDistance = new Vector2(2f, -2f);
 
                 _manaDiamonds.Add((fill, outline, slotObj));
             }

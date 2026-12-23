@@ -46,7 +46,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "WaterMageMove",
         DisplayName = "Tidal Wave",
-        Description = "Deal {Damage} [damage]. [range] equals distance moved.",
+        Description = "Range equals distance moved.",
         Trigger = new Trigger
         {
             On = GameEvent.Moved
@@ -71,7 +71,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "WaterMagePassive",
         DisplayName = "High Tide",
-        Description = "Ignore Water terrain effects.",
+        Description = "Immune to water terrain effects.",
         IgnoresWater = true
     };
 }

@@ -454,17 +454,27 @@ MonoBehaviour:
   _referenceDistance: 10
   _minScale: 0.6
   _showHealthCounters: 1
+  _useHealthPips: 1
   _pulseStrength: 0.35
   _pulseFrequency: 1
   _secondsPerCell: 0.1
   _moveSmoothTime: 0.08
   _previewMoveDelay: 0.5
+  _flyHeight: 1.5
+  _flyAscentSeconds: 0.3
+  _flyDescentSeconds: 0.3
+  _flySecondsPerCell: 0.18
   _turnSmoothTime: 0.12
   _castFacingHold: 0.5
   _dropHeight: 2
   _dropGravity: 30
   _dropStagger: 0.05
   _deathHoldSeconds: 0.35
+  _chasmFallGravity: 30
+  _chasmFallDepth: 3.5
+  _waterSinkDepth: 0.18
+  _treeFallSeconds: 0.45
+  _treeFallHoldSeconds: 0.35
 --- !u!4 &477549197
 Transform:
   m_ObjectHideFlags: 0
@@ -1287,6 +1297,19 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1d44c9ebce424282b378de47edd88692, type: 2}
   - {fileID: 11400000, guid: 6f39050276bc42afa3b4a3aa38d2eaef, type: 2}
   - {fileID: 11400000, guid: 04b5eb752dc94d898b26c21e005b496c, type: 2}
+  - {fileID: 11400000, guid: 17bb9235d3a18514d35cbf998c2b584c, type: 2}
+  - {fileID: 11400000, guid: 461988669006c6e5b0b8607eeb6ff689, type: 2}
+  - {fileID: 11400000, guid: 8c1409c21f9f564f93670f7241ae9bb8, type: 2}
+  - {fileID: 11400000, guid: edfb8c9493a007140016c6c2525c627c, type: 2}
+  - {fileID: 11400000, guid: 3779a62d56809d98c36a3be2748407dd, type: 2}
+  - {fileID: 11400000, guid: 55c48343676254ce54dcbfb851037614, type: 2}
+  - {fileID: 11400000, guid: c63eb9f7a797e33a57559a298a245cde, type: 2}
+  - {fileID: 11400000, guid: 91ecfd1671d296301409f868ccaf47fb, type: 2}
+  - {fileID: 11400000, guid: e8b385a4131af3c9cdd1d2da0b789a39, type: 2}
+  - {fileID: 11400000, guid: bf9637a03c2ce40f7ab702a411c4cffd, type: 2}
+  - {fileID: 11400000, guid: 4335f7e74b02cdcd89a2c8af30256cd2, type: 2}
+  - {fileID: 11400000, guid: bf8ef050b9444eeb2596ebf3498e22ba, type: 2}
+  - {fileID: 11400000, guid: b5f554ad2970b4d76af3e67f14536310, type: 2}
   _statusAssets:
   - {fileID: 11400000, guid: 190e0b47e4be94b7fb081cb8a1031d5c, type: 2}
   - {fileID: 11400000, guid: a6a7eec2751a447929fa1c32792c7aa5, type: 2}
@@ -1397,6 +1420,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 05e82b6f34714c95da63c481327e5b09, type: 2}
   - {fileID: 11400000, guid: c4f8a21e7b3d49c68a51f0e2d3b94c71, type: 2}
   _autoStart: 0
+  _cardManaMode: 1
   _mapId: KOTH_8x8
   _team1Id: 
   _team2Id: 
@@ -1986,7 +2010,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1962995438677507884, guid: 2eb9a3fea81f94fb69bd37a9b328499d, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 136
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1962995438677507884, guid: 2eb9a3fea81f94fb69bd37a9b328499d, type: 3}
       propertyPath: m_SizeDelta.y
@@ -2111,7 +2135,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1962995438677507884, guid: 2eb9a3fea81f94fb69bd37a9b328499d, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 136
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1962995438677507884, guid: 2eb9a3fea81f94fb69bd37a9b328499d, type: 3}
       propertyPath: m_SizeDelta.y
@@ -2237,7 +2261,7 @@ RectTransform:
   m_Father: {fileID: 7700000000000000004}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 64}
   m_Pivot: {x: 0.5, y: 0}
@@ -6873,13 +6897,8 @@ MonoBehaviour:
     ExpandButton: {fileID: 8100000000000000223}
     ExpandArrow: {fileID: 8100000000000000226}
   _teamListColumnCapacity: 4
+  _teamListMainColumns: 2
   _unitCardPrefab: {fileID: 7311822645093315002, guid: 4526baadcccdf43b29ffb6937e6e491e, type: 3}
-  _selectedColor:
-    serializedVersion: 2
-    rgba: 4294967295
-  _unselectedColor:
-    serializedVersion: 2
-    rgba: 1627389951
 --- !u!1 &7800000000000000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -7466,7 +7485,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.502, g: 0.502, b: 0.502, a: 0.502}
+  m_Color: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 0.5019608}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -7607,6 +7626,23 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8100000000000000120}
   m_CullTransparentMesh: 1
+--- !u!114 &8100000000000000123
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8100000000000000120}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c91c34a4f7542e2962a2b6e35f3adc4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InteractableUI
+  _debug: 0
+  _holdTime: 0.5
+  _hoverScale: 1
+  _pressScale: 1
+  _scaleTargets: []
 --- !u!114 &8100000000000000124
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7637,19 +7673,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!114 &8100000000000000123
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8100000000000000120}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7c91c34a4f7542e2962a2b6e35f3adc4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InteractableUI
-  _debug: 0
 --- !u!1 &8100000000000000125
 GameObject:
   m_ObjectHideFlags: 0
@@ -8069,7 +8092,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.502, g: 0.502, b: 0.502, a: 0.502}
+  m_Color: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 0.5019608}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -8210,6 +8233,23 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8100000000000000220}
   m_CullTransparentMesh: 1
+--- !u!114 &8100000000000000223
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8100000000000000220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c91c34a4f7542e2962a2b6e35f3adc4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InteractableUI
+  _debug: 0
+  _holdTime: 0.5
+  _hoverScale: 1
+  _pressScale: 1
+  _scaleTargets: []
 --- !u!114 &8100000000000000224
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8240,19 +8280,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!114 &8100000000000000223
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8100000000000000220}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7c91c34a4f7542e2962a2b6e35f3adc4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InteractableUI
-  _debug: 0
 --- !u!1 &8100000000000000225
 GameObject:
   m_ObjectHideFlags: 0

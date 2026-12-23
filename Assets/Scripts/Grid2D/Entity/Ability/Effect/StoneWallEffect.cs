@@ -59,7 +59,11 @@ public sealed class StoneWallEffect : AbilityEffect
             var tile = new GridPosition(ctx.State, (anchor.Dim2.x + px * offset, anchor.Dim2.y + py * offset));
             if (!ctx.State.IsTraversable(tile)) continue;
             var stone = ctx.State.Definition.CreateEntity(config, player);
-            if (ctx.State.SetEntityPosition(tile, stone)) ctx.State.MarkActed(stone, false);
+            if (ctx.State.SetEntityPosition(tile, stone))
+            {
+                ctx.State.MarkActed(stone, false);
+                ctx.State.MarkSummonedThisTurn(stone);
+            }
         }
     }
 }

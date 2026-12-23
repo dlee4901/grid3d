@@ -9,6 +9,9 @@ public class CardHandView : StateView
 {
     private const float CardSlideSmoothTime = 0.12f;
     private const int DeckCardsPerRow = 3;
+    private const float DefaultHandSpacing = 12f;
+    private const float HandHorizontalReservedWidth = 420f;
+    private const int ExpandedCardSortingOrder = 20;
 
     private static readonly Color32 MulliganScrimFill = new Color32(10, 12, 16, 155);
     private static readonly Color32 MulliganHeaderFill = new Color32(22, 26, 33, 242);
@@ -48,7 +51,7 @@ public class CardHandView : StateView
 
     private InteractableUI _swapViewButton;
     private Image _swapViewAccent;
-    private UnityEngine.UI.Outline _swapViewOutline;
+    private UISdfGraphic _swapViewGraphic;
     private TMP_Text _swapViewLabel;
 
     private InteractableUI _deckButton;
@@ -73,7 +76,7 @@ public class CardHandView : StateView
 
     private TMP_FontAsset _font;
     private SquarePortrait _portraitPrefab;
-    private float _portraitSize = CardItemView.DefaultPortraitSize;
+    private float _portraitSize;
     private TooltipStack _tooltipStack;
 
     private bool _viewingOpponent;
@@ -81,6 +84,8 @@ public class CardHandView : StateView
     private bool _trayInMulliganLayout;
     private int _expandedCardIndex = -1;
     private int _suppressClickFrame = -1;
+    private int _lastMulliganSeat = -1;
+    private float _lastHandCanvasWidth = -1f;
     private bool _dragging;
     private bool _dragMoved;
     private int _heldIndex = -1;
@@ -145,6 +150,7 @@ public class CardHandView : StateView
     {
         ResolveFont();
         ResolvePortraitPrefab();
+        if (_portraitSize <= 0f) _portraitSize = CardItemView.DefaultPortraitSize;
         BuildLayout();
         if (_gridManager == null) _gridManager = FindAnyObjectByType<GridManager>();
         if (_gridManager == null) return;
@@ -194,6 +200,7 @@ public class CardHandView : StateView
         if (_gridManager != null && _gridManager.GridState != null && !_gridManager.GridState.IsMulliganPhase)
         {
             _mulliganSelected.Clear();
+            _lastMulliganSeat = -1;
         }
     }
 
@@ -240,6 +247,15 @@ public class CardHandView : StateView
             {
                 UpdateDrag();
                 if (WasPointerReleasedThisFrame() || !IsPointerPressed()) ReleaseDrag();
+            }
+        }
+
+        if (!_trayInMulliganLayout)
+        {
+            var canvasWidth = ResolveCanvasWidth();
+            if (!Mathf.Approximately(canvasWidth, _lastHandCanvasWidth))
+            {
+                UpdateHandTraySpacing(_shownUnitIds.Count);
             }
         }
 
@@ -341,6 +357,7 @@ public class CardHandView : StateView
         if (!visible)
         {
             _deckOpen = false;
+            _lastMulliganSeat = -1;
             if (_deckOverlay != null) _deckOverlay.SetActive(false);
             if (_mulliganOverlay != null) _mulliganOverlay.SetActive(false);
             if (_entityPreviewHost != null) _entityPreviewHost.SetActive(false);
@@ -351,6 +368,19 @@ public class CardHandView : StateView
         EnsureTerrainAndLegacyPanels();
 
         var localSeat = _gridManager.LocalSeat;
+        if (!shown.IsMulliganPhase)
+        {
+            _lastMulliganSeat = -1;
+        }
+        else if (localSeat != _lastMulliganSeat)
+        {
+            _lastMulliganSeat = localSeat;
+            _mulliganSelected.Clear();
+            _viewingOpponent = false;
+            _expandedCardIndex = -1;
+            CloseKeywordTooltip();
+        }
+
         var viewedSeat = ResolveViewedSeat(shown, localSeat);
         var isLocalOwner = viewedSeat == localSeat;
         var hand = shown.GetHand(viewedSeat);
@@ -393,6 +423,11 @@ public class CardHandView : StateView
             _trayRect.anchoredPosition = Vector2.zero;
             _trayLayout.spacing = 18f;
             _trayLayout.childAlignment = TextAnchor.UpperCenter;
+
+            for (var i = 0; i < _cards.Count; i++)
+            {
+                SetCardElevated(_cards[i], false);
+            }
         }
         else
         {
@@ -402,8 +437,8 @@ public class CardHandView : StateView
             _trayRect.anchorMax = new Vector2(0.5f, 0f);
             _trayRect.pivot = new Vector2(0.5f, 0f);
             _trayRect.anchoredPosition = Vector2.zero;
-            _trayLayout.spacing = 12f;
             _trayLayout.childAlignment = TextAnchor.LowerCenter;
+            UpdateHandTraySpacing(_shownUnitIds.Count);
 
             for (var i = 0; i < _cards.Count; i++)
             {
@@ -450,9 +485,9 @@ public class CardHandView : StateView
     private void UpdateBottomRightControls(int viewedSeat, bool isLocalOwner, int deckCount, Color teamColor)
     {
         if (_swapViewAccent != null) _swapViewAccent.color = teamColor;
-        if (_swapViewOutline != null)
+        if (_swapViewGraphic != null)
         {
-            _swapViewOutline.effectColor = _viewingOpponent ? SwapButtonActiveBorder : SwapButtonBorder;
+            _swapViewGraphic.BorderColor = _viewingOpponent ? SwapButtonActiveBorder : SwapButtonBorder;
         }
         if (_swapViewLabel != null)
         {
@@ -680,6 +715,10 @@ public class CardHandView : StateView
             LayoutRebuilder.ForceRebuildLayoutImmediate(_trayRect);
             LayoutRebuilder.ForceRebuildLayoutImmediate(_mulliganStage);
         }
+        else if (!inMulliganStage)
+        {
+            UpdateHandTraySpacing(hand.Count);
+        }
     }
 
     private int ResolveSelectedCardIndex(IReadOnlyList<string> hand, string activeUnitId, bool inMulliganStage)
@@ -714,7 +753,69 @@ public class CardHandView : StateView
             var targetY = isExpanded ? card.ExpandedSlideOffset() : 0f;
             card.StepSlide(targetY, CardSlideSmoothTime);
             card.SetSpinningPortrait(isExpanded);
+            SetCardElevated(card, isExpanded);
         }
+    }
+
+    private float ResolveCanvasWidth()
+    {
+        var canvas = GetComponentInParent<Canvas>();
+        if (canvas != null && canvas.rootCanvas.transform is RectTransform canvasRect && canvasRect.rect.width > 0f)
+        {
+            return canvasRect.rect.width;
+        }
+        return Screen.width > 0 ? Screen.width : 1920f;
+    }
+
+    private void UpdateHandTraySpacing(int cardCount)
+    {
+        if (_trayLayout == null || _trayInMulliganLayout) return;
+        var canvasWidth = ResolveCanvasWidth();
+        _lastHandCanvasWidth = canvasWidth;
+        var maxWidth = Mathf.Max(CardItemView.CardWidth, canvasWidth - HandHorizontalReservedWidth);
+        var spacing = DefaultHandSpacing;
+        if (cardCount > 1)
+        {
+            var needed = cardCount * CardItemView.CardWidth + (cardCount - 1) * DefaultHandSpacing;
+            if (needed > maxWidth)
+            {
+                spacing = (maxWidth - cardCount * CardItemView.CardWidth) / (cardCount - 1);
+            }
+        }
+        if (!Mathf.Approximately(_trayLayout.spacing, spacing))
+        {
+            _trayLayout.spacing = spacing;
+            if (_trayRect != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_trayRect);
+            }
+        }
+    }
+
+    private static void SetCardElevated(CardItemView card, bool elevated)
+    {
+        if (card == null || card.VisualRect == null) return;
+        var target = card.VisualRect.gameObject;
+        var canvas = target.GetComponent<Canvas>();
+        if (!elevated)
+        {
+            if (canvas != null && canvas.overrideSorting)
+            {
+                canvas.overrideSorting = false;
+                canvas.sortingOrder = 0;
+            }
+            return;
+        }
+        if (canvas == null)
+        {
+            canvas = target.AddComponent<Canvas>();
+        }
+        if (target.GetComponent<GraphicRaycaster>() == null)
+        {
+            target.AddComponent<GraphicRaycaster>();
+        }
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = ExpandedCardSortingOrder;
     }
 
     private void UpdateMulliganStage(GridState shown, int localSeat, bool isLocalOwner)
@@ -913,7 +1014,7 @@ public class CardHandView : StateView
     {
         if (_ghost != null) Destroy(_ghost);
         if (!IdRegistry<EntityAssets>.TryGet(unitId, out var assets) || assets.Model3D == null) return;
-        var facing = _gridManager.GridState.Definition.FacingOf(seat);
+        var facing = _gridManager.PlacementFacing(seat);
         _ghost = Instantiate(assets.Model3D, Vector3.zero, EntityRenderer.RotationOf(facing));
         _ghost.SetActive(false);
     }
@@ -942,7 +1043,7 @@ public class CardHandView : StateView
             if (_dragPortrait != null) _dragPortrait.gameObject.SetActive(false);
             if (_ghost != null)
             {
-                var preferred = _gridManager.GridState.Definition.FacingOf(seat);
+                var preferred = _gridManager.PlacementFacing(seat);
                 var facing = GridUtil.DefaultFacing(cell.Position, preferred);
                 _ghost.SetActive(true);
                 _ghost.transform.SetPositionAndRotation(_gridManager.Renderer.CellCenter(cell.Position), EntityRenderer.RotationOf(facing));
@@ -1013,7 +1114,14 @@ public class CardHandView : StateView
         }
         if (clearHighlights && hadHighlights && _gridManager != null && _gridManager.Renderer != null)
         {
-            _gridManager.Renderer.Highlights.Clear();
+            if (_gridManager.Player != null && _gridManager.Player.State != null)
+            {
+                _gridManager.Player.State.OnEnter();
+            }
+            else
+            {
+                _gridManager.Renderer.Highlights.Clear();
+            }
         }
     }
 
@@ -1037,7 +1145,7 @@ public class CardHandView : StateView
         var origin = new GridSource(state, position);
         var summonable = PositionTargeting.Summon(seat, _heldUnitId).GetSelectableSteps(origin).GetPositions();
         if (summonable.Count > 0) highlights.Highlight(summonable, HighlightType.AvailableTargets);
-        var preferred = state.Definition.FacingOf(seat);
+        var preferred = _gridManager.PlacementFacing(seat);
         var facing = GridUtil.DefaultFacing(position, preferred);
         TargetingDisplay.ShowSummonEffectArea(highlights, state, seat, unitId, position, facing);
         highlights.Highlight(new HashSet<GridPosition> { position }, HighlightType.ConfirmTarget);
@@ -1219,7 +1327,7 @@ public class CardHandView : StateView
 
         var headerOutline = headerObj.GetComponent<UnityEngine.UI.Outline>();
         headerOutline.effectColor = MulliganHeaderBorder;
-        headerOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        headerOutline.effectDistance = new Vector2(2f, -2f);
 
         var headerLayout = headerObj.GetComponent<HorizontalLayoutGroup>();
         headerLayout.padding = new RectOffset(22, 22, 10, 10);
@@ -1306,20 +1414,15 @@ public class CardHandView : StateView
             "SwapPlayerView",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
+            typeof(UISdfGraphic),
             typeof(InteractableUI));
         var btnRect = (RectTransform)btnObj.transform;
         btnRect.SetParent(parent, false);
         btnRect.sizeDelta = new Vector2(54f, 46f);
 
-        var img = btnObj.GetComponent<Image>();
-        img.color = SwapButtonFill;
-        img.raycastTarget = true;
-
-        _swapViewOutline = btnObj.GetComponent<UnityEngine.UI.Outline>();
-        _swapViewOutline.effectColor = SwapButtonBorder;
-        _swapViewOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        _swapViewGraphic = btnObj.GetComponent<UISdfGraphic>();
+        _swapViewGraphic.Configure(SwapButtonFill, SwapButtonBorder, 1.5f);
+        _swapViewGraphic.raycastTarget = true;
 
         var accentObj = new GameObject("Accent", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         var accentRect = (RectTransform)accentObj.transform;
@@ -1362,25 +1465,22 @@ public class CardHandView : StateView
         slotRect.SetParent(parent, false);
         slotRect.sizeDelta = new Vector2(152f, 136f);
 
-        var backCard = new GameObject("DeckBack", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(UnityEngine.UI.Outline));
+        var backCard = new GameObject("DeckBack", typeof(RectTransform), typeof(CanvasRenderer), typeof(UISdfGraphic));
         var backRect = (RectTransform)backCard.transform;
         backRect.SetParent(slotRect, false);
         backRect.anchorMin = Vector2.zero;
         backRect.anchorMax = Vector2.one;
         backRect.offsetMin = new Vector2(6f, 6f);
         backRect.offsetMax = Vector2.zero;
-        backCard.GetComponent<Image>().color = DeckStackBackFill;
-        backCard.GetComponent<Image>().raycastTarget = false;
-        var backOutline = backCard.GetComponent<UnityEngine.UI.Outline>();
-        backOutline.effectColor = DeckCardBorder;
-        backOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        var backGraphic = backCard.GetComponent<UISdfGraphic>();
+        backGraphic.Configure(DeckStackBackFill, DeckCardBorder, 1.5f);
+        backGraphic.raycastTarget = false;
 
         var frontObj = new GameObject(
             "DeckButton",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
+            typeof(UISdfGraphic),
             typeof(InteractableUI));
         var frontRect = (RectTransform)frontObj.transform;
         frontRect.SetParent(slotRect, false);
@@ -1389,13 +1489,9 @@ public class CardHandView : StateView
         frontRect.offsetMin = Vector2.zero;
         frontRect.offsetMax = new Vector2(-6f, -6f);
 
-        var frontImg = frontObj.GetComponent<Image>();
-        frontImg.color = DeckCardFill;
-        frontImg.raycastTarget = true;
-
-        var frontOutline = frontObj.GetComponent<UnityEngine.UI.Outline>();
-        frontOutline.effectColor = DeckCardBorder;
-        frontOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        var frontGraphic = frontObj.GetComponent<UISdfGraphic>();
+        frontGraphic.Configure(DeckCardFill, DeckCardBorder, 1.5f);
+        frontGraphic.raycastTarget = true;
 
         var accentObj = new GameObject("Accent", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         var accentRect = (RectTransform)accentObj.transform;
@@ -1635,20 +1731,15 @@ public class CardHandView : StateView
             name,
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
+            typeof(UISdfGraphic),
             typeof(HorizontalLayoutGroup),
             typeof(ContentSizeFitter),
             typeof(InteractableUI));
         btnObj.transform.SetParent(parent, false);
 
-        var img = btnObj.GetComponent<Image>();
-        img.color = fill;
-        img.raycastTarget = true;
-
-        var outline = btnObj.GetComponent<UnityEngine.UI.Outline>();
-        outline.effectColor = border;
-        outline.effectDistance = new Vector2(1.5f, -1.5f);
+        var graphic = btnObj.GetComponent<UISdfGraphic>();
+        graphic.Configure(fill, border, 1.5f);
+        graphic.raycastTarget = true;
 
         var layout = btnObj.GetComponent<HorizontalLayoutGroup>();
         layout.padding = new RectOffset(padX, padX, padY, padY);

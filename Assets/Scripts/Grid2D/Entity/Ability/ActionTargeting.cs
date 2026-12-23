@@ -56,7 +56,7 @@ public sealed class PositionTargeting : ActionTargeting
         if (SummonPlayer.HasValue)
         {
             var steps = new GridSteps();
-            foreach (var position in source.Grid.GetSummonablePositions(SummonPlayer.Value))
+            foreach (var position in source.Grid.GetSummonablePositions(SummonPlayer.Value, SummonUnitId))
             {
                 steps.Add(new GridStep(position, GridDirection.All, 0));
             }

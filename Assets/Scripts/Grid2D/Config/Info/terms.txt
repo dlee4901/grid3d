@@ -1,0 +1,18 @@
+SPREAD <filters> - propogate effect to orthogonally adjacent squares that match filters
+KILL - set entity health to 0
+REVIVE - on death, summon a new copy of this entity
+
+
+###################
+STATUSES
+###################
+ATTACK [signed counter] - damage dealt by abilities
+SPEED [signed counter] - move distance
+RANGE [signed counter] - ability distance
+
+SHIELD - blocks instance of non-area ability damage from the front
+BARRIER - blocks instance of damage
+
+ROOT - cannot move this turn
+STUN - cannot move or use abilities this turn (delays do not tick down)
+

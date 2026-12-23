@@ -23,7 +23,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "TreeFall",
         DisplayName = "Timber",
-        Description = "1. When destroyed by an attack, fall in the attack direction (3 straight, 2 diagonal).\n2. Deal {Damage} damage to all units in line.",
+        Description = "1. When destroyed by an attack, fall in the attack direction (3 straight, 2 diagonal).\n2. Deal {Damage} damage to all entities in line.",
         Trigger = new Trigger
         {
             On = GameEvent.Died

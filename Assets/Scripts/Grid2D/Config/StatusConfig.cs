@@ -18,6 +18,7 @@ public sealed class StatusConfig : EffectConfig
     public bool OnePerSource { get; init; }
     public bool RemoveOnSourceDeath { get; init; }
     public bool PreventsAct { get; init; }
+    public bool PreventsAbility { get; init; }
     public bool PreventsMove { get; init; }
     public bool IgnoresWater { get; init; }
     public bool ExpireAfterTriggered { get; init; }

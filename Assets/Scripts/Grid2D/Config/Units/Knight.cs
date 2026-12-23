@@ -23,6 +23,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "KnightSummon",
         DisplayName = "Shield Bash",
+        Description = "Gain Shield.",
         Trigger = new Trigger
         {
             On = GameEvent.Played
@@ -72,17 +73,15 @@ public static partial class NewAbilityConfigs
         {
             On = GameEvent.Moved
         },
-        EffectTarget = new SeekTargeting
+        EffectTarget = new ShapeTargeting
         {
-            Range = GridSelection.Ray(GridDirection.Orthogonal, 1),
-            Filter = Occupant.Hostile,
-            Rule = SeekTargeting.SeekRule.LowestHealth
+            Shape = GridSelection.Ray(GridDirection.North, 1)
         },
         Effects = new List<AbilityEffect>
         {
             new DamageEffect
             {
-                Relation = Occupant.Hostile,
+                Relation = Occupant.Occupied & ~Occupant.Self,
                 Amount = 2
             }
         }

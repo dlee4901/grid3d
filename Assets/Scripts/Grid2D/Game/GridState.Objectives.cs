@@ -247,9 +247,10 @@ public sealed partial class GridState
         if (Definition.RosterMode && MovesRemaining < 1) return false;
         if (_acted.Contains(entity.Uid)) return false;
         if (_moveOnly.Contains(entity.Uid) && !ability.HasMoveEffect) return false;
+        if (ability.HasMoveEffect && _summonedThisTurn.Contains(entity.Uid)) return false;
         var locked = ability.HasMoveEffect
             ? StatusComponent.IsMoveLocked(entity)
-            : StatusComponent.IsActLocked(entity);
+            : StatusComponent.IsAbilityLocked(entity);
         if (locked) return false;
         if (!ability.IsCastable || ability.Locked || ability.Cooldown != 0) return false;
         return ability.HasTarget(new GridSource(this, entity.Position, entity));

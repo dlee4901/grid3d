@@ -11,9 +11,8 @@ public sealed class PushEffect : AbilityEffect
     {
         if (string.IsNullOrEmpty(formattedValue)) return null;
         var term = Pull ? "[pull]" : "[push]";
-        if (compact) return $"{term} {formattedValue}";
         var unit = formattedValue == "1" ? "tile" : "tiles";
-        return $"{term} {formattedValue} {unit}.";
+        return $"{term} entities {formattedValue} {unit}.";
     }
 
     internal override void Apply(in EffectContext ctx)

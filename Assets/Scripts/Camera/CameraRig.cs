@@ -53,6 +53,17 @@ public class CameraRig : LoggableBehaviour
 
     public bool TopDown { get; private set; } = true;
 
+    public GridDirectionFacing ForwardFacing
+    {
+        get
+        {
+            var yaw = BaseYaw(_active) + _shownYaw;
+            var quarterTurns = Mathf.RoundToInt(yaw / QuarterTurn);
+            var index = ((quarterTurns % 4) + 4) % 4;
+            return (GridDirectionFacing)index;
+        }
+    }
+
     private void OnDestroy()
     {
         if (_gridManager != null) _gridManager.StateChanged -= FaceLocalPlayer;

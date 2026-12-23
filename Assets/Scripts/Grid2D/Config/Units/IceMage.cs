@@ -24,6 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "IceMageSummon",
         DisplayName = "Flash Freeze",
+        Description = "Stun entities.",
         Windup = 1,
         Trigger = new Trigger
         {
@@ -71,7 +72,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "IceMagePassive",
         DisplayName = "Permafrost",
-        Description = "Surrounding units have -1 [speed].",
+        Description = "Surrounding entities have -1 speed.",
         Auras = new List<StatusAura>
         {
             new StatusAura

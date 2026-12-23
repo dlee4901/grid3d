@@ -79,7 +79,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "WindMagePassive",
         DisplayName = "Tailwind",
-        Description = "Grant +1 [speed] to self and surrounding units.",
+        Description = "This and surrounding entities have +1 speed.",
         Auras = new List<StatusAura>
         {
             new StatusAura

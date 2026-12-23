@@ -1,0 +1,159 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa03b9abd06c44caa813a5a81641488e, type: 3}
+  m_Name: CardPalette
+  m_EditorClassIdentifier: Assembly-CSharp::CardPalette
+  _cardWidth: 288
+  _cardAspectRatio: 1.5
+  _borderThickness: 4
+  _outerCornerRadius: 8
+  _innerCornerRadius: 8
+  _portraitSize: 112
+  _restingPeekHeight: 131
+  _expandedSlideExtra: 12
+  _mulliganAlpha: 0.52
+  _headerOutlineThickness: 2
+  _portraitInset: 2
+  _livePortraitInset: 3
+  _cardBodyFill:
+    serializedVersion: 2
+    rgba: 4282400832
+  _headerFill:
+    serializedVersion: 2
+    rgba: 4280295456
+  _sectionDividerThickness: 4
+  _portraitRecessFill:
+    serializedVersion: 2
+    rgba: 4279965203
+  _portraitFrameBorder:
+    serializedVersion: 2
+    rgba: 4282400832
+  _cardNeutralBorder:
+    serializedVersion: 2
+    rgba: 4286611584
+  _mulliganGreyOverlay:
+    serializedVersion: 2
+    rgba: 2518357266
+  _titleColor:
+    serializedVersion: 2
+    rgba: 4294768886
+  _bodyTextColor:
+    serializedVersion: 2
+    rgba: 4293978082
+  _manaFill:
+    serializedVersion: 2
+    rgba: 4292241944
+  _manaBorder:
+    serializedVersion: 2
+    rgba: 4294950506
+  _manaDiamondSlotSize: 48
+  _manaDiamondInnerSize: 30
+  _healthFill:
+    serializedVersion: 2
+    rgba: 4281872070
+  _healthBorder:
+    serializedVersion: 2
+    rgba: 4287530751
+  _healthBadgeSize: 34
+  _titleFont: {fileID: 0}
+  _manaFont: {fileID: 0}
+  _triggerFont: {fileID: 0}
+  _bodyFont: {fileID: 0}
+  _pillFont: {fileID: 0}
+  _headerFontSize: 18
+  _pillFontSize: 16
+  _statBadgeFontSize: 16
+  _bodyFontSize: 18
+  _borderPadding: 8
+  _sectionBottomPadding: 6
+  _tabRowHeight: 26
+  _bodyRowHeight: 24
+  _sharpPillHeight: 22
+  _roundedPillHeight: 20
+  _columnSpacing: 8
+  _inlineSpacing: 5
+  _sharpPillPadHorizontal: 5
+  _roundedPillPadHorizontal: 6
+  _pillInnerSpacing: 3
+  _sharpPillIconSize: 11
+  _roundedPillIconSize: 14
+  _roundedPillCornerRadius: 5
+  _triggerTabHeight: 20
+  _triggerTabCornerRadius: 4
+  _triggerTabFlareRadius: 5
+  _triggerTabPadHorizontal: 7
+  _triggerTabPadTop: 2
+  _triggerTabPadBottom: 2
+  _miniGridArrowColor:
+    serializedVersion: 2
+    rgba: 4289896598
+  _miniGridMarkColor:
+    serializedVersion: 2
+    rgba: 4294768886
+  _miniGridSpellCenterColor:
+    serializedVersion: 2
+    rgba: 4294768886
+  _miniGridWaveLineThicknessRatio: 0.18
+  _miniGridWaveLineInsetRatio: 0.12
+  _miniGridProjectileDotScale: 0.42
+  _miniGridCellGap: 2
+  _miniGridDualSpacing: 4
+  _miniGridMaxCellSize: 24
+  _miniGridMaxSizePortraitRatio: 0.4
+  _miniGridArrowWidth: 12
+  _miniGridArrowHeight: 16
+  _miniGridMultiArrowScale: 0.92
+  _miniGridSingleArrowScale: 0.86
+  _miniGridAlignTop: 1
+  _tabFill:
+    serializedVersion: 2
+    rgba: 4281608482
+  _tabText:
+    serializedVersion: 2
+    rgba: 4294503652
+  _spellTagFill:
+    serializedVersion: 2
+    rgba: 4286592084
+  _spellTagText:
+    serializedVersion: 2
+    rgba: 4294959342
+  _delayIconColor:
+    serializedVersion: 2
+    rgba: 4283609333
+  _statBadgeFill:
+    serializedVersion: 2
+    rgba: 4279965203
+  _statBadgeText:
+    serializedVersion: 2
+    rgba: 4294967295
+  _statBadgeDivider:
+    serializedVersion: 2
+    rgba: 4282595121
+  _damageIconColor:
+    serializedVersion: 2
+    rgba: 4285692927
+  _keywordBadgeLabelColor:
+    serializedVersion: 2
+    rgba: 4285317360
+  _debugPaintRowSections: 0
+  _debugIdRowColor:
+    serializedVersion: 2
+    rgba: 1614846148
+  _debugTabRowColor:
+    serializedVersion: 2
+    rgba: 1614829764
+  _debugBodyRowEvenColor:
+    serializedVersion: 2
+    rgba: 1623492672
+  _debugBodyRowOddColor:
+    serializedVersion: 2
+    rgba: 1619046464

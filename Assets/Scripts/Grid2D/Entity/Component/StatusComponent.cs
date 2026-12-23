@@ -15,6 +15,16 @@ public class StatusComponent : IEntityComponent
         }
     }
 
+    public bool PreventsAbility
+    {
+        get
+        {
+            for (var i = 0; i < _statuses.Count; i++)
+                if (_statuses[i].Config.PreventsAct || _statuses[i].Config.PreventsAbility) return true;
+            return false;
+        }
+    }
+
     public bool PreventsMove
     {
         get
@@ -29,6 +39,12 @@ public class StatusComponent : IEntityComponent
     {
         if (entity == null || !entity.TryGetComponent<StatusComponent>(out var statuses)) return false;
         return statuses.PreventsAct;
+    }
+
+    public static bool IsAbilityLocked(Entity entity)
+    {
+        if (entity == null || !entity.TryGetComponent<StatusComponent>(out var statuses)) return false;
+        return statuses.PreventsAbility;
     }
 
     public static bool IsMoveLocked(Entity entity)

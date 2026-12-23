@@ -416,7 +416,7 @@ public class EntityView : StateView
             icon.Portrait.PlaceCounter(_statusCounterCorner);
             icon.Portrait.Init(sprite);
             var signed = status.Config.Counter == StatusCounter.Signed;
-            icon.Portrait.SetCount(signed || status.Count > 0 ? status.Count : null, signed);
+            icon.Portrait.SetCount(signed || status.Count > 0 ? status.Count : null, signed && status.Id != "Speed");
             icon.Portrait.Button.OnClickCompleted += () => OnIconClicked(icon);
             _statusIcons.Add(icon);
         }

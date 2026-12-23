@@ -21,11 +21,13 @@ public class GridRenderer : LoggableBehaviour
     [SerializeField] private float _fallStagger = 0.01f;
 
     private PositionCube[] _positionCubes;
+    private TerrainType[] _renderedTerrain;
     private float _gridGroundLevel;
 
     private GridState GridState => _gridManager.GridState;
 
     public Grid Grid => _grid;
+    public CameraRig CameraRig => _cameraRig;
     public PositionCube PositionCubePrefab => _positionCubePrefab;
     public HighlightRenderer Highlights => _highlights;
     public EntityRenderer Entities => _entityRenderer;
@@ -69,7 +71,45 @@ public class GridRenderer : LoggableBehaviour
     public void RefreshUnitEdges()
     {
         _highlights.SetUnitEdges(_gridManager.DisplayedState, _gridManager.ViewerSide, _gridManager.BoardPreview);
+        RefreshTerrainTiles();
         RefreshCaptureTiles();
+    }
+
+    private void RefreshTerrainTiles()
+    {
+        if (_positionCubes == null || _renderedTerrain == null) return;
+        var state = _gridManager.DisplayedState;
+        var cubeHeight = _positionCubePrefab.transform.localScale.y;
+        for (var i = 0; i < _positionCubes.Length; i++)
+        {
+            var cube = _positionCubes[i];
+            if (cube == null) continue;
+            var pos = new GridPosition(state, i);
+            if (!state.TryGetTerrain(pos, out var terrain)) continue;
+            if (_renderedTerrain[i] == terrain) continue;
+            _renderedTerrain[i] = terrain;
+            cube.SetTerrain(terrain);
+            ApplyTerrainTransform(cube, pos, terrain, cubeHeight);
+        }
+    }
+
+    private void ApplyTerrainTransform(PositionCube cube, GridPosition gridPosition, TerrainType terrain, float cubeHeight)
+    {
+        var baseScale = _positionCubePrefab.transform.localScale;
+        var heightOffset = -cubeHeight / 2f;
+        var height = cubeHeight;
+        if (terrain == TerrainType.Water)
+        {
+            height = Mathf.Max(0.01f, cubeHeight - _waterDepth);
+            heightOffset = -cubeHeight + height * 0.5f;
+        }
+        else if (terrain == TerrainType.Chasm)
+        {
+            height = _chasmFloorThickness;
+            heightOffset = -cubeHeight + _chasmFloorThickness * 0.5f;
+        }
+        cube.transform.localScale = new Vector3(baseScale.x, height, baseScale.z);
+        cube.transform.position = CellCenter(gridPosition, heightOffset);
     }
 
     private void RefreshCaptureTiles()
@@ -125,36 +165,20 @@ public class GridRenderer : LoggableBehaviour
         _gridGroundLevel = _boardHeight;
         var cubeHeight = _positionCubePrefab.transform.localScale.y;
         _positionCubes = new PositionCube[GridState.Size];
+        _renderedTerrain = new TerrainType[GridState.Size];
         var definition = GridState.Definition;
+        var state = _gridManager.DisplayedState;
         for (var x = 0; x < GridState.X; x++)
         {
             for (var y = 0; y < GridState.Y; y++)
             {
                 var gridPosition = new GridPosition(GridState, (x, y));
                 if (!gridPosition.IsValid()) continue;
-                var terrain = definition.GetTerrain(gridPosition);
-                var heightOffset = -cubeHeight / 2f;
-                var waterHeight = Mathf.Max(0.01f, cubeHeight - _waterDepth);
-                if (terrain == TerrainType.Water)
-                {
-                    heightOffset = -cubeHeight + waterHeight * 0.5f;
-                }
-                else if (terrain == TerrainType.Chasm)
-                {
-                    heightOffset = -cubeHeight + _chasmFloorThickness * 0.5f;
-                }
-                var cube = Instantiate(_positionCubePrefab, CellCenter(gridPosition, heightOffset), Quaternion.identity, gameObject.transform);
-                if (terrain == TerrainType.Water)
-                {
-                    var scale = cube.transform.localScale;
-                    cube.transform.localScale = new Vector3(scale.x, waterHeight, scale.z);
-                }
-                else if (terrain == TerrainType.Chasm)
-                {
-                    var scale = cube.transform.localScale;
-                    cube.transform.localScale = new Vector3(scale.x, _chasmFloorThickness, scale.z);
-                }
+                var terrain = state.TryGetTerrain(gridPosition, out var liveTerrain) ? liveTerrain : definition.GetTerrain(gridPosition);
+                var cube = Instantiate(_positionCubePrefab, CellCenter(gridPosition), Quaternion.identity, gameObject.transform);
+                ApplyTerrainTransform(cube, gridPosition, terrain, cubeHeight);
                 _positionCubes[gridPosition.Dim1] = cube;
+                _renderedTerrain[gridPosition.Dim1] = terrain;
                 cube.SetTerrain(terrain);
                 cube.SetSpawnSquare(definition.IsSpawnSquare(gridPosition));
             }

@@ -12,6 +12,16 @@ public sealed class BoulderEffect : AbilityEffect
 
     public override bool TryGetValueRange(GridState state, out int min, out int max) => Damage.TryGetRange(out min, out max);
 
+    public override string DescribeClause(bool compact, string formattedValue)
+    {
+        var dmg = string.IsNullOrEmpty(formattedValue) ? "" : $"Deal {formattedValue} [damage]";
+        var spawn = string.IsNullOrEmpty(SpawnUnit) ? "" : $"[summon] {SpawnUnit} where it stops";
+        if (!string.IsNullOrEmpty(dmg) && !string.IsNullOrEmpty(spawn)) return $"{dmg} and {spawn}.";
+        if (!string.IsNullOrEmpty(dmg)) return $"{dmg}.";
+        if (!string.IsNullOrEmpty(spawn)) return $"Summon {SpawnUnit} where it stops.";
+        return "";
+    }
+
     public BoulderEffect() => Relation = Occupant.Any;
 
     public void CollectPreview(GridSource origin, HashSet<GridPosition> tiles, List<(GridPosition From, GridPosition To)> previewLines = null)
@@ -79,7 +89,11 @@ public sealed class BoulderEffect : AbilityEffect
         var player = 0;
         if (ctx.Source.TryGetComponent<ControlComponent>(out var control)) player = control.PlayerController;
         var entity = ctx.State.Definition.CreateEntity(config, player);
-        if (ctx.State.SetEntityPosition(spawnPos.Value, entity)) ctx.State.MarkActed(entity, false);
+        if (ctx.State.SetEntityPosition(spawnPos.Value, entity))
+        {
+            ctx.State.MarkActed(entity, false);
+            ctx.State.MarkSummonedThisTurn(entity);
+        }
     }
 
     private static (int dx, int dy) Direction(in EffectContext ctx, GridPosition origin)

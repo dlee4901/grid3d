@@ -279,7 +279,7 @@ public class Health : LoggableBehaviour
     {
         if (status.Config.Counter == StatusCounter.None) return null;
         if (status.Config.Counter == StatusCounter.Signed)
-            return status.Count > 0 ? $"+{status.Count}" : status.Count.ToString();
+            return status.Count > 0 && status.Id != "Speed" ? $"+{status.Count}" : status.Count.ToString();
         if (status.Config.Counter == StatusCounter.Value) return status.Count.ToString();
         return status.Count > 1 ? status.Count.ToString() : null;
     }

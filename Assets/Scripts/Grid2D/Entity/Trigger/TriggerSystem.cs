@@ -36,7 +36,7 @@ internal sealed class TriggerSystem
             var trigger = triggered.Trigger;
             if (trigger == null || trigger.On != e.On) continue;
             var ability = ReactionInstance.OwnerOf(triggered) as Ability;
-            if (ability != null && (ability.Cooldown > 0 || ability.Locked)) continue;
+            if (ability != null && (ability.Cooldown > 0 || ability.Locked || StatusComponent.IsAbilityLocked(holder))) continue;
             if (!(self && e.On == GameEvent.Died) && !_state.IsOnBoard(holder)) continue;
             var origin = new GridSource(_state, holder.Position, holder);
             if (!Hears(trigger, origin, e.Subject, self ? e.Other : e.Subject)) continue;

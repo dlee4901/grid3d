@@ -1,7 +1,10 @@
 public sealed class KillEffect : AbilityEffect
 {
     public override string DescribeClause(bool compact, string formattedValue)
-        => compact ? "[kill] target" : "[kill] target unit.";
+    {
+        if (Relation == Occupant.Self) return "Die.";
+        return "[kill] target entity.";
+    }
 
     internal override void Apply(in EffectContext ctx)
     {

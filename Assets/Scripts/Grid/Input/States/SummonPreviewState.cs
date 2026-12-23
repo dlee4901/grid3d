@@ -10,6 +10,7 @@ public class SummonPreviewState : PlayerInputState
 
     public bool Summonable => Ctx.Dispatcher.Enabled && Ctx.Grid.CanSummon(Ctx.Dispatcher.LocalSeat, UnitId, Target, Facing);
 
+    private readonly bool _canAimFacing;
     private HashSet<GridPosition> _summonable;
     private bool _holding;
     private bool _startedOnTarget;
@@ -24,7 +25,8 @@ public class SummonPreviewState : PlayerInputState
     {
         UnitId = unitId;
         Target = target;
-        var preferred = facing ?? ctx.Grid.Definition.FacingOf(ctx.Dispatcher.LocalSeat);
+        _canAimFacing = !IdRegistry<EntityConfig>.TryGet(unitId, out var config) || (!config.IsSpell && config.HasFacing);
+        var preferred = facing ?? ctx.Manager.PlacementFacing(ctx.Dispatcher.LocalSeat);
         Facing = GridUtil.DefaultFacing(target, preferred);
         _aimFacing = Facing;
     }
@@ -55,7 +57,7 @@ public class SummonPreviewState : PlayerInputState
 
     public override void OnUpdate()
     {
-        if (!_holding || Pointer.current == null || !Pointer.current.press.isPressed) return;
+        if (!_canAimFacing || !_holding || Pointer.current == null || !Pointer.current.press.isPressed) return;
         var pointerPos = Pointer.current.position.ReadValue();
         if (!_aiming)
         {

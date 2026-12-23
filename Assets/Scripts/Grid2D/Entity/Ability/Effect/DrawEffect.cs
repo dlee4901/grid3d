@@ -11,7 +11,6 @@ public sealed class DrawEffect : AbilityEffect
     public override string DescribeClause(bool compact, string formattedValue)
     {
         if (string.IsNullOrEmpty(formattedValue)) return null;
-        if (compact) return $"[draw] {formattedValue}";
         var unit = formattedValue == "1" ? "card" : "cards";
         return $"[draw] {formattedValue} {unit}.";
     }

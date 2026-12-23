@@ -1,97 +1,50 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 
 public class CardItemView : LoggableBehaviour
 {
-    public const float CardWidth = 288f;
-    public const float CardHeight = CardWidth * 1.5f;
-    public const float BorderThickness = 4f;
-    public const int OuterCornerRadius = 8;
-    public const int InnerCornerRadius = 8;
-    public const float DefaultPortraitSize = 112f;
-    public const float RestingPeekHeight = 131f;
+    public static float CardWidth => Palette.CardWidth;
+    public static float CardHeight => Palette.CardHeight;
+    public static float DefaultPortraitSize => Palette.PortraitSize;
+    public static float RestingPeekHeight => Palette.RestingPeekHeight;
 
-    private static readonly Color32 CardBodyFill = new Color32(32, 36, 44, 255);
-    private static readonly Color32 BandEvenFill = new Color32(43, 48, 58, 255);
-    private static readonly Color32 BandOddFill = new Color32(32, 36, 44, 255);
-    private static readonly Color32 HeaderFill = new Color32(26, 29, 35, 255);
-    private static readonly Color32 PortraitRecessFill = new Color32(19, 22, 27, 255);
-    private static readonly Color32 PortraitFrameBorder = new Color32(47, 53, 66, 255);
-    private static readonly Color32 TitleColor = new Color32(246, 248, 252, 255);
-    private static readonly Color32 BodyTextColor = new Color32(226, 231, 240, 255);
-    private static readonly Color32 MoveBadgeFill = new Color32(34, 41, 52, 255);
-    private static readonly Color32 MoveBadgeBorder = new Color32(82, 96, 118, 255);
-    private static readonly Color32 MoveBadgeText = new Color32(228, 236, 248, 255);
-    private static readonly Color32 ManaFill = new Color32(24, 106, 214, 255);
-    private static readonly Color32 ManaBorder = new Color32(106, 190, 255, 255);
-    private static readonly Color32 HealthPipOutlineColor = new Color32(16, 16, 16, 255);
-    private const float ManaDiamondSlotSize = 44f;
-    private const float ManaDiamondInnerSize = 29f;
-    private const float HealthPipSize = 16f;
-    private const float HealthPipOutline = 2f;
-    private static readonly Color32 CardNeutralBorder = new Color32(58, 65, 78, 255);
-    private static readonly Color32 PlayableBorder = new Color32(106, 190, 255, 255);
-    private static readonly Color32 SelectedGoldBorder = new Color32(255, 192, 0, 255);
-    private static readonly Color32 MulliganGreyOverlay = new Color32(18, 21, 27, 150);
-    private static readonly Color32 TriggerPillFill = new Color32(30, 38, 48, 255);
-    private static readonly Color32 TriggerPillBorder = new Color32(92, 134, 182, 255);
-    private static readonly Color32 TriggerPillText = new Color32(142, 197, 255, 255);
-    private static readonly Color32 PassivePillFill = new Color32(28, 44, 34, 255);
-    private static readonly Color32 PassivePillBorder = new Color32(84, 152, 102, 255);
-    private static readonly Color32 PassivePillText = new Color32(124, 227, 139, 255);
-    private static readonly Color32 StatePillText = new Color32(255, 156, 122, 255);
-    private static readonly Color32 CooldownPillFill = new Color32(64, 40, 22, 255);
-    private static readonly Color32 CooldownPillBorder = new Color32(198, 120, 48, 255);
-    private static readonly Color32 CooldownPillText = new Color32(255, 200, 126, 255);
-    private static readonly Color32 DelayPillFill = new Color32(64, 26, 32, 255);
-    private static readonly Color32 DelayPillBorder = new Color32(188, 72, 82, 255);
-    private static readonly Color32 DelayPillText = new Color32(255, 148, 156, 255);
-    private static readonly Color32 TargetingPillFill = new Color32(54, 42, 24, 255);
-    private static readonly Color32 TargetingPillBorder = new Color32(196, 148, 72, 255);
-    private static readonly Color32 TargetingPillText = new Color32(240, 192, 108, 255);
-    private static readonly Color32 SpellTagFill = new Color32(46, 34, 68, 255);
-    private static readonly Color32 SpellTagBorder = new Color32(154, 114, 224, 255);
-    private static readonly Color32 SpellTagText = new Color32(222, 202, 255, 255);
-    private static readonly Color32 EffectPillValueFill = new Color32(14, 16, 22, 115);
-    private static readonly Color32 DamagePillFill = new Color32(74, 32, 36, 255);
-    private static readonly Color32 DamagePillBorder = new Color32(217, 100, 95, 255);
-    private static readonly Color32 DamagePillText = new Color32(255, 199, 195, 255);
-    private static readonly Color32 PushPillFill = new Color32(74, 48, 25, 255);
-    private static readonly Color32 PushPillBorder = new Color32(217, 140, 69, 255);
-    private static readonly Color32 PushPillText = new Color32(255, 217, 179, 255);
-    private static readonly Color32 StatusPillFill = new Color32(29, 53, 71, 255);
-    private static readonly Color32 StatusPillBorder = new Color32(90, 169, 230, 255);
-    private static readonly Color32 StatusPillText = new Color32(199, 231, 255, 255);
-    private static readonly Color32 StatBuffPillFill = new Color32(52, 36, 71, 255);
-    private static readonly Color32 StatBuffPillBorder = new Color32(169, 123, 232, 255);
-    private static readonly Color32 StatBuffPillText = new Color32(226, 204, 255, 255);
-    private static readonly Color32 DrawPillFill = new Color32(28, 56, 38, 255);
-    private static readonly Color32 DrawPillBorder = new Color32(86, 194, 113, 255);
-    private static readonly Color32 DrawPillText = new Color32(199, 247, 211, 255);
-    private static readonly Color32 TerrainPillFill = new Color32(26, 54, 62, 255);
-    private static readonly Color32 TerrainPillBorder = new Color32(82, 184, 206, 255);
-    private static readonly Color32 TerrainPillText = new Color32(194, 240, 250, 255);
-
-
-    private static Sprite _cachedDelaySprite;
     private static readonly Dictionary<int, Sprite> RoundedSpriteCache = new();
+    private static readonly Dictionary<(int Height, int BottomRadius, int FlareRadius), Sprite> SmoothTabSpriteCache = new();
+    private static readonly Dictionary<TMP_FontAsset, TMP_FontAsset> HintedBodyFontCache = new();
 
     private RectTransform _rootRect;
     private RectTransform _visualRect;
     private CanvasGroup _canvasGroup;
+    private VerticalLayoutGroup _outerLayout;
     private Image _borderImage;
-    private Image _manaBadgeBg;
-    private UnityEngine.UI.Outline _manaBadgeOutline;
+    private UISdfGraphic _frameOverlay;
+    private Image _bodyImage;
+    private Image _headerImage;
+    private LayoutElement _headerElem;
+    private HorizontalLayoutGroup _headerLayout;
+    private HorizontalLayoutGroup _manaRowLayout;
+    private LayoutElement _manaRowElem;
+    private LayoutElement _manaSlotElem;
+    private RectTransform _manaDiamondRect;
+    private UISdfGraphic _manaDiamond;
     private TMP_Text _manaText;
-    private RectTransform _healthPipsContainer;
-    private GameObject _spellTag;
+    private GameObject _healthBadgeObj;
+    private LayoutElement _healthSlotElem;
+    private RectTransform _healthSquareRect;
+    private UISdfGraphic _healthSquare;
+    private TMP_Text _healthText;
     private TMP_Text _nameText;
     private SquarePortrait _squarePortrait;
+    private Image _fallbackPortraitFrame;
+    private UnityEngine.UI.Outline _fallbackPortraitOutline;
     private Image _fallbackPortraitImage;
     private RawImage _livePortraitImage;
+    private Image _mulliganGreyOutImage;
     private GameObject _mulliganGreyOut;
+    private VerticalLayoutGroup _abilitiesLayout;
     private Transform _abilitiesContainer;
     private InteractableUI _button;
     private TMP_FontAsset _font;
@@ -99,11 +52,12 @@ public class CardItemView : LoggableBehaviour
     private readonly Dictionary<string, TooltipContent> _links = new();
     private readonly List<(RectTransform Rect, string LinkId)> _badgeLinks = new();
     private readonly List<TMP_Text> _bodyTexts = new();
-    private readonly List<(GameObject Root, Image Fill)> _healthPips = new();
 
     private string _boundUnitId;
+    private GridState _lastState;
     private Color _teamColor = Color.white;
-    private float _fullHeight = CardHeight;
+    private float _portraitSize;
+    private float _fullHeight;
     private float _currentSlideY;
     private float _slideVelocity;
     private bool _spinningPortrait;
@@ -114,32 +68,43 @@ public class CardItemView : LoggableBehaviour
     public string UnitId => _boundUnitId;
     public float FullHeight => _fullHeight;
 
+    private static CardPalette Palette => CardPalette.Resolve();
+
     public static CardItemView Create(Transform parent, TMP_FontAsset font, SquarePortrait portraitPrefab, float portraitSize)
     {
+        var p = Palette;
         var slotObj = new GameObject("CardSlot", typeof(RectTransform), typeof(LayoutElement));
         var slotRect = (RectTransform)slotObj.transform;
         slotRect.SetParent(parent, false);
         slotRect.anchorMin = new Vector2(0.5f, 0f);
         slotRect.anchorMax = new Vector2(0.5f, 0f);
         slotRect.pivot = new Vector2(0.5f, 0f);
-        slotRect.sizeDelta = new Vector2(CardWidth, RestingPeekHeight);
+        slotRect.sizeDelta = new Vector2(p.CardWidth, p.RestingPeekHeight);
 
         var slotLayout = slotObj.GetComponent<LayoutElement>();
-        slotLayout.minWidth = CardWidth;
-        slotLayout.preferredWidth = CardWidth;
-        slotLayout.minHeight = RestingPeekHeight;
-        slotLayout.preferredHeight = RestingPeekHeight;
+        slotLayout.minWidth = p.CardWidth;
+        slotLayout.preferredWidth = p.CardWidth;
+        slotLayout.minHeight = p.RestingPeekHeight;
+        slotLayout.preferredHeight = p.RestingPeekHeight;
 
         var view = slotObj.AddComponent<CardItemView>();
-        var size = portraitSize > 0f ? portraitSize : DefaultPortraitSize;
+        var size = portraitSize > 0f ? portraitSize : p.PortraitSize;
         view.Build(slotRect, font, portraitPrefab, size);
         return view;
+    }
+
+    private void OnEnable()
+    {
+        CardPalette.AnyChanged += OnPaletteChanged;
     }
 
     private void Build(RectTransform slotRect, TMP_FontAsset font, SquarePortrait portraitPrefab, float portraitSize)
     {
         _rootRect = slotRect;
         _font = font;
+        _portraitSize = portraitSize;
+        var p = Palette;
+        _fullHeight = p.CardHeight;
 
         var visualObj = new GameObject(
             "CardVisual",
@@ -155,27 +120,25 @@ public class CardItemView : LoggableBehaviour
         _visualRect.anchorMax = new Vector2(0.5f, 1f);
         _visualRect.pivot = new Vector2(0.5f, 1f);
         _visualRect.anchoredPosition = Vector2.zero;
-        _visualRect.sizeDelta = new Vector2(CardWidth, CardHeight);
+        _visualRect.sizeDelta = new Vector2(p.CardWidth, p.CardHeight);
 
         _canvasGroup = visualObj.GetComponent<CanvasGroup>();
         _borderImage = visualObj.GetComponent<Image>();
-        _borderImage.sprite = GetRoundedSprite(OuterCornerRadius);
+        _borderImage.sprite = GetRoundedSprite(p.OuterCornerRadius);
         _borderImage.type = Image.Type.Sliced;
-        _borderImage.color = CardNeutralBorder;
+        _borderImage.color = Color.clear;
         _borderImage.raycastTarget = true;
 
         _button = visualObj.GetComponent<InteractableUI>();
 
-        var outerLayout = visualObj.GetComponent<VerticalLayoutGroup>();
-        outerLayout.padding = new RectOffset(
-            (int)BorderThickness,
-            (int)BorderThickness,
-            (int)BorderThickness,
-            (int)BorderThickness);
-        outerLayout.childControlWidth = true;
-        outerLayout.childControlHeight = true;
-        outerLayout.childForceExpandWidth = true;
-        outerLayout.childForceExpandHeight = true;
+        var borderThick = Mathf.RoundToInt(p.BorderThickness);
+        var bodyInset = Mathf.Max(0, borderThick - 1);
+        _outerLayout = visualObj.GetComponent<VerticalLayoutGroup>();
+        _outerLayout.padding = new RectOffset(bodyInset, bodyInset, bodyInset, bodyInset);
+        _outerLayout.childControlWidth = true;
+        _outerLayout.childControlHeight = true;
+        _outerLayout.childForceExpandWidth = true;
+        _outerLayout.childForceExpandHeight = true;
 
         var bodyObj = new GameObject(
             "Body",
@@ -185,16 +148,17 @@ public class CardItemView : LoggableBehaviour
             typeof(Mask),
             typeof(VerticalLayoutGroup));
         bodyObj.transform.SetParent(_visualRect, false);
-        var bodyImg = bodyObj.GetComponent<Image>();
-        bodyImg.sprite = GetRoundedSprite(InnerCornerRadius);
-        bodyImg.type = Image.Type.Sliced;
-        bodyImg.color = CardBodyFill;
-        bodyImg.raycastTarget = false;
+        _bodyImage = bodyObj.GetComponent<Image>();
+        _bodyImage.sprite = GetRoundedSprite(Mathf.Max(0, p.OuterCornerRadius - bodyInset));
+        _bodyImage.type = Image.Type.Sliced;
+        _bodyImage.color = p.CardBodyFill;
+        _bodyImage.raycastTarget = false;
 
         var bodyMask = bodyObj.GetComponent<Mask>();
         bodyMask.showMaskGraphic = true;
 
         var bodyLayout = bodyObj.GetComponent<VerticalLayoutGroup>();
+        bodyLayout.padding = new RectOffset(0, 0, 0, 0);
         bodyLayout.spacing = 0f;
         bodyLayout.childControlWidth = true;
         bodyLayout.childControlHeight = true;
@@ -203,6 +167,7 @@ public class CardItemView : LoggableBehaviour
 
         BuildTopSplit(bodyObj.transform, portraitPrefab, portraitSize);
         BuildAbilitiesContainer(bodyObj.transform);
+        BuildCardFrameOverlay(_visualRect);
         BuildMulliganGreyOut(_visualRect);
     }
 
@@ -246,9 +211,117 @@ public class CardItemView : LoggableBehaviour
         return sprite;
     }
 
+    private static Sprite GetSmoothTabSprite(int height, int bottomRadius, int flareRadius)
+    {
+        var h = Mathf.Max(4, height);
+        var rBot = Mathf.Clamp(bottomRadius, 0, h - 2);
+        var rFlare = Mathf.Clamp(flareRadius, 0, h - rBot);
+        var key = (h, rBot, rFlare);
+        if (SmoothTabSpriteCache.TryGetValue(key, out var cached) && cached != null) return cached;
+
+        const int scale = 2;
+        var sideSpan = rFlare + rBot;
+        var logicalW = sideSpan * 2 + 4;
+        var halfW = logicalW * 0.5f;
+        var texW = logicalW * scale;
+        var texH = h * scale;
+
+        var tex = new Texture2D(texW, texH, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color32[texW * texH];
+        for (var y = 0; y < texH; y++)
+        {
+            var py = (y + 0.5f) / scale;
+            var rowOffset = y * texW;
+            for (var x = 0; x < texW; x++)
+            {
+                var px = (x + 0.5f) / scale;
+                var mx = px <= halfW ? px : logicalW - px;
+                float dist;
+                if (mx <= sideSpan)
+                {
+                    if (rFlare > 0 && py >= h - rFlare)
+                    {
+                        if (mx >= rFlare)
+                        {
+                            dist = -10f;
+                        }
+                        else
+                        {
+                            var dy = py - (h - rFlare);
+                            dist = rFlare - Mathf.Sqrt(mx * mx + dy * dy);
+                        }
+                    }
+                    else if (rBot > 0 && py < rBot)
+                    {
+                        var dx = sideSpan - mx;
+                        var dy = rBot - py;
+                        dist = Mathf.Sqrt(dx * dx + dy * dy) - rBot;
+                    }
+                    else
+                    {
+                        dist = rFlare - mx;
+                    }
+                }
+                else
+                {
+                    dist = -10f;
+                }
+                var alpha = Mathf.Clamp01(0.5f - dist);
+                pixels[rowOffset + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+            }
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);
+        var sideBorder = (sideSpan + 1) * scale;
+        var sprite = Sprite.Create(
+            tex,
+            new Rect(0f, 0f, texW, texH),
+            new Vector2(0.5f, 0.5f),
+            100f * scale,
+            0,
+            SpriteMeshType.FullRect,
+            new Vector4(sideBorder, 0f, sideBorder, 0f));
+        SmoothTabSpriteCache[key] = sprite;
+        return sprite;
+    }
+
+    private void BuildCardFrameOverlay(RectTransform parent)
+    {
+        var p = Palette;
+        var frameObj = new GameObject(
+            "CardFrameOverlay",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(UISdfGraphic),
+            typeof(LayoutElement));
+        var frameRect = (RectTransform)frameObj.transform;
+        frameRect.SetParent(parent, false);
+        frameRect.anchorMin = Vector2.zero;
+        frameRect.anchorMax = Vector2.one;
+        frameRect.offsetMin = Vector2.zero;
+        frameRect.offsetMax = Vector2.zero;
+
+        var elem = frameObj.GetComponent<LayoutElement>();
+        elem.ignoreLayout = true;
+
+        _frameOverlay = frameObj.GetComponent<UISdfGraphic>();
+        _frameOverlay.Configure(p.CardNeutralBorder, Color.clear, p.BorderThickness, p.OuterCornerRadius, UISdfShape.RoundedFrame);
+        _frameOverlay.raycastTarget = false;
+    }
+
     private void BuildMulliganGreyOut(RectTransform parent)
     {
-        var overlayObj = new GameObject("MulliganGreyOut", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+        var p = Palette;
+        var overlayObj = new GameObject(
+            "MulliganGreyOut",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image),
+            typeof(LayoutElement));
         var overlayRect = (RectTransform)overlayObj.transform;
         overlayRect.SetParent(parent, false);
         overlayRect.anchorMin = Vector2.zero;
@@ -259,11 +332,11 @@ public class CardItemView : LoggableBehaviour
         var elem = overlayObj.GetComponent<LayoutElement>();
         elem.ignoreLayout = true;
 
-        var img = overlayObj.GetComponent<Image>();
-        img.sprite = GetRoundedSprite(OuterCornerRadius);
-        img.type = Image.Type.Sliced;
-        img.color = MulliganGreyOverlay;
-        img.raycastTarget = false;
+        _mulliganGreyOutImage = overlayObj.GetComponent<Image>();
+        _mulliganGreyOutImage.sprite = GetRoundedSprite(p.OuterCornerRadius);
+        _mulliganGreyOutImage.type = Image.Type.Sliced;
+        _mulliganGreyOutImage.color = p.MulliganGreyOverlay;
+        _mulliganGreyOutImage.raycastTarget = false;
 
         _mulliganGreyOut = overlayObj;
         _mulliganGreyOut.SetActive(false);
@@ -271,8 +344,9 @@ public class CardItemView : LoggableBehaviour
 
     private void BuildTopSplit(Transform parent, SquarePortrait portraitPrefab, float portraitSize)
     {
-        const int headerPad = 8;
-        var headerHeight = portraitSize + headerPad * 2f;
+        var p = Palette;
+        var borderPad = p.BorderPadding;
+        var headerHeight = portraitSize + borderPad * 2f;
         var splitObj = new GameObject(
             "TopSplit",
             typeof(RectTransform),
@@ -282,23 +356,23 @@ public class CardItemView : LoggableBehaviour
             typeof(LayoutElement));
         splitObj.transform.SetParent(parent, false);
 
-        var splitImg = splitObj.GetComponent<Image>();
-        splitImg.color = HeaderFill;
-        splitImg.raycastTarget = false;
+        _headerImage = splitObj.GetComponent<Image>();
+        _headerImage.color = p.HeaderFill;
+        _headerImage.raycastTarget = false;
 
-        var splitElem = splitObj.GetComponent<LayoutElement>();
-        splitElem.minHeight = headerHeight;
-        splitElem.preferredHeight = headerHeight;
-        splitElem.flexibleHeight = 0f;
+        _headerElem = splitObj.GetComponent<LayoutElement>();
+        _headerElem.minHeight = headerHeight;
+        _headerElem.preferredHeight = headerHeight;
+        _headerElem.flexibleHeight = 0f;
 
-        var splitLayout = splitObj.GetComponent<HorizontalLayoutGroup>();
-        splitLayout.padding = new RectOffset(headerPad, headerPad, headerPad, headerPad);
-        splitLayout.spacing = headerPad;
-        splitLayout.childAlignment = TextAnchor.MiddleLeft;
-        splitLayout.childControlWidth = true;
-        splitLayout.childControlHeight = true;
-        splitLayout.childForceExpandWidth = false;
-        splitLayout.childForceExpandHeight = false;
+        _headerLayout = splitObj.GetComponent<HorizontalLayoutGroup>();
+        _headerLayout.padding = new RectOffset(borderPad, borderPad, borderPad, borderPad);
+        _headerLayout.spacing = p.ColumnSpacing;
+        _headerLayout.childAlignment = TextAnchor.MiddleLeft;
+        _headerLayout.childControlWidth = true;
+        _headerLayout.childControlHeight = true;
+        _headerLayout.childForceExpandWidth = false;
+        _headerLayout.childForceExpandHeight = false;
 
         BuildTopLeftColumn(splitObj.transform, portraitSize);
         BuildTopRightPortrait(splitObj.transform, portraitPrefab, portraitSize);
@@ -306,11 +380,13 @@ public class CardItemView : LoggableBehaviour
 
     private void BuildTopLeftColumn(Transform parent, float portraitSize)
     {
+        var p = Palette;
         var leftObj = new GameObject("TopLeft", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
         leftObj.transform.SetParent(parent, false);
 
         var leftLayout = leftObj.GetComponent<VerticalLayoutGroup>();
-        leftLayout.spacing = 4f;
+        leftLayout.padding = new RectOffset(0, 0, 0, 0);
+        leftLayout.spacing = 0f;
         leftLayout.childAlignment = TextAnchor.UpperLeft;
         leftLayout.childControlWidth = true;
         leftLayout.childControlHeight = true;
@@ -319,51 +395,50 @@ public class CardItemView : LoggableBehaviour
 
         var leftElem = leftObj.GetComponent<LayoutElement>();
         leftElem.flexibleWidth = 1f;
-        leftElem.minWidth = 120f;
         leftElem.minHeight = portraitSize;
         leftElem.preferredHeight = portraitSize;
 
         var manaRow = new GameObject("ManaRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
         manaRow.transform.SetParent(leftObj.transform, false);
-        var manaRowElem = manaRow.GetComponent<LayoutElement>();
-        manaRowElem.minHeight = ManaDiamondSlotSize;
-        manaRowElem.preferredHeight = ManaDiamondSlotSize;
-        manaRowElem.flexibleHeight = 0f;
+        _manaRowElem = manaRow.GetComponent<LayoutElement>();
+        _manaRowElem.minHeight = p.ManaDiamondSlotSize;
+        _manaRowElem.preferredHeight = p.ManaDiamondSlotSize;
+        _manaRowElem.flexibleHeight = 0f;
 
-        var manaRowLayout = manaRow.GetComponent<HorizontalLayoutGroup>();
-        manaRowLayout.padding = new RectOffset(2, 0, 0, 0);
-        manaRowLayout.spacing = 8f;
-        manaRowLayout.childAlignment = TextAnchor.MiddleLeft;
-        manaRowLayout.childControlWidth = true;
-        manaRowLayout.childControlHeight = true;
-        manaRowLayout.childForceExpandWidth = false;
-        manaRowLayout.childForceExpandHeight = false;
+        _manaRowLayout = manaRow.GetComponent<HorizontalLayoutGroup>();
+        _manaRowLayout.padding = new RectOffset(0, 0, 0, 0);
+        _manaRowLayout.spacing = p.BorderPadding;
+        _manaRowLayout.childAlignment = TextAnchor.MiddleLeft;
+        _manaRowLayout.childControlWidth = true;
+        _manaRowLayout.childControlHeight = true;
+        _manaRowLayout.childForceExpandWidth = false;
+        _manaRowLayout.childForceExpandHeight = false;
 
         var manaObj = new GameObject("ManaDiamond", typeof(RectTransform), typeof(LayoutElement));
         manaObj.transform.SetParent(manaRow.transform, false);
-        var manaElem = manaObj.GetComponent<LayoutElement>();
-        manaElem.minWidth = ManaDiamondSlotSize;
-        manaElem.preferredWidth = ManaDiamondSlotSize;
-        manaElem.minHeight = ManaDiamondSlotSize;
-        manaElem.preferredHeight = ManaDiamondSlotSize;
+        _manaSlotElem = manaObj.GetComponent<LayoutElement>();
+        _manaSlotElem.minWidth = p.ManaDiamondSlotSize;
+        _manaSlotElem.preferredWidth = p.ManaDiamondSlotSize;
+        _manaSlotElem.minHeight = p.ManaDiamondSlotSize;
+        _manaSlotElem.preferredHeight = p.ManaDiamondSlotSize;
 
-        var diamondObj = new GameObject("DiamondBg", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(UnityEngine.UI.Outline));
-        var diamondRect = (RectTransform)diamondObj.transform;
-        diamondRect.SetParent(manaObj.transform, false);
-        diamondRect.anchorMin = new Vector2(0.5f, 0.5f);
-        diamondRect.anchorMax = new Vector2(0.5f, 0.5f);
-        diamondRect.pivot = new Vector2(0.5f, 0.5f);
-        diamondRect.anchoredPosition = Vector2.zero;
-        diamondRect.sizeDelta = new Vector2(ManaDiamondInnerSize, ManaDiamondInnerSize);
-        diamondRect.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        var diamondDiag = Mathf.Min(p.ManaDiamondSlotSize, (p.ManaDiamondInnerSize + p.HeaderOutlineThickness * 2f) * 1.41421356f);
+        var diamondObj = new GameObject(
+            "DiamondBg",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(UISdfGraphic));
+        _manaDiamondRect = (RectTransform)diamondObj.transform;
+        _manaDiamondRect.SetParent(manaObj.transform, false);
+        _manaDiamondRect.anchorMin = new Vector2(0.5f, 0.5f);
+        _manaDiamondRect.anchorMax = new Vector2(0.5f, 0.5f);
+        _manaDiamondRect.pivot = new Vector2(0.5f, 0.5f);
+        _manaDiamondRect.anchoredPosition = Vector2.zero;
+        _manaDiamondRect.sizeDelta = new Vector2(diamondDiag, diamondDiag);
 
-        _manaBadgeBg = diamondObj.GetComponent<Image>();
-        _manaBadgeBg.color = ManaFill;
-        _manaBadgeBg.raycastTarget = false;
-
-        _manaBadgeOutline = diamondObj.GetComponent<UnityEngine.UI.Outline>();
-        _manaBadgeOutline.effectColor = ManaBorder;
-        _manaBadgeOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        _manaDiamond = diamondObj.GetComponent<UISdfGraphic>();
+        _manaDiamond.Configure(p.ManaFill, p.ManaBorder, p.HeaderOutlineThickness, 0f, UISdfShape.Diamond);
+        _manaDiamond.raycastTarget = false;
 
         var manaTextObj = new GameObject("Cost", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         var manaTextRect = (RectTransform)manaTextObj.transform;
@@ -373,44 +448,65 @@ public class CardItemView : LoggableBehaviour
         manaTextRect.offsetMin = Vector2.zero;
         manaTextRect.offsetMax = Vector2.zero;
         _manaText = manaTextObj.GetComponent<TextMeshProUGUI>();
-        if (_font != null) _manaText.font = _font;
-        _manaText.fontSize = 22f;
-        _manaText.fontStyle = FontStyles.Bold;
+        var manaFont = p.ResolveFont(p.ManaFont, _font);
+        if (manaFont != null) _manaText.font = manaFont;
+        _manaText.fontSize = p.HeaderFontSize;
         _manaText.color = Color.white;
         _manaText.alignment = TextAlignmentOptions.Center;
         _manaText.raycastTarget = false;
 
-        var pipsObj = new GameObject("HealthPips", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-        _healthPipsContainer = (RectTransform)pipsObj.transform;
-        _healthPipsContainer.SetParent(manaRow.transform, false);
-        var pipsElem = pipsObj.GetComponent<LayoutElement>();
-        pipsElem.flexibleWidth = 1f;
-        pipsElem.minHeight = HealthPipSize;
-        pipsElem.preferredHeight = HealthPipSize;
+        _healthBadgeObj = new GameObject("HealthSquare", typeof(RectTransform), typeof(LayoutElement));
+        _healthBadgeObj.transform.SetParent(manaRow.transform, false);
+        _healthSlotElem = _healthBadgeObj.GetComponent<LayoutElement>();
+        _healthSlotElem.minWidth = p.HealthBadgeSize;
+        _healthSlotElem.preferredWidth = p.HealthBadgeSize;
+        _healthSlotElem.minHeight = p.HealthBadgeSize;
+        _healthSlotElem.preferredHeight = p.HealthBadgeSize;
 
-        var pipsLayout = pipsObj.GetComponent<HorizontalLayoutGroup>();
-        pipsLayout.spacing = 0f;
-        pipsLayout.childAlignment = TextAnchor.MiddleLeft;
-        pipsLayout.childControlWidth = false;
-        pipsLayout.childControlHeight = false;
-        pipsLayout.childForceExpandWidth = false;
-        pipsLayout.childForceExpandHeight = false;
+        var healthSquareObj = new GameObject(
+            "SquareBg",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(UISdfGraphic));
+        _healthSquareRect = (RectTransform)healthSquareObj.transform;
+        _healthSquareRect.SetParent(_healthBadgeObj.transform, false);
+        _healthSquareRect.anchorMin = new Vector2(0.5f, 0.5f);
+        _healthSquareRect.anchorMax = new Vector2(0.5f, 0.5f);
+        _healthSquareRect.pivot = new Vector2(0.5f, 0.5f);
+        _healthSquareRect.anchoredPosition = Vector2.zero;
+        _healthSquareRect.sizeDelta = new Vector2(p.HealthBadgeSize, p.HealthBadgeSize);
 
-        var spellTagRect = CreatePill(manaRow.transform, "SPELL", SpellTagFill, SpellTagBorder, SpellTagText);
-        _spellTag = spellTagRect.gameObject;
-        _spellTag.SetActive(false);
+        _healthSquare = healthSquareObj.GetComponent<UISdfGraphic>();
+        _healthSquare.Configure(p.HealthFill, p.HealthBorder, p.HeaderOutlineThickness, 0f, UISdfShape.RoundedRect);
+        _healthSquare.raycastTarget = false;
+
+        var healthTextObj = new GameObject("Health", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        var healthTextRect = (RectTransform)healthTextObj.transform;
+        healthTextRect.SetParent(_healthBadgeObj.transform, false);
+        healthTextRect.anchorMin = Vector2.zero;
+        healthTextRect.anchorMax = Vector2.one;
+        healthTextRect.offsetMin = Vector2.zero;
+        healthTextRect.offsetMax = Vector2.zero;
+        _healthText = healthTextObj.GetComponent<TextMeshProUGUI>();
+        if (manaFont != null) _healthText.font = manaFont;
+        _healthText.fontSize = p.HeaderFontSize;
+        _healthText.color = Color.white;
+        _healthText.alignment = TextAlignmentOptions.Center;
+        _healthText.raycastTarget = false;
+        _healthBadgeObj.SetActive(false);
 
         var nameObj = new GameObject("Name", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
         nameObj.transform.SetParent(leftObj.transform, false);
         _nameText = nameObj.GetComponent<TextMeshProUGUI>();
-        if (_font != null) _nameText.font = _font;
-        _nameText.fontSize = 21f;
+        var titleFont = p.ResolveFont(p.TitleFont, _font);
+        if (titleFont != null) _nameText.font = titleFont;
+        _nameText.fontSize = p.HeaderFontSize;
         _nameText.enableAutoSizing = true;
-        _nameText.fontSizeMin = 14f;
-        _nameText.fontSizeMax = 21f;
-        _nameText.fontStyle = FontStyles.Bold;
-        _nameText.color = TitleColor;
+        _nameText.fontSizeMin = Mathf.Min(p.PillFontSize, p.HeaderFontSize);
+        _nameText.fontSizeMax = p.HeaderFontSize;
+        _nameText.color = p.TitleColor;
         _nameText.alignment = TextAlignmentOptions.BottomLeft;
+        _nameText.margin = Vector4.zero;
         _nameText.overflowMode = TextOverflowModes.Ellipsis;
         _nameText.textWrappingMode = TextWrappingModes.Normal;
         _nameText.raycastTarget = false;
@@ -418,12 +514,11 @@ public class CardItemView : LoggableBehaviour
         var nameElem = nameObj.GetComponent<LayoutElement>();
         nameElem.flexibleWidth = 1f;
         nameElem.flexibleHeight = 1f;
-        nameElem.minWidth = 48f;
-        nameElem.minHeight = 60f;
     }
 
     private void BuildTopRightPortrait(Transform parent, SquarePortrait portraitPrefab, float portraitSize)
     {
+        var p = Palette;
         var slotObj = new GameObject("PortraitSlot", typeof(RectTransform), typeof(LayoutElement));
         var slotRect = (RectTransform)slotObj.transform;
         slotRect.SetParent(parent, false);
@@ -451,25 +546,25 @@ public class CardItemView : LoggableBehaviour
             group.interactable = false;
             if (_squarePortrait.Button != null) _squarePortrait.Button.enabled = false;
             _squarePortrait.SetArmed(false);
-            _squarePortrait.SetBorderOverride(PortraitFrameBorder);
+            _squarePortrait.SetBorderOverride(p.PortraitFrameBorder);
         }
         else
         {
-            var frameImg = slotObj.AddComponent<Image>();
-            frameImg.color = PortraitRecessFill;
-            frameImg.raycastTarget = false;
+            _fallbackPortraitFrame = slotObj.AddComponent<Image>();
+            _fallbackPortraitFrame.color = p.PortraitRecessFill;
+            _fallbackPortraitFrame.raycastTarget = false;
 
-            var outline = slotObj.AddComponent<UnityEngine.UI.Outline>();
-            outline.effectColor = PortraitFrameBorder;
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            _fallbackPortraitOutline = slotObj.AddComponent<UnityEngine.UI.Outline>();
+            _fallbackPortraitOutline.effectColor = p.PortraitFrameBorder;
+            _fallbackPortraitOutline.effectDistance = new Vector2(p.HeaderOutlineThickness, -p.HeaderOutlineThickness);
 
             var imgObj = new GameObject("Portrait", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             var imgRect = (RectTransform)imgObj.transform;
             imgRect.SetParent(slotRect, false);
             imgRect.anchorMin = Vector2.zero;
             imgRect.anchorMax = Vector2.one;
-            imgRect.offsetMin = new Vector2(2f, 2f);
-            imgRect.offsetMax = new Vector2(-2f, -2f);
+            imgRect.offsetMin = new Vector2(p.PortraitInset, p.PortraitInset);
+            imgRect.offsetMax = new Vector2(-p.PortraitInset, -p.PortraitInset);
 
             _fallbackPortraitImage = imgObj.GetComponent<Image>();
             _fallbackPortraitImage.preserveAspect = true;
@@ -478,11 +573,25 @@ public class CardItemView : LoggableBehaviour
 
         var liveObj = new GameObject("LivePortrait", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
         var liveRect = (RectTransform)liveObj.transform;
-        liveRect.SetParent(slotRect, false);
-        liveRect.anchorMin = Vector2.zero;
-        liveRect.anchorMax = Vector2.one;
-        liveRect.offsetMin = new Vector2(3f, 3f);
-        liveRect.offsetMax = new Vector2(-3f, -3f);
+        if (_squarePortrait != null && _squarePortrait.Image != null)
+        {
+            var portraitImageRect = _squarePortrait.Image.rectTransform;
+            liveRect.SetParent(portraitImageRect.parent, false);
+            liveRect.SetSiblingIndex(portraitImageRect.GetSiblingIndex() + 1);
+            liveRect.anchorMin = portraitImageRect.anchorMin;
+            liveRect.anchorMax = portraitImageRect.anchorMax;
+            liveRect.pivot = portraitImageRect.pivot;
+            liveRect.offsetMin = portraitImageRect.offsetMin;
+            liveRect.offsetMax = portraitImageRect.offsetMax;
+        }
+        else
+        {
+            liveRect.SetParent(slotRect, false);
+            liveRect.anchorMin = Vector2.zero;
+            liveRect.anchorMax = Vector2.one;
+            liveRect.offsetMin = new Vector2(p.LivePortraitInset, p.LivePortraitInset);
+            liveRect.offsetMax = new Vector2(-p.LivePortraitInset, -p.LivePortraitInset);
+        }
         _livePortraitImage = liveObj.GetComponent<RawImage>();
         _livePortraitImage.raycastTarget = false;
         _livePortraitImage.enabled = false;
@@ -492,13 +601,13 @@ public class CardItemView : LoggableBehaviour
     {
         var listObj = new GameObject("Abilities", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
         listObj.transform.SetParent(parent, false);
-        var layout = listObj.GetComponent<VerticalLayoutGroup>();
-        layout.padding = new RectOffset(0, 0, 0, 0);
-        layout.spacing = 0f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = true;
-        layout.childForceExpandHeight = false;
+        _abilitiesLayout = listObj.GetComponent<VerticalLayoutGroup>();
+        _abilitiesLayout.padding = new RectOffset(0, 0, 0, 0);
+        _abilitiesLayout.spacing = 0f;
+        _abilitiesLayout.childControlWidth = true;
+        _abilitiesLayout.childControlHeight = true;
+        _abilitiesLayout.childForceExpandWidth = true;
+        _abilitiesLayout.childForceExpandHeight = false;
 
         var elem = listObj.GetComponent<LayoutElement>();
         elem.flexibleHeight = 1f;
@@ -506,30 +615,170 @@ public class CardItemView : LoggableBehaviour
         _abilitiesContainer = listObj.transform;
     }
 
+    private void OnPaletteChanged()
+    {
+        if (!isActiveAndEnabled || _visualRect == null) return;
+        RefreshStyle();
+    }
+
+    public void RefreshStyle()
+    {
+        var p = Palette;
+        var borderPad = p.BorderPadding;
+        var borderThick = Mathf.RoundToInt(p.BorderThickness);
+        var bodyInset = Mathf.Max(0, borderThick - 1);
+
+        _fullHeight = p.CardHeight;
+        _visualRect.sizeDelta = new Vector2(p.CardWidth, p.CardHeight);
+
+        if (_outerLayout != null)
+        {
+            _outerLayout.padding = new RectOffset(bodyInset, bodyInset, bodyInset, bodyInset);
+        }
+        if (_borderImage != null)
+        {
+            _borderImage.sprite = GetRoundedSprite(p.OuterCornerRadius);
+            _borderImage.color = Color.clear;
+        }
+        if (_frameOverlay != null)
+        {
+            _frameOverlay.Configure(p.CardNeutralBorder, Color.clear, p.BorderThickness, p.OuterCornerRadius, UISdfShape.RoundedFrame);
+        }
+        if (_bodyImage != null)
+        {
+            _bodyImage.sprite = GetRoundedSprite(Mathf.Max(0, p.OuterCornerRadius - bodyInset));
+            _bodyImage.color = p.CardBodyFill;
+        }
+        if (_headerImage != null) _headerImage.color = p.HeaderFill;
+        if (_headerElem != null)
+        {
+            var headerHeight = _portraitSize + borderPad * 2f;
+            _headerElem.minHeight = headerHeight;
+            _headerElem.preferredHeight = headerHeight;
+        }
+        if (_headerLayout != null)
+        {
+            _headerLayout.padding = new RectOffset(borderPad, borderPad, borderPad, borderPad);
+            _headerLayout.spacing = p.ColumnSpacing;
+        }
+        if (_manaRowElem != null)
+        {
+            _manaRowElem.minHeight = p.ManaDiamondSlotSize;
+            _manaRowElem.preferredHeight = p.ManaDiamondSlotSize;
+        }
+        if (_manaRowLayout != null)
+        {
+            _manaRowLayout.padding = new RectOffset(0, 0, 0, 0);
+            _manaRowLayout.spacing = p.BorderPadding;
+        }
+        if (_manaSlotElem != null)
+        {
+            _manaSlotElem.minWidth = p.ManaDiamondSlotSize;
+            _manaSlotElem.preferredWidth = p.ManaDiamondSlotSize;
+            _manaSlotElem.minHeight = p.ManaDiamondSlotSize;
+            _manaSlotElem.preferredHeight = p.ManaDiamondSlotSize;
+        }
+        if (_manaDiamondRect != null)
+        {
+            var diamondDiag = Mathf.Min(p.ManaDiamondSlotSize, (p.ManaDiamondInnerSize + p.HeaderOutlineThickness * 2f) * 1.41421356f);
+            _manaDiamondRect.sizeDelta = new Vector2(diamondDiag, diamondDiag);
+        }
+        if (_manaDiamond != null)
+        {
+            _manaDiamond.Configure(p.ManaFill, p.ManaBorder, p.HeaderOutlineThickness, 0f, UISdfShape.Diamond);
+        }
+        if (_manaText != null)
+        {
+            var manaFont = p.ResolveFont(p.ManaFont, _font);
+            if (manaFont != null) _manaText.font = manaFont;
+            _manaText.fontSize = p.HeaderFontSize;
+        }
+        if (_healthSlotElem != null)
+        {
+            _healthSlotElem.minWidth = p.HealthBadgeSize;
+            _healthSlotElem.preferredWidth = p.HealthBadgeSize;
+            _healthSlotElem.minHeight = p.HealthBadgeSize;
+            _healthSlotElem.preferredHeight = p.HealthBadgeSize;
+        }
+        if (_healthSquareRect != null)
+        {
+            _healthSquareRect.sizeDelta = new Vector2(p.HealthBadgeSize, p.HealthBadgeSize);
+        }
+        if (_healthSquare != null)
+        {
+            _healthSquare.Configure(p.HealthFill, p.HealthBorder, p.HeaderOutlineThickness, 0f, UISdfShape.RoundedRect);
+        }
+        if (_healthText != null)
+        {
+            var manaFont = p.ResolveFont(p.ManaFont, _font);
+            if (manaFont != null) _healthText.font = manaFont;
+            _healthText.fontSize = p.HeaderFontSize;
+        }
+        if (_nameText != null)
+        {
+            var titleFont = p.ResolveFont(p.TitleFont, _font);
+            if (titleFont != null) _nameText.font = titleFont;
+            _nameText.fontSize = p.HeaderFontSize;
+            _nameText.fontSizeMin = Mathf.Min(p.PillFontSize, p.HeaderFontSize);
+            _nameText.fontSizeMax = p.HeaderFontSize;
+            _nameText.color = p.TitleColor;
+        }
+        if (_squarePortrait != null) _squarePortrait.SetBorderOverride(p.PortraitFrameBorder);
+        if (_fallbackPortraitFrame != null) _fallbackPortraitFrame.color = p.PortraitRecessFill;
+        if (_fallbackPortraitOutline != null)
+        {
+            _fallbackPortraitOutline.effectColor = p.PortraitFrameBorder;
+            _fallbackPortraitOutline.effectDistance = new Vector2(p.HeaderOutlineThickness, -p.HeaderOutlineThickness);
+        }
+        if (_mulliganGreyOutImage != null)
+        {
+            _mulliganGreyOutImage.sprite = GetRoundedSprite(p.OuterCornerRadius);
+            _mulliganGreyOutImage.color = p.MulliganGreyOverlay;
+        }
+        if (_abilitiesLayout != null)
+        {
+            _abilitiesLayout.padding = new RectOffset(0, 0, 0, 0);
+            _abilitiesLayout.spacing = 0f;
+        }
+
+        if (!string.IsNullOrEmpty(_boundUnitId) && _lastState != null && IdRegistry<EntityConfig>.TryGet(_boundUnitId, out var config))
+        {
+            RebuildAbilities(config, _lastState);
+        }
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_visualRect);
+    }
+
     public void BindUnit(string unitId, GridState state, Color teamColor)
     {
         var unitChanged = _boundUnitId != unitId;
         var colorChanged = _teamColor != teamColor;
         _teamColor = teamColor;
+        _lastState = state;
 
         if (!unitChanged && !colorChanged) return;
 
         _boundUnitId = unitId;
         if (!IdRegistry<EntityConfig>.TryGet(unitId, out var config)) return;
 
+        var p = Palette;
         _manaText.text = config.Cost.ToString();
-        var healthCount = !config.IsSpell && config.Health > 0 ? config.Health : 0;
-        SetHealthPips(healthCount, teamColor);
-        if (_spellTag != null) _spellTag.SetActive(config.IsSpell);
         _nameText.text = DisplayNames.Of(config).ToUpperInvariant();
+        var hasHealth = !config.IsSpell && config.Health > 0;
+        if (_healthBadgeObj != null)
+        {
+            _healthBadgeObj.SetActive(hasHealth);
+            if (hasHealth && _healthText != null)
+            {
+                _healthText.text = config.Health.ToString();
+            }
+        }
 
         if (_squarePortrait != null)
         {
             _squarePortrait.Configure(PortraitElements.None);
             _squarePortrait.BindUnit(unitId, teamColor);
-            _squarePortrait.SetHealthVisible(false);
             _squarePortrait.SetArmed(false);
-            _squarePortrait.SetBorderOverride(PortraitFrameBorder);
+            _squarePortrait.SetBorderOverride(p.PortraitFrameBorder);
         }
         else if (_fallbackPortraitImage != null)
         {
@@ -551,8 +800,8 @@ public class CardItemView : LoggableBehaviour
             if (_spinningPortrait) ApplySpinningPortrait(true);
         }
 
-        _fullHeight = CardHeight;
-        _visualRect.sizeDelta = new Vector2(CardWidth, CardHeight);
+        _fullHeight = p.CardHeight;
+        _visualRect.sizeDelta = new Vector2(p.CardWidth, p.CardHeight);
         LayoutRebuilder.ForceRebuildLayoutImmediate(_visualRect);
     }
 
@@ -587,6 +836,7 @@ public class CardItemView : LoggableBehaviour
 
     private void OnDisable()
     {
+        CardPalette.AnyChanged -= OnPaletteChanged;
         if (_spinningPortrait)
         {
             _spinningPortrait = false;
@@ -596,65 +846,29 @@ public class CardItemView : LoggableBehaviour
 
     private void OnDestroy()
     {
+        CardPalette.AnyChanged -= OnPaletteChanged;
         SpinningPortraitPreview.Release(this);
-    }
-
-    private void SetHealthPips(int count, Color teamColor)
-    {
-        if (_healthPipsContainer == null) return;
-        var visible = count > 0;
-        _healthPipsContainer.gameObject.SetActive(visible);
-        if (!visible) return;
-
-        var pipSize = count > 5 ? Mathf.Floor(82f / count) : HealthPipSize;
-        for (var i = 0; i < count; i++)
-        {
-            while (_healthPips.Count <= i)
-            {
-                var root = new GameObject("Pip", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                var rootRect = (RectTransform)root.transform;
-                rootRect.SetParent(_healthPipsContainer, false);
-                var outline = root.GetComponent<Image>();
-                outline.color = HealthPipOutlineColor;
-                outline.raycastTarget = false;
-
-                var fillObj = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                var fillRect = (RectTransform)fillObj.transform;
-                fillRect.SetParent(rootRect, false);
-                fillRect.anchorMin = Vector2.zero;
-                fillRect.anchorMax = Vector2.one;
-                fillRect.offsetMin = new Vector2(HealthPipOutline, HealthPipOutline);
-                fillRect.offsetMax = new Vector2(-HealthPipOutline, -HealthPipOutline);
-                var fill = fillObj.GetComponent<Image>();
-                fill.raycastTarget = false;
-
-                _healthPips.Add((root, fill));
-            }
-
-            var pip = _healthPips[i];
-            pip.Root.SetActive(true);
-            ((RectTransform)pip.Root.transform).sizeDelta = new Vector2(pipSize, pipSize);
-            pip.Fill.color = teamColor;
-        }
-
-        for (var i = count; i < _healthPips.Count; i++)
-        {
-            _healthPips[i].Root.SetActive(false);
-        }
     }
 
     public void BindEntity(Entity entity, GridState state, int viewerSide, Color teamColor)
     {
         if (entity == null || state == null) return;
         BindUnit(entity.Id, state, teamColor);
-        var healthCount = entity.TryGetComponent<HealthComponent>(out var health) ? health.Current : 0;
-        SetHealthPips(healthCount, teamColor);
+        var hasHealth = entity.TryGetComponent<HealthComponent>(out var health) && health.Current > 0;
+        if (_healthBadgeObj != null)
+        {
+            _healthBadgeObj.SetActive(hasHealth);
+            if (hasHealth && _healthText != null)
+            {
+                _healthText.text = health.Current.ToString();
+            }
+        }
         if (_squarePortrait != null)
         {
             _squarePortrait.Configure(PortraitElements.None);
             _squarePortrait.SetHealthVisible(false);
             _squarePortrait.SetArmed(false);
-            _squarePortrait.SetBorderOverride(PortraitFrameBorder);
+            _squarePortrait.SetBorderOverride(Palette.PortraitFrameBorder);
         }
         FitSlotToFullHeight();
     }
@@ -662,15 +876,18 @@ public class CardItemView : LoggableBehaviour
     public void FitSlotToFullHeight()
     {
         if (_rootRect == null || _visualRect == null) return;
-        _fullHeight = CardHeight;
-        _visualRect.sizeDelta = new Vector2(CardWidth, CardHeight);
+        var p = Palette;
+        _fullHeight = p.CardHeight;
+        _visualRect.sizeDelta = new Vector2(p.CardWidth, p.CardHeight);
         LayoutRebuilder.ForceRebuildLayoutImmediate(_visualRect);
-        _rootRect.sizeDelta = new Vector2(CardWidth, CardHeight);
+        _rootRect.sizeDelta = new Vector2(p.CardWidth, p.CardHeight);
         var elem = _rootRect.GetComponent<LayoutElement>();
         if (elem != null)
         {
-            elem.minHeight = CardHeight;
-            elem.preferredHeight = CardHeight;
+            elem.minWidth = p.CardWidth;
+            elem.preferredWidth = p.CardWidth;
+            elem.minHeight = p.CardHeight;
+            elem.preferredHeight = p.CardHeight;
         }
         _currentSlideY = 0f;
         _slideVelocity = 0f;
@@ -680,29 +897,46 @@ public class CardItemView : LoggableBehaviour
     public void RestoreHandSlotHeight()
     {
         if (_rootRect == null) return;
-        _rootRect.sizeDelta = new Vector2(CardWidth, RestingPeekHeight);
+        var p = Palette;
+        _rootRect.sizeDelta = new Vector2(p.CardWidth, p.RestingPeekHeight);
         var elem = _rootRect.GetComponent<LayoutElement>();
         if (elem != null)
         {
-            elem.minHeight = RestingPeekHeight;
-            elem.preferredHeight = RestingPeekHeight;
+            elem.minWidth = p.CardWidth;
+            elem.preferredWidth = p.CardWidth;
+            elem.minHeight = p.RestingPeekHeight;
+            elem.preferredHeight = p.RestingPeekHeight;
         }
     }
 
     public void SetVisualState(bool playable, bool selected, bool mulliganReplace, bool hidden)
     {
-        _borderImage.color = CardNeutralBorder;
+        var p = Palette;
+        _borderImage.color = Color.clear;
+        if (_frameOverlay != null) _frameOverlay.FillColor = p.CardNeutralBorder;
 
-        _manaBadgeBg.color = ManaFill;
-        _manaBadgeOutline.effectColor = ManaBorder;
+        if (_manaDiamond != null)
+        {
+            _manaDiamond.FillColor = p.ManaFill;
+            _manaDiamond.BorderColor = p.ManaBorder;
+        }
         _manaText.color = Color.white;
+        if (_healthSquare != null)
+        {
+            _healthSquare.FillColor = p.HealthFill;
+            _healthSquare.BorderColor = p.HealthBorder;
+        }
+        if (_healthText != null)
+        {
+            _healthText.color = Color.white;
+        }
 
         if (_mulliganGreyOut != null)
         {
             _mulliganGreyOut.SetActive(mulliganReplace);
             if (mulliganReplace) _mulliganGreyOut.transform.SetAsLastSibling();
         }
-        _canvasGroup.alpha = hidden ? 0f : (mulliganReplace ? 0.52f : 1f);
+        _canvasGroup.alpha = hidden ? 0f : (mulliganReplace ? p.MulliganAlpha : 1f);
         _canvasGroup.blocksRaycasts = !hidden;
     }
 
@@ -722,7 +956,8 @@ public class CardItemView : LoggableBehaviour
 
     public float ExpandedSlideOffset()
     {
-        return Mathf.Max(0f, _fullHeight - RestingPeekHeight + 12f);
+        var p = Palette;
+        return Mathf.Max(0f, _fullHeight - p.RestingPeekHeight + p.ExpandedSlideExtra);
     }
 
     public bool TryGetKeywordAt(Vector2 screenPoint, out TooltipContent content, out Rect bounds)
@@ -748,6 +983,19 @@ public class CardItemView : LoggableBehaviour
         return false;
     }
 
+    private sealed class PreparedAbilitySection
+    {
+        public TooltipContent Tooltip;
+        public bool HasTabRow;
+        public bool HasBadges;
+        public string Body;
+        public int LineCount;
+        public Transform GridSlot;
+        public LayoutElement GridSlotElem;
+        public TextMeshProUGUI BodyText;
+        public LayoutElement BodyElem;
+    }
+
     private void RebuildAbilities(EntityConfig config, GridState state)
     {
         _links.Clear();
@@ -759,122 +1007,395 @@ public class CardItemView : LoggableBehaviour
             Destroy(_abilitiesContainer.GetChild(i).gameObject);
         }
 
+        var p = Palette;
         var previewEntity = state.Definition.CreateEntity(config, 1);
-        if (!previewEntity.TryGetComponent<AbilityComponent>(out var abilityComponent) || abilityComponent.List.Count == 0)
-        {
-            return;
-        }
-
         Ability moveAbility = null;
         var otherAbilities = new List<Ability>();
-        for (var i = 0; i < abilityComponent.List.Count; i++)
+        if (previewEntity.TryGetComponent<AbilityComponent>(out var abilityComponent))
         {
-            var ability = abilityComponent.List[i];
-            if (moveAbility == null && ability.Targeting != null)
+            for (var i = 0; i < abilityComponent.List.Count; i++)
             {
-                moveAbility = ability;
-            }
-            else
-            {
-                otherAbilities.Add(ability);
+                var ability = abilityComponent.List[i];
+                if (moveAbility == null && ability.Targeting != null)
+                {
+                    moveAbility = ability;
+                }
+                else
+                {
+                    otherAbilities.Add(ability);
+                }
             }
         }
 
-        var bandIndex = 0;
-        if (moveAbility != null)
-        {
-            BuildMoveSection(_abilitiesContainer, moveAbility, state, bandIndex++);
-        }
+        var scale = UIPixelSnap.ScaleOf(this);
+        var maxCellSize = CardShapeMiniGrid.MaxCellSize(scale, p);
+        var idRowHeight = ComputeIdRowHeight(maxCellSize, scale, p);
 
+        var hasIdRow = BuildEntityHeaderSection(
+            _abilitiesContainer,
+            config,
+            moveAbility,
+            state,
+            idRowHeight,
+            out var moveShapes,
+            out var moveGridSlot,
+            out var moveGridSlotElem);
+
+        var sections = new List<PreparedAbilitySection>(otherAbilities.Count);
         for (var i = 0; i < otherAbilities.Count; i++)
         {
-            BuildAbilitySection(_abilitiesContainer, otherAbilities[i], state, bandIndex++, config.IsSpell);
+            var tooltip = TooltipText.ForAbility(otherAbilities[i], state, null, config.IsSpell);
+            RegisterLinks(tooltip.Links);
+            var hasTabRow = HasTabRowTags(tooltip.Tags);
+            var hasBadges = tooltip.CardBadges.Count > 0;
+            var body = !string.IsNullOrEmpty(tooltip.CardBody) ? tooltip.CardBody : (hasBadges ? "" : tooltip.Body);
+            var initialLines = hasBadges || !string.IsNullOrEmpty(body) ? 1 : 0;
+            sections.Add(new PreparedAbilitySection
+            {
+                Tooltip = tooltip,
+                HasTabRow = hasTabRow,
+                HasBadges = hasBadges,
+                Body = body,
+                LineCount = initialLines
+            });
+        }
+
+        var innerWidth = p.CardWidth - p.BorderThickness * 2f;
+        var contentWidth = innerWidth - p.BorderPadding * 2f;
+
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            var estimatedGridWidth = section.Tooltip.Shapes.Count > 0
+                ? CardShapeMiniGrid.MeasureTotalWidth(section.Tooltip.Shapes, maxCellSize, scale, p)
+                : 0f;
+            BuildAbilitySection(_abilitiesContainer, section, contentWidth, estimatedGridWidth, scale, p);
+        }
+
+        var availableAbilitiesHeight = p.CardHeight - p.BorderThickness * 2f - (_portraitSize + p.BorderPadding * 2f);
+        var cellSize = FitCellSizeToCardBody(sections, hasIdRow, idRowHeight, moveShapes, maxCellSize, availableAbilitiesHeight, scale, p);
+        if (cellSize < maxCellSize - 0.01f)
+        {
+            for (var i = 0; i < sections.Count; i++)
+            {
+                var section = sections[i];
+                if (section.BodyText == null || section.Tooltip.Shapes.Count == 0) continue;
+                var gridWidth = CardShapeMiniGrid.MeasureTotalWidth(section.Tooltip.Shapes, cellSize, scale, p);
+                var availableLeftWidth = Mathf.Max(1f, contentWidth - gridWidth - p.ColumnSpacing);
+                var newLines = MeasureLineCount(section.BodyText, availableLeftWidth, p.BodyRowHeight);
+                if (newLines != section.LineCount)
+                {
+                    section.LineCount = newLines;
+                    var totalHeight = newLines * p.BodyRowHeight;
+                    section.BodyElem.minHeight = totalHeight;
+                    section.BodyElem.preferredHeight = totalHeight;
+                    if (p.DebugPaintRowSections)
+                    {
+                        ClearEffectDebugStrips(section.BodyText.transform);
+                        AddEffectDebugStrips(section.BodyText.transform, newLines, p);
+                    }
+                }
+            }
+        }
+
+        var bodyFont = p.ResolveFont(p.BodyFont, _font);
+        if (moveGridSlot != null && moveShapes != null && moveShapes.Count > 0)
+        {
+            var moveMini = CardShapeMiniGrid.Create(moveGridSlot, moveShapes, bodyFont, 0f, cellSize);
+            if (moveGridSlotElem != null)
+            {
+                moveGridSlotElem.minWidth = moveMini.TotalWidth;
+                moveGridSlotElem.preferredWidth = moveMini.TotalWidth;
+                moveGridSlotElem.minHeight = moveMini.TotalHeight;
+                moveGridSlotElem.preferredHeight = moveMini.TotalHeight;
+            }
+        }
+
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            if (section.GridSlot != null && section.Tooltip.Shapes.Count > 0)
+            {
+                var mini = CardShapeMiniGrid.Create(section.GridSlot, section.Tooltip.Shapes, bodyFont, 0f, cellSize);
+                var topPad = ComputeGridTopPad(section.HasTabRow, section.LineCount, mini.TotalHeight, p);
+                var bottomPad = ComputeGridBottomPad(topPad, p);
+                var gridSlotLayout = section.GridSlot.GetComponent<VerticalLayoutGroup>();
+                if (gridSlotLayout != null)
+                {
+                    gridSlotLayout.padding = new RectOffset(0, 0, topPad, bottomPad);
+                }
+                if (section.GridSlotElem != null)
+                {
+                    section.GridSlotElem.minWidth = mini.TotalWidth;
+                    section.GridSlotElem.preferredWidth = mini.TotalWidth;
+                    section.GridSlotElem.minHeight = topPad + mini.TotalHeight + bottomPad;
+                    section.GridSlotElem.preferredHeight = topPad + mini.TotalHeight + bottomPad;
+                }
+            }
+        }
+
+        if (_bodyImage != null)
+        {
+            _bodyImage.color = p.CardBodyFill;
         }
     }
 
-    private void BuildMoveSection(Transform parent, Ability moveAbility, GridState state, int bandIndex)
+    private static float ComputeIdRowHeight(float cellSize, float scale, CardPalette p)
     {
+        var moveGridHeight = CardShapeMiniGrid.MeasureGridHeight(3, cellSize, scale, p);
+        return moveGridHeight + p.BorderPadding * 2f;
+    }
+
+    private static float FitCellSizeToCardBody(
+        List<PreparedAbilitySection> sections,
+        bool hasIdRow,
+        float idRowHeight,
+        List<GlyphShape> moveShapes,
+        float maxCellSize,
+        float availableHeight,
+        float scale,
+        CardPalette p)
+    {
+        var step = scale > 0.0001f ? 1f / scale : 1f;
+        var bestCell = maxCellSize;
+        var bestHeight = MeasureAbilitiesHeight(sections, hasIdRow, idRowHeight, moveShapes, bestCell, scale, p);
+        if (bestHeight <= availableHeight) return bestCell;
+
+        for (var candidate = bestCell - step; candidate >= step - 0.0001f; candidate -= step)
+        {
+            var snapped = UIPixelSnap.SnapFloor(candidate, scale, 1f);
+            var candidateHeight = MeasureAbilitiesHeight(sections, hasIdRow, idRowHeight, moveShapes, snapped, scale, p);
+            if (candidateHeight < bestHeight - 0.01f)
+            {
+                bestCell = snapped;
+                bestHeight = candidateHeight;
+                if (bestHeight <= availableHeight) return bestCell;
+            }
+            else
+            {
+                break;
+            }
+        }
+        return bestCell;
+    }
+
+    private static int ComputeGridTopPad(bool hasTabRow, int lineCount, float gridHeight, CardPalette p)
+    {
+        if (p.MiniGridAlignTop) return p.BorderPadding;
+        var tabHeight = hasTabRow ? p.TabRowHeight : 0f;
+        var bodyHeight = lineCount * p.BodyRowHeight;
+        var centeredTopGap = tabHeight + (bodyHeight - gridHeight) * 0.5f;
+        var minTopGap = hasTabRow ? p.BorderPadding : 0f;
+        return Mathf.RoundToInt(Mathf.Max(minTopGap, centeredTopGap));
+    }
+
+    private static int ComputeGridBottomPad(int topPad, CardPalette p)
+    {
+        return Mathf.Max(0, topPad - p.SectionBottomPadding);
+    }
+
+    private static float MeasureAbilitiesHeight(
+        List<PreparedAbilitySection> sections,
+        bool hasIdRow,
+        float idRowHeight,
+        List<GlyphShape> moveShapes,
+        float cellSize,
+        float scale,
+        CardPalette p)
+    {
+        var total = hasIdRow ? idRowHeight : 0f;
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            var dividerHeight = section.HasTabRow ? UIPixelSnap.Snap(p.SectionDividerThickness, scale, 1f) : 0f;
+            var leftHeight = (section.HasTabRow ? p.TabRowHeight : 0f) + section.LineCount * p.BodyRowHeight;
+            var rawGridHeight = section.Tooltip.Shapes.Count > 0
+                ? CardShapeMiniGrid.MeasureTotalHeight(section.Tooltip.Shapes, cellSize, scale, p)
+                : 0f;
+            var gridHeight = 0f;
+            if (rawGridHeight > 0f)
+            {
+                var topPad = ComputeGridTopPad(section.HasTabRow, section.LineCount, rawGridHeight, p);
+                var bottomPad = ComputeGridBottomPad(topPad, p);
+                gridHeight = topPad + rawGridHeight + bottomPad;
+            }
+            total += dividerHeight + Mathf.Max(leftHeight, gridHeight) + p.SectionBottomPadding;
+        }
+        return total;
+    }
+
+    private bool BuildEntityHeaderSection(
+        Transform parent,
+        EntityConfig config,
+        Ability moveAbility,
+        GridState state,
+        float idRowHeight,
+        out List<GlyphShape> moveShapes,
+        out Transform moveGridSlot,
+        out LayoutElement moveGridSlotElem)
+    {
+        moveShapes = null;
+        moveGridSlot = null;
+        moveGridSlotElem = null;
+
+        if (!config.IsSpell && moveAbility == null) return false;
+
+        var p = Palette;
+        var bandObj = new GameObject(
+            "IdRow",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image),
+            typeof(HorizontalLayoutGroup),
+            typeof(LayoutElement));
+        bandObj.transform.SetParent(parent, false);
+        var bandBg = bandObj.GetComponent<Image>();
+        bandBg.color = p.CardBodyFill;
+        bandBg.raycastTarget = false;
+        var bandElem = bandObj.GetComponent<LayoutElement>();
+        bandElem.minHeight = idRowHeight;
+        bandElem.preferredHeight = idRowHeight;
+        bandElem.flexibleHeight = 0f;
+
+        var bandLayout = bandObj.GetComponent<HorizontalLayoutGroup>();
+        bandLayout.padding = new RectOffset(p.BorderPadding, p.BorderPadding, 0, 0);
+        bandLayout.spacing = p.ColumnSpacing;
+        bandLayout.childAlignment = TextAnchor.MiddleLeft;
+        bandLayout.childControlWidth = true;
+        bandLayout.childControlHeight = true;
+        bandLayout.childForceExpandWidth = false;
+        bandLayout.childForceExpandHeight = false;
+
+        var lineObj = new GameObject(
+            "IdLine",
+            typeof(RectTransform),
+            typeof(HorizontalLayoutGroup),
+            typeof(LayoutElement));
+        lineObj.transform.SetParent(bandObj.transform, false);
+        if (p.DebugPaintRowSections)
+        {
+            AddDebugBackground(lineObj, p.DebugIdRowColor);
+        }
+
+        var lineElem = lineObj.GetComponent<LayoutElement>();
+        lineElem.minWidth = 0f;
+        lineElem.preferredWidth = 0f;
+        lineElem.minHeight = idRowHeight;
+        lineElem.preferredHeight = idRowHeight;
+        lineElem.flexibleWidth = 1f;
+        lineElem.flexibleHeight = 0f;
+
+        var lineLayout = lineObj.GetComponent<HorizontalLayoutGroup>();
+        lineLayout.padding = new RectOffset(0, 0, 0, 0);
+        lineLayout.spacing = p.InlineSpacing;
+        lineLayout.childAlignment = TextAnchor.MiddleLeft;
+        lineLayout.childControlWidth = true;
+        lineLayout.childControlHeight = true;
+        lineLayout.childForceExpandWidth = false;
+        lineLayout.childForceExpandHeight = false;
+
+        if (config.IsSpell)
+        {
+            CreateSharpTag(lineObj.transform, "SPELL", p.SpellTagFill, p.SpellTagText);
+            return true;
+        }
+
         var tooltip = TooltipText.ForAbility(moveAbility, state, null);
         RegisterLinks(tooltip.Links);
         _links["tr:move"] = tooltip;
 
-        var rowObj = new GameObject("MoveRow", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(HorizontalLayoutGroup));
-        rowObj.transform.SetParent(parent, false);
-        var rowBg = rowObj.GetComponent<Image>();
-        rowBg.color = bandIndex % 2 == 0 ? BandEvenFill : BandOddFill;
-        rowBg.raycastTarget = false;
-
-        var rowLayout = rowObj.GetComponent<HorizontalLayoutGroup>();
-        rowLayout.padding = new RectOffset(10, 10, 7, 7);
-        rowLayout.spacing = 6f;
-        rowLayout.childAlignment = TextAnchor.MiddleLeft;
-        rowLayout.childControlWidth = true;
-        rowLayout.childControlHeight = true;
-        rowLayout.childForceExpandWidth = false;
-        rowLayout.childForceExpandHeight = false;
-
-        var leftObj = new GameObject("MoveTags", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-        leftObj.transform.SetParent(rowObj.transform, false);
-        var leftLayout = leftObj.GetComponent<HorizontalLayoutGroup>();
-        leftLayout.childAlignment = TextAnchor.MiddleLeft;
-        leftLayout.childControlWidth = true;
-        leftLayout.childControlHeight = true;
-        leftLayout.childForceExpandWidth = false;
-        leftLayout.childForceExpandHeight = false;
-        var leftElem = leftObj.GetComponent<LayoutElement>();
-        leftElem.flexibleWidth = 1f;
-
-        BuildTagStrip(leftObj.transform, tooltip.Tags, includeMove: true);
-
-        var rangeObj = new GameObject("MoveRange", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-        rangeObj.transform.SetParent(rowObj.transform, false);
-        var rangeLayout = rangeObj.GetComponent<HorizontalLayoutGroup>();
-        rangeLayout.spacing = 4f;
-        rangeLayout.childAlignment = TextAnchor.MiddleRight;
-        rangeLayout.childControlWidth = true;
-        rangeLayout.childControlHeight = true;
-        rangeLayout.childForceExpandWidth = false;
-        rangeLayout.childForceExpandHeight = false;
-
         var dirMask = TargetingShape.DirectionMask(moveAbility.Targeting);
-        var dirSprite = DirectionArrowSprites.Get(dirMask);
-        if (dirSprite != null)
-        {
-            var iconObj = new GameObject("DirIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
-            iconObj.transform.SetParent(rangeObj.transform, false);
-            var iconImg = iconObj.GetComponent<Image>();
-            iconImg.sprite = dirSprite;
-            iconImg.preserveAspect = true;
-            iconImg.color = MoveBadgeText;
-            iconImg.raycastTarget = false;
-            var iconElem = iconObj.GetComponent<LayoutElement>();
-            iconElem.minWidth = 18f;
-            iconElem.preferredWidth = 18f;
-            iconElem.minHeight = 18f;
-            iconElem.preferredHeight = 18f;
-        }
-
         var traversals = moveAbility.Targeting?.SelectableArea?.Traversals;
         var rangeText = "";
         if (traversals is { Count: > 0 })
         {
             var maxDist = traversals[0].MaxDistance;
-            rangeText = maxDist == GridTraversal.Unlimited ? "∞" : maxDist.ToString();
+            rangeText = maxDist == GridTraversal.Unlimited ? "" : maxDist.ToString();
         }
-        if (!string.IsNullOrEmpty(rangeText))
+
+        List<CardBadgeParam> moveParams = null;
+        if (tooltip.Tags != null)
         {
-            var distObj = new GameObject("Range", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-            distObj.transform.SetParent(rangeObj.transform, false);
-            var distLabel = distObj.GetComponent<TextMeshProUGUI>();
-            if (_font != null) distLabel.font = _font;
-            distLabel.text = rangeText;
-            distLabel.fontSize = 17f;
-            distLabel.fontStyle = FontStyles.Bold;
-            distLabel.color = MoveBadgeText;
-            distLabel.alignment = TextAlignmentOptions.MidlineRight;
-            distLabel.textWrappingMode = TextWrappingModes.NoWrap;
-            distLabel.raycastTarget = false;
+            var moveParamColor = ColorUtility.ToHtmlStringRGB(p.TabText);
+            for (var i = 0; i < tooltip.Tags.Count; i++)
+            {
+                var tag = tooltip.Tags[i];
+                if (tag.Kind == TooltipTagKind.Keyword || tag.Kind == TooltipTagKind.Cooldown || tag.Kind == TooltipTagKind.Move) continue;
+                moveParams ??= new List<CardBadgeParam>();
+                moveParams.Add(new CardBadgeParam(
+                    FormatTagLabel(tag),
+                    moveParamColor,
+                    tag.LinkId));
+            }
         }
+
+        var shoeRect = CreateStatBadge(
+            lineObj.transform,
+            TermIconSprites.ShoeSprite,
+            p.TabText,
+            rangeText,
+            p.StatBadgeText,
+            p.StatBadgeFill,
+            parameters: moveParams);
+        _badgeLinks.Add((shoeRect, "tr:move"));
+
+        var moveShape = BuildMoveDirectionShape(dirMask);
+        if (moveShape != null)
+        {
+            moveShapes = new List<GlyphShape>
+            {
+                moveShape
+            };
+            var moveSlotObj = new GameObject(
+                "MoveMiniGridSlot",
+                typeof(RectTransform),
+                typeof(VerticalLayoutGroup),
+                typeof(LayoutElement));
+            moveSlotObj.transform.SetParent(bandObj.transform, false);
+            var moveSlotLayout = moveSlotObj.GetComponent<VerticalLayoutGroup>();
+            moveSlotLayout.padding = new RectOffset(0, 0, 0, 0);
+            moveSlotLayout.spacing = 0f;
+            moveSlotLayout.childAlignment = TextAnchor.MiddleCenter;
+            moveSlotLayout.childControlWidth = true;
+            moveSlotLayout.childControlHeight = true;
+            moveSlotLayout.childForceExpandWidth = false;
+            moveSlotLayout.childForceExpandHeight = false;
+            moveGridSlotElem = moveSlotObj.GetComponent<LayoutElement>();
+            moveGridSlotElem.minWidth = 0f;
+            moveGridSlotElem.preferredWidth = 0f;
+            moveGridSlotElem.minHeight = 0f;
+            moveGridSlotElem.preferredHeight = 0f;
+            moveGridSlotElem.flexibleWidth = 0f;
+            moveGridSlotElem.flexibleHeight = 0f;
+            moveGridSlot = moveSlotObj.transform;
+        }
+
+        return true;
+    }
+
+    private static GlyphShape BuildMoveDirectionShape(int dirMask)
+    {
+        var mask = dirMask & 0xFF;
+        if (mask == 0) return null;
+        var dirs = new (int X, int Y)[]
+        {
+            (0, 1),
+            (1, 1),
+            (1, 0),
+            (1, -1),
+            (0, -1),
+            (-1, -1),
+            (-1, 0),
+            (-1, 1)
+        };
+        var cells = new List<ShapeCellEntry>();
+        for (var i = 0; i < dirs.Length; i++)
+        {
+            if ((mask & (1 << i)) == 0) continue;
+            cells.Add(new ShapeCellEntry(dirs[i].X, dirs[i].Y, ShapeCellKind.Move));
+        }
+        var panel = new AbilityShapePanel("Move", true, false, cells);
+        return GlyphShape.FromPanel(panel);
     }
 
     private void RegisterLinks(Dictionary<string, TooltipContent> source)
@@ -886,33 +1407,77 @@ public class CardItemView : LoggableBehaviour
         }
     }
 
-
-    private void BuildAbilitySection(Transform parent, Ability ability, GridState state, int bandIndex, bool isSpell)
+    private void BuildAbilitySection(Transform parent, PreparedAbilitySection section, float contentWidth, float miniGridWidth, float scale, CardPalette p)
     {
-        var tooltip = TooltipText.ForAbility(ability, state, null, isSpell);
-        RegisterLinks(tooltip.Links);
-        var rowObj = new GameObject("AbilityRow", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-        rowObj.transform.SetParent(parent, false);
-        var rowBg = rowObj.GetComponent<Image>();
-        rowBg.color = bandIndex % 2 == 0 ? BandEvenFill : BandOddFill;
-        rowBg.raycastTarget = false;
+        var tooltip = section.Tooltip;
 
-        var rowElem = rowObj.GetComponent<LayoutElement>();
-        rowElem.flexibleHeight = 0f;
+        var sectionObj = new GameObject(
+            "AbilityBand",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image),
+            typeof(VerticalLayoutGroup),
+            typeof(LayoutElement));
+        sectionObj.transform.SetParent(parent, false);
+        var sectionBg = sectionObj.GetComponent<Image>();
+        sectionBg.color = p.CardBodyFill;
+        sectionBg.raycastTarget = false;
 
-        var rowLayout = rowObj.GetComponent<HorizontalLayoutGroup>();
-        rowLayout.padding = new RectOffset(10, 10, 8, 8);
-        rowLayout.spacing = 8f;
-        rowLayout.childAlignment = TextAnchor.UpperLeft;
-        rowLayout.childControlWidth = true;
-        rowLayout.childControlHeight = true;
-        rowLayout.childForceExpandWidth = false;
-        rowLayout.childForceExpandHeight = false;
+        var sectionElem = sectionObj.GetComponent<LayoutElement>();
+        sectionElem.flexibleHeight = 0f;
+
+        var sectionLayout = sectionObj.GetComponent<VerticalLayoutGroup>();
+        sectionLayout.padding = new RectOffset(0, 0, 0, 0);
+        sectionLayout.spacing = 0f;
+        sectionLayout.childAlignment = TextAnchor.UpperLeft;
+        sectionLayout.childControlWidth = true;
+        sectionLayout.childControlHeight = true;
+        sectionLayout.childForceExpandWidth = true;
+        sectionLayout.childForceExpandHeight = false;
+
+        if (section.HasTabRow)
+        {
+            var dividerHeight = UIPixelSnap.Snap(p.SectionDividerThickness, scale, 1f);
+            var dividerObj = new GameObject(
+                "SectionDivider",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(LayoutElement));
+            dividerObj.transform.SetParent(sectionObj.transform, false);
+            var dividerImg = dividerObj.GetComponent<Image>();
+            dividerImg.color = p.TabFill;
+            dividerImg.raycastTarget = false;
+            var dividerElem = dividerObj.GetComponent<LayoutElement>();
+            dividerElem.minHeight = dividerHeight;
+            dividerElem.preferredHeight = dividerHeight;
+            dividerElem.flexibleWidth = 1f;
+            dividerElem.flexibleHeight = 0f;
+        }
+
+        var contentObj = new GameObject(
+            "SectionContent",
+            typeof(RectTransform),
+            typeof(HorizontalLayoutGroup),
+            typeof(LayoutElement));
+        contentObj.transform.SetParent(sectionObj.transform, false);
+        var contentElem = contentObj.GetComponent<LayoutElement>();
+        contentElem.flexibleHeight = 0f;
+
+        var contentLayout = contentObj.GetComponent<HorizontalLayoutGroup>();
+        contentLayout.padding = new RectOffset(p.BorderPadding, p.BorderPadding, 0, p.SectionBottomPadding);
+        contentLayout.spacing = p.ColumnSpacing;
+        contentLayout.childAlignment = TextAnchor.UpperLeft;
+        contentLayout.childControlWidth = true;
+        contentLayout.childControlHeight = true;
+        contentLayout.childForceExpandWidth = false;
+        contentLayout.childForceExpandHeight = true;
 
         var leftObj = new GameObject("Left", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-        leftObj.transform.SetParent(rowObj.transform, false);
+        leftObj.transform.SetParent(contentObj.transform, false);
         var leftLayout = leftObj.GetComponent<VerticalLayoutGroup>();
-        leftLayout.spacing = 5f;
+        leftLayout.padding = new RectOffset(0, 0, 0, 0);
+        leftLayout.spacing = 0f;
         leftLayout.childAlignment = TextAnchor.UpperLeft;
         leftLayout.childControlWidth = true;
         leftLayout.childControlHeight = true;
@@ -920,488 +1485,1037 @@ public class CardItemView : LoggableBehaviour
         leftLayout.childForceExpandHeight = false;
 
         var leftElem = leftObj.GetComponent<LayoutElement>();
+        leftElem.minWidth = 0f;
+        leftElem.preferredWidth = 0f;
         leftElem.flexibleWidth = 1f;
         leftElem.flexibleHeight = 0f;
-        leftElem.minWidth = 84f;
 
         BuildTriggerMetaLine(leftObj.transform, tooltip.Tags);
-        BuildEffectPills(leftObj.transform, tooltip.EffectPills);
-
-        var body = tooltip.EffectPills.Count > 0 ? tooltip.CardBody : (!string.IsNullOrEmpty(tooltip.CardBody) ? tooltip.CardBody : tooltip.Body);
-        if (!string.IsNullOrEmpty(body))
-        {
-            var bodyObj = new GameObject("Effect", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-            bodyObj.transform.SetParent(leftObj.transform, false);
-            var bodyText = bodyObj.GetComponent<TextMeshProUGUI>();
-            if (_font != null) bodyText.font = _font;
-            bodyText.text = body;
-            bodyText.fontSize = 18.5f;
-            bodyText.color = BodyTextColor;
-            bodyText.alignment = TextAlignmentOptions.TopLeft;
-            bodyText.textWrappingMode = TextWrappingModes.Normal;
-            bodyText.raycastTarget = false;
-            _bodyTexts.Add(bodyText);
-        }
 
         if (tooltip.Shapes.Count > 0)
         {
-            CardShapeMiniGrid.Create(rowObj.transform, tooltip.Shapes, _font);
+            var gridSlotObj = new GameObject(
+                "MiniGridSlot",
+                typeof(RectTransform),
+                typeof(VerticalLayoutGroup),
+                typeof(LayoutElement));
+            gridSlotObj.transform.SetParent(contentObj.transform, false);
+            var gridSlotLayout = gridSlotObj.GetComponent<VerticalLayoutGroup>();
+            gridSlotLayout.padding = new RectOffset(0, 0, 0, 0);
+            gridSlotLayout.spacing = 0f;
+            gridSlotLayout.childAlignment = TextAnchor.UpperCenter;
+            gridSlotLayout.childControlWidth = true;
+            gridSlotLayout.childControlHeight = true;
+            gridSlotLayout.childForceExpandWidth = false;
+            gridSlotLayout.childForceExpandHeight = false;
+            var gridSlotElem = gridSlotObj.GetComponent<LayoutElement>();
+            gridSlotElem.flexibleWidth = 0f;
+            gridSlotElem.flexibleHeight = 0f;
+            gridSlotElem.minWidth = 0f;
+            gridSlotElem.preferredWidth = 0f;
+            gridSlotElem.minHeight = 0f;
+            gridSlotElem.preferredHeight = 0f;
+            section.GridSlot = gridSlotObj.transform;
+            section.GridSlotElem = gridSlotElem;
+        }
+
+        var availableLeftWidth = miniGridWidth > 0f
+            ? Mathf.Max(1f, contentWidth - miniGridWidth - p.ColumnSpacing)
+            : contentWidth;
+
+        var bodyRowHeight = p.BodyRowHeight;
+
+        if (section.HasBadges && !string.IsNullOrEmpty(section.Body))
+        {
+            var bodyObj = new GameObject(
+                "BodyRows",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI),
+                typeof(LayoutElement));
+            bodyObj.transform.SetParent(leftObj.transform, false);
+            var bodyElem = bodyObj.GetComponent<LayoutElement>();
+            var bodyText = bodyObj.GetComponent<TextMeshProUGUI>();
+
+            var badgeX = 0f;
+            for (var i = 0; i < tooltip.CardBadges.Count; i++)
+            {
+                var badge = tooltip.CardBadges[i];
+                var badgeRect = CreateCardBadge(bodyObj.transform, badge, p);
+                var badgeElem = badgeRect.GetComponent<LayoutElement>();
+                var badgeWidth = badgeElem.preferredWidth;
+                var badgeHeight = badgeElem.preferredHeight;
+
+                badgeRect.anchorMin = new Vector2(0f, 1f);
+                badgeRect.anchorMax = new Vector2(0f, 1f);
+                badgeRect.pivot = new Vector2(0f, 0.5f);
+                badgeRect.sizeDelta = new Vector2(badgeWidth, badgeHeight);
+                badgeRect.anchoredPosition = new Vector2(badgeX, -bodyRowHeight * 0.5f);
+                if (!string.IsNullOrEmpty(badge.LinkId))
+                {
+                    _badgeLinks.Add((badgeRect, badge.LinkId));
+                }
+
+                badgeX += badgeWidth + p.InlineSpacing;
+            }
+
+            var indentPx = Mathf.CeilToInt(badgeX);
+            ConfigureBodyText(bodyText, $"<space={indentPx}px>{section.Body}", bodyRowHeight, bodyRowHeight);
+            var lineCount = MeasureLineCount(bodyText, availableLeftWidth, bodyRowHeight);
+            section.LineCount = lineCount;
+            section.BodyText = bodyText;
+            section.BodyElem = bodyElem;
+
+            var totalHeight = lineCount * bodyRowHeight;
+            bodyElem.minWidth = 0f;
+            bodyElem.preferredWidth = 0f;
+            bodyElem.flexibleWidth = 1f;
+            bodyElem.minHeight = totalHeight;
+            bodyElem.preferredHeight = totalHeight;
+            bodyElem.flexibleHeight = 0f;
+            if (p.DebugPaintRowSections)
+            {
+                AddEffectDebugStrips(bodyObj.transform, lineCount, p);
+            }
+        }
+        else if (section.HasBadges)
+        {
+            var rowCount = 0;
+            Transform currentRow = null;
+            var currentRowWidth = 0f;
+            for (var i = 0; i < tooltip.CardBadges.Count; i++)
+            {
+                if (currentRow == null)
+                {
+                    currentRow = CreateBadgeBodyRow(leftObj.transform, rowCount, p);
+                    rowCount++;
+                    currentRowWidth = 0f;
+                }
+                var badge = tooltip.CardBadges[i];
+                var badgeRect = CreateCardBadge(currentRow, badge, p);
+                var badgeWidth = badgeRect.GetComponent<LayoutElement>().preferredWidth;
+                if (currentRowWidth > 0f && currentRowWidth + p.InlineSpacing + badgeWidth > availableLeftWidth)
+                {
+                    currentRow = CreateBadgeBodyRow(leftObj.transform, rowCount, p);
+                    rowCount++;
+                    badgeRect.SetParent(currentRow, false);
+                    currentRowWidth = badgeWidth;
+                }
+                else
+                {
+                    currentRowWidth = currentRowWidth > 0f ? currentRowWidth + p.InlineSpacing + badgeWidth : badgeWidth;
+                }
+                if (!string.IsNullOrEmpty(badge.LinkId))
+                {
+                    _badgeLinks.Add((badgeRect, badge.LinkId));
+                }
+            }
+            section.LineCount = Mathf.Max(1, rowCount);
+        }
+        else if (!string.IsNullOrEmpty(section.Body))
+        {
+            var bodyObj = new GameObject(
+                "BodyRows",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI),
+                typeof(LayoutElement));
+            bodyObj.transform.SetParent(leftObj.transform, false);
+            var bodyElem = bodyObj.GetComponent<LayoutElement>();
+            var bodyText = bodyObj.GetComponent<TextMeshProUGUI>();
+            ConfigureBodyText(bodyText, section.Body, bodyRowHeight, bodyRowHeight);
+
+            var lineCount = MeasureLineCount(bodyText, availableLeftWidth, bodyRowHeight);
+            section.LineCount = lineCount;
+            section.BodyText = bodyText;
+            section.BodyElem = bodyElem;
+            var totalHeight = lineCount * bodyRowHeight;
+            bodyElem.minWidth = 0f;
+            bodyElem.preferredWidth = 0f;
+            bodyElem.flexibleWidth = 1f;
+            bodyElem.minHeight = totalHeight;
+            bodyElem.preferredHeight = totalHeight;
+            bodyElem.flexibleHeight = 0f;
+            if (p.DebugPaintRowSections)
+            {
+                AddEffectDebugStrips(bodyObj.transform, lineCount, p);
+            }
         }
     }
 
-    private void BuildTriggerMetaLine(Transform parent, List<TooltipTag> tags)
+    private static Transform CreateBadgeBodyRow(Transform parent, int rowIndex, CardPalette p)
     {
-        if (tags == null || tags.Count == 0) return;
+        var rowObj = new GameObject("BodyRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+        rowObj.transform.SetParent(parent, false);
+        if (p.DebugPaintRowSections)
+        {
+            AddDebugBackground(rowObj, rowIndex % 2 == 0 ? p.DebugBodyRowEvenColor : p.DebugBodyRowOddColor);
+        }
+        var rowElem = rowObj.GetComponent<LayoutElement>();
+        rowElem.minWidth = 0f;
+        rowElem.preferredWidth = 0f;
+        rowElem.flexibleWidth = 1f;
+        rowElem.minHeight = p.BodyRowHeight;
+        rowElem.preferredHeight = p.BodyRowHeight;
+        rowElem.flexibleHeight = 0f;
+        var rowLayout = rowObj.GetComponent<HorizontalLayoutGroup>();
+        rowLayout.padding = new RectOffset(0, 0, 0, 0);
+        rowLayout.spacing = p.InlineSpacing;
+        rowLayout.childAlignment = TextAnchor.MiddleLeft;
+        rowLayout.childControlWidth = true;
+        rowLayout.childControlHeight = true;
+        rowLayout.childForceExpandWidth = false;
+        rowLayout.childForceExpandHeight = false;
+        return rowObj.transform;
+    }
 
-        var hasVisible = false;
+    private static bool HasTabRowTags(List<TooltipTag> tags)
+    {
+        if (tags == null) return false;
         for (var i = 0; i < tags.Count; i++)
         {
-            var kind = tags[i].Kind;
-            if (kind != TooltipTagKind.Keyword && kind != TooltipTagKind.Cooldown && kind != TooltipTagKind.Move)
+            var tag = tags[i];
+            if (tag.Kind == TooltipTagKind.Keyword
+                || tag.Kind == TooltipTagKind.Cooldown
+                || tag.Kind == TooltipTagKind.Move
+                || tag.Kind == TooltipTagKind.Targeting)
             {
-                hasVisible = true;
-                break;
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static void AddDebugBackground(GameObject target, Color32 color)
+    {
+        if (target.GetComponent<CanvasRenderer>() == null) target.AddComponent<CanvasRenderer>();
+        var img = target.GetComponent<Image>();
+        if (img == null) img = target.AddComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
+    }
+
+    private static void ClearEffectDebugStrips(Transform parent)
+    {
+        for (var i = parent.childCount - 1; i >= 0; i--)
+        {
+            var child = parent.GetChild(i);
+            if (child.name == "DebugBodyRow") Destroy(child.gameObject);
+        }
+    }
+
+    private static void AddEffectDebugStrips(Transform parent, int lineCount, CardPalette p)
+    {
+        var yOffset = 0f;
+        for (var i = 0; i < lineCount; i++)
+        {
+            var lineHeight = p.BodyRowHeight;
+            var color = i % 2 == 0 ? p.DebugBodyRowEvenColor : p.DebugBodyRowOddColor;
+
+            var stripObj = new GameObject(
+                "DebugBodyRow",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(LayoutElement));
+            var stripRect = (RectTransform)stripObj.transform;
+            stripRect.SetParent(parent, false);
+            stripRect.anchorMin = new Vector2(0f, 1f);
+            stripRect.anchorMax = new Vector2(1f, 1f);
+            stripRect.pivot = new Vector2(0.5f, 1f);
+            stripRect.anchoredPosition = new Vector2(0f, -yOffset);
+            stripRect.sizeDelta = new Vector2(0f, lineHeight);
+            stripRect.SetAsFirstSibling();
+
+            var elem = stripObj.GetComponent<LayoutElement>();
+            elem.ignoreLayout = true;
+
+            var img = stripObj.GetComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+
+            yOffset += lineHeight;
+        }
+    }
+
+    private static int MeasureLineCount(TextMeshProUGUI text, float availableWidth, float subLineHeight)
+    {
+        var rect = text.rectTransform;
+        rect.sizeDelta = new Vector2(availableWidth, subLineHeight * 8f);
+        text.ForceMeshUpdate(true, true);
+        var count = text.textInfo != null ? text.textInfo.lineCount : 1;
+        return Mathf.Max(1, count);
+    }
+
+    private static TMP_FontAsset ResolveBodyFont(TMP_FontAsset baseFont)
+    {
+        if (baseFont == null) return null;
+        if (HintedBodyFontCache.TryGetValue(baseFont, out var cached) && cached != null) return cached;
+        var sourceFont = baseFont.sourceFontFile;
+        if (sourceFont == null) return baseFont;
+        var hinted = TMP_FontAsset.CreateFontAsset(
+            sourceFont,
+            48,
+            5,
+            GlyphRenderMode.SDFAA_HINTED,
+            512,
+            512,
+            AtlasPopulationMode.Dynamic,
+            true);
+        if (hinted == null) return baseFont;
+        hinted.hideFlags = HideFlags.DontSave;
+        if (hinted.material != null)
+        {
+            hinted.material.hideFlags = HideFlags.DontSave;
+            hinted.material.SetFloat(ShaderUtilities.ID_WeightNormal, baseFont.normalStyle);
+            hinted.material.SetFloat(ShaderUtilities.ID_WeightBold, baseFont.boldStyle);
+        }
+        if (hinted.atlasTextures != null && hinted.atlasTextures.Length > 0 && hinted.atlasTextures[0] != null)
+        {
+            hinted.atlasTextures[0].hideFlags = HideFlags.DontSave;
+        }
+        hinted.normalStyle = baseFont.normalStyle;
+        hinted.normalSpacingOffset = baseFont.normalSpacingOffset;
+        hinted.boldStyle = baseFont.boldStyle;
+        hinted.boldSpacing = baseFont.boldSpacing;
+        hinted.italicStyle = baseFont.italicStyle;
+        if (baseFont.fallbackFontAssetTable != null && baseFont.fallbackFontAssetTable.Count > 0)
+        {
+            hinted.fallbackFontAssetTable = new List<TMP_FontAsset>(baseFont.fallbackFontAssetTable);
+        }
+        if (baseFont.fontWeightTable != null && hinted.fontWeightTable != null)
+        {
+            var count = Mathf.Min(baseFont.fontWeightTable.Length, hinted.fontWeightTable.Length);
+            for (var i = 0; i < count; i++)
+            {
+                hinted.fontWeightTable[i] = baseFont.fontWeightTable[i];
             }
         }
-        if (!hasVisible) return;
+        HintedBodyFontCache[baseFont] = hinted;
+        return hinted;
+    }
 
-        var stripObj = new GameObject("TriggerMeta", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+    private void ConfigureBodyText(TextMeshProUGUI bodyText, string body, float firstLineHeight, float subLineHeight)
+    {
+        var p = Palette;
+        var baseFont = p.ResolveFont(p.BodyFont, _font);
+        var bodyFont = ResolveBodyFont(baseFont);
+        if (bodyFont != null) bodyText.font = bodyFont;
+        bodyText.spriteAsset = TermIconSprites.Asset;
+        bodyText.text = body;
+        bodyText.fontSize = p.BodyFontSize;
+        bodyText.color = p.BodyTextColor;
+        bodyText.alignment = TextAlignmentOptions.TopLeft;
+        bodyText.textWrappingMode = TextWrappingModes.Normal;
+        bodyText.raycastTarget = false;
+
+        var lineSpacing = 0f;
+        var topMargin = 0f;
+        if (bodyFont != null && bodyFont.faceInfo.pointSize > 0f && p.BodyFontSize > 0f)
+        {
+            var face = bodyFont.faceInfo;
+            var faceScale = face.scale > 0f ? face.scale : 1f;
+            var fontScale = p.BodyFontSize / face.pointSize * faceScale;
+            var emScale = p.BodyFontSize * 0.01f;
+            var nativeLineHeight = face.lineHeight * fontScale;
+            lineSpacing = (subLineHeight - nativeLineHeight) / emScale;
+
+            var capLine = face.capLine;
+            if (capLine <= 0f && baseFont != null && baseFont.faceInfo.pointSize > 0)
+            {
+                capLine = baseFont.faceInfo.capLine * ((float)face.pointSize / baseFont.faceInfo.pointSize);
+            }
+            var capCenterFromAscent = (face.ascentLine - capLine * 0.5f) * fontScale;
+            topMargin = firstLineHeight * 0.5f - capCenterFromAscent;
+        }
+
+        bodyText.lineSpacing = lineSpacing;
+        bodyText.margin = new Vector4(0f, topMargin, 0f, 0f);
+        _bodyTexts.Add(bodyText);
+    }
+
+    private RectTransform CreateCardBadge(Transform parent, CardStatBadge badge, CardPalette p)
+    {
+        if (badge.Kind == CardStatBadgeKind.Damage)
+        {
+            return CreateStatBadge(
+                parent,
+                TermIconSprites.SwordSprite,
+                p.DamageIconColor,
+                badge.Value,
+                p.StatBadgeText,
+                p.StatBadgeFill);
+        }
+
+        var labelColor = ParseHexOrDefault(badge.ColorHex, p.KeywordBadgeLabelColor);
+        return CreateLabeledStatBadge(
+            parent,
+            badge.Label,
+            labelColor,
+            badge.Value,
+            p.StatBadgeText,
+            p.StatBadgeFill,
+            badge.Params);
+    }
+
+    private static Color32 ParseHexOrDefault(string colorHex, Color32 fallback)
+    {
+        if (!string.IsNullOrEmpty(colorHex) && ColorUtility.TryParseHtmlString($"#{colorHex}", out var parsed))
+        {
+            return parsed;
+        }
+        return fallback;
+    }
+
+    private RectTransform CreateLabeledStatBadge(
+        Transform parent,
+        string label,
+        Color32 labelColor,
+        string value,
+        Color32 textColor,
+        Color32 fillColor,
+        IReadOnlyList<CardBadgeParam> parameters = null)
+    {
+        var p = Palette;
+        var badgeHeight = p.RoundedPillHeight;
+        var padH = p.RoundedPillPadHorizontal;
+        var innerSpacing = p.PillInnerSpacing;
+        var outerRadius = p.RoundedPillCornerRadius;
+        var hasParams = parameters is { Count: > 0 };
+
+        GameObject outerObj;
+        if (hasParams)
+        {
+            outerObj = new GameObject(
+                "StatBadge",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(Mask),
+                typeof(HorizontalLayoutGroup),
+                typeof(LayoutElement));
+            var outerImg = outerObj.GetComponent<Image>();
+            outerImg.sprite = GetRoundedSprite(outerRadius);
+            outerImg.type = Image.Type.Sliced;
+            outerImg.color = fillColor;
+            outerImg.raycastTarget = false;
+            var outerMask = outerObj.GetComponent<Mask>();
+            outerMask.showMaskGraphic = true;
+        }
+        else
+        {
+            outerObj = new GameObject(
+                "StatBadge",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(UISdfGraphic),
+                typeof(HorizontalLayoutGroup),
+                typeof(LayoutElement));
+            var badgeGraphic = outerObj.GetComponent<UISdfGraphic>();
+            badgeGraphic.Configure(fillColor, Color.clear, 0f, outerRadius);
+            badgeGraphic.raycastTarget = false;
+        }
+
+        outerObj.transform.SetParent(parent, false);
+        var outerElem = outerObj.GetComponent<LayoutElement>();
+        outerElem.minHeight = badgeHeight;
+        outerElem.preferredHeight = badgeHeight;
+        outerElem.flexibleWidth = 0f;
+        outerElem.flexibleHeight = 0f;
+
+        var outerLayout = outerObj.GetComponent<HorizontalLayoutGroup>();
+        outerLayout.padding = hasParams
+            ? new RectOffset(0, 0, 0, 0)
+            : new RectOffset(padH, padH, 0, 0);
+        outerLayout.spacing = hasParams ? 0f : innerSpacing;
+        outerLayout.childAlignment = TextAnchor.MiddleCenter;
+        outerLayout.childControlWidth = true;
+        outerLayout.childControlHeight = true;
+        outerLayout.childForceExpandWidth = false;
+        outerLayout.childForceExpandHeight = hasParams;
+
+        Transform headParent = outerObj.transform;
+        if (hasParams)
+        {
+            var headWrap = new GameObject(
+                "HeadWrap",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(HorizontalLayoutGroup),
+                typeof(LayoutElement));
+            headWrap.transform.SetParent(outerObj.transform, false);
+            var headBg = headWrap.GetComponent<Image>();
+            headBg.color = Color32.Lerp(fillColor, labelColor, 0.18f);
+            headBg.raycastTarget = false;
+            var headLayout = headWrap.GetComponent<HorizontalLayoutGroup>();
+            headLayout.padding = new RectOffset(padH, padH, 0, 0);
+            headLayout.spacing = innerSpacing;
+            headLayout.childAlignment = TextAnchor.MiddleCenter;
+            headLayout.childControlWidth = true;
+            headLayout.childControlHeight = true;
+            headLayout.childForceExpandWidth = false;
+            headLayout.childForceExpandHeight = false;
+            headParent = headWrap.transform;
+        }
+
+        var headContentWidth = 0f;
+        var hasLabel = !string.IsNullOrEmpty(label);
+        var hasValue = !string.IsNullOrEmpty(value);
+        var pillFont = p.ResolveFont(p.PillFont, _font);
+
+        if (hasLabel)
+        {
+            var labelObj = new GameObject(
+                "Label",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI),
+                typeof(LayoutElement));
+            labelObj.transform.SetParent(headParent, false);
+            var labelText = labelObj.GetComponent<TextMeshProUGUI>();
+            if (pillFont != null) labelText.font = pillFont;
+            labelText.text = label;
+            labelText.fontSize = p.PillFontSize;
+            labelText.color = labelColor;
+            labelText.alignment = TextAlignmentOptions.Center;
+            labelText.margin = Vector4.zero;
+            labelText.textWrappingMode = TextWrappingModes.NoWrap;
+            labelText.raycastTarget = false;
+            var labelWidth = Mathf.Ceil(labelText.GetPreferredValues(label).x);
+            var labelElem = labelObj.GetComponent<LayoutElement>();
+            labelElem.minWidth = labelWidth;
+            labelElem.preferredWidth = labelWidth;
+            labelElem.minHeight = badgeHeight;
+            labelElem.preferredHeight = badgeHeight;
+            labelElem.flexibleWidth = 0f;
+            labelElem.flexibleHeight = 0f;
+            headContentWidth += labelWidth;
+        }
+
+        if (hasValue)
+        {
+            var valObj = new GameObject(
+                "Value",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI),
+                typeof(LayoutElement));
+            valObj.transform.SetParent(headParent, false);
+            var valText = valObj.GetComponent<TextMeshProUGUI>();
+            var bodyFont = p.ResolveFont(p.BodyFont, _font);
+            if (bodyFont != null) valText.font = bodyFont;
+            valText.text = value;
+            valText.fontSize = p.StatBadgeFontSize;
+            valText.color = textColor;
+            valText.alignment = TextAlignmentOptions.Capline;
+            valText.margin = Vector4.zero;
+            valText.textWrappingMode = TextWrappingModes.NoWrap;
+            valText.raycastTarget = false;
+            var valWidth = Mathf.Ceil(valText.GetPreferredValues(value).x);
+            var valElem = valObj.GetComponent<LayoutElement>();
+            valElem.minWidth = valWidth;
+            valElem.preferredWidth = valWidth;
+            valElem.minHeight = badgeHeight;
+            valElem.preferredHeight = badgeHeight;
+            valElem.flexibleWidth = 0f;
+            valElem.flexibleHeight = 0f;
+            headContentWidth += valWidth;
+        }
+
+        if (hasLabel && hasValue)
+        {
+            headContentWidth += innerSpacing;
+        }
+
+        var totalWidth = headContentWidth + padH * 2f;
+        if (hasParams)
+        {
+            var headElem = headParent.GetComponent<LayoutElement>();
+            headElem.minWidth = totalWidth;
+            headElem.preferredWidth = totalWidth;
+            headElem.minHeight = badgeHeight;
+            headElem.preferredHeight = badgeHeight;
+            totalWidth += AppendDividerParams(outerObj.transform, parameters, pillFont, textColor, badgeHeight, padH, p, leadingDivider: false);
+        }
+
+        outerElem.minWidth = totalWidth;
+        outerElem.preferredWidth = totalWidth;
+
+        return (RectTransform)outerObj.transform;
+    }
+
+    private float AppendDividerParams(
+        Transform parent,
+        IReadOnlyList<CardBadgeParam> parameters,
+        TMP_FontAsset pillFont,
+        Color32 fallbackColor,
+        float badgeHeight,
+        int padH,
+        CardPalette p,
+        bool leadingDivider = true)
+    {
+        var addedWidth = 0f;
+        for (var i = 0; i < parameters.Count; i++)
+        {
+            var param = parameters[i];
+            if (leadingDivider || i > 0)
+            {
+                var dividerObj = new GameObject(
+                    "Divider",
+                    typeof(RectTransform),
+                    typeof(CanvasRenderer),
+                    typeof(Image),
+                    typeof(LayoutElement));
+                dividerObj.transform.SetParent(parent, false);
+                var dividerImg = dividerObj.GetComponent<Image>();
+                dividerImg.color = p.StatBadgeDivider;
+                dividerImg.raycastTarget = false;
+                var dividerWidth = UIPixelSnap.Snap(1f, UIPixelSnap.ScaleOf(this), 1f);
+                var dividerElem = dividerObj.GetComponent<LayoutElement>();
+                dividerElem.minWidth = dividerWidth;
+                dividerElem.preferredWidth = dividerWidth;
+                dividerElem.minHeight = badgeHeight;
+                dividerElem.preferredHeight = badgeHeight;
+                addedWidth += dividerWidth;
+            }
+
+            var paramWrap = new GameObject(
+                "ParamWrap",
+                typeof(RectTransform),
+                typeof(HorizontalLayoutGroup),
+                typeof(LayoutElement));
+            paramWrap.transform.SetParent(parent, false);
+            var paramLayout = paramWrap.GetComponent<HorizontalLayoutGroup>();
+            paramLayout.padding = new RectOffset(padH, padH, 0, 0);
+            paramLayout.spacing = 0f;
+            paramLayout.childAlignment = TextAnchor.MiddleCenter;
+            paramLayout.childControlWidth = true;
+            paramLayout.childControlHeight = true;
+            paramLayout.childForceExpandWidth = false;
+            paramLayout.childForceExpandHeight = false;
+
+            var paramTextObj = new GameObject(
+                "Param",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI),
+                typeof(LayoutElement));
+            paramTextObj.transform.SetParent(paramWrap.transform, false);
+            var paramText = paramTextObj.GetComponent<TextMeshProUGUI>();
+            if (pillFont != null) paramText.font = pillFont;
+            paramText.text = param.Text;
+            paramText.fontSize = p.PillFontSize;
+            paramText.color = ParseHexOrDefault(param.ColorHex, fallbackColor);
+            paramText.alignment = TextAlignmentOptions.Center;
+            paramText.margin = Vector4.zero;
+            paramText.textWrappingMode = TextWrappingModes.NoWrap;
+            paramText.raycastTarget = false;
+            var paramTextWidth = Mathf.Ceil(paramText.GetPreferredValues(param.Text).x);
+            var paramTextElem = paramTextObj.GetComponent<LayoutElement>();
+            paramTextElem.minWidth = paramTextWidth;
+            paramTextElem.preferredWidth = paramTextWidth;
+            paramTextElem.minHeight = badgeHeight;
+            paramTextElem.preferredHeight = badgeHeight;
+
+            var segWidth = paramTextWidth + padH * 2f;
+            var wrapElem = paramWrap.GetComponent<LayoutElement>();
+            wrapElem.minWidth = segWidth;
+            wrapElem.preferredWidth = segWidth;
+            wrapElem.minHeight = badgeHeight;
+            wrapElem.preferredHeight = badgeHeight;
+            addedWidth += segWidth;
+
+            if (!string.IsNullOrEmpty(param.LinkId))
+            {
+                _badgeLinks.Add(((RectTransform)paramWrap.transform, param.LinkId));
+            }
+        }
+        return addedWidth;
+    }
+
+    private RectTransform CreateStatBadge(
+        Transform parent,
+        Sprite icon,
+        Color32 iconColor,
+        string value,
+        Color32 textColor,
+        Color32 fillColor,
+        float iconRotationDeg = 0f,
+        IReadOnlyList<CardBadgeParam> parameters = null)
+    {
+        var p = Palette;
+        var fontSize = p.StatBadgeFontSize;
+        var badgeHeight = p.RoundedPillHeight;
+        var iconSize = p.RoundedPillIconSize;
+        var padH = p.RoundedPillPadHorizontal;
+        var innerSpacing = p.PillInnerSpacing;
+        var outerRadius = p.RoundedPillCornerRadius;
+        var useDividers = parameters is { Count: > 0 };
+
+        var outerObj = new GameObject(
+            "StatBadge",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(UISdfGraphic),
+            typeof(HorizontalLayoutGroup),
+            typeof(LayoutElement));
+        outerObj.transform.SetParent(parent, false);
+        var outerElem = outerObj.GetComponent<LayoutElement>();
+        outerElem.minHeight = badgeHeight;
+        outerElem.preferredHeight = badgeHeight;
+        outerElem.flexibleWidth = 0f;
+        outerElem.flexibleHeight = 0f;
+
+        var badgeGraphic = outerObj.GetComponent<UISdfGraphic>();
+        badgeGraphic.Configure(fillColor, Color.clear, 0f, outerRadius);
+        badgeGraphic.raycastTarget = false;
+
+        var outerLayout = outerObj.GetComponent<HorizontalLayoutGroup>();
+        outerLayout.padding = useDividers
+            ? new RectOffset(0, 0, 0, 0)
+            : new RectOffset(padH, padH, 0, 0);
+        outerLayout.spacing = useDividers ? 0f : innerSpacing;
+        outerLayout.childAlignment = TextAnchor.MiddleCenter;
+        outerLayout.childControlWidth = true;
+        outerLayout.childControlHeight = true;
+        outerLayout.childForceExpandWidth = false;
+        outerLayout.childForceExpandHeight = useDividers;
+
+        Transform headParent = outerObj.transform;
+        if (useDividers)
+        {
+            var headWrap = new GameObject("HeadWrap", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            headWrap.transform.SetParent(outerObj.transform, false);
+            var headLayout = headWrap.GetComponent<HorizontalLayoutGroup>();
+            headLayout.padding = new RectOffset(padH, padH, 0, 0);
+            headLayout.spacing = innerSpacing;
+            headLayout.childAlignment = TextAnchor.MiddleCenter;
+            headLayout.childControlWidth = true;
+            headLayout.childControlHeight = true;
+            headLayout.childForceExpandWidth = false;
+            headLayout.childForceExpandHeight = false;
+            headParent = headWrap.transform;
+        }
+
+        var contentWidth = 0f;
+        var hasIcon = icon != null;
+        var hasValue = !string.IsNullOrEmpty(value);
+
+        if (hasIcon)
+        {
+            var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+            iconObj.transform.SetParent(headParent, false);
+            var iconImg = iconObj.GetComponent<Image>();
+            iconImg.sprite = icon;
+            iconImg.preserveAspect = true;
+            iconImg.color = iconColor;
+            iconImg.raycastTarget = false;
+            if (Mathf.Abs(iconRotationDeg) > 0.01f)
+            {
+                iconObj.transform.localRotation = Quaternion.Euler(0f, 0f, iconRotationDeg);
+            }
+            var iconElem = iconObj.GetComponent<LayoutElement>();
+            iconElem.minWidth = iconSize;
+            iconElem.preferredWidth = iconSize;
+            iconElem.minHeight = iconSize;
+            iconElem.preferredHeight = iconSize;
+            iconElem.flexibleWidth = 0f;
+            contentWidth += iconSize;
+        }
+
+        if (hasValue)
+        {
+            var valObj = new GameObject("Value", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
+            valObj.transform.SetParent(headParent, false);
+            var valText = valObj.GetComponent<TextMeshProUGUI>();
+            var bodyFont = p.ResolveFont(p.BodyFont, _font);
+            if (bodyFont != null) valText.font = bodyFont;
+            valText.text = value;
+            valText.fontSize = fontSize;
+            valText.color = textColor;
+            valText.alignment = TextAlignmentOptions.Capline;
+            valText.margin = Vector4.zero;
+            valText.textWrappingMode = TextWrappingModes.NoWrap;
+            valText.raycastTarget = false;
+            var valWidth = Mathf.Ceil(valText.GetPreferredValues(value).x);
+            var valElem = valObj.GetComponent<LayoutElement>();
+            valElem.minWidth = valWidth;
+            valElem.preferredWidth = valWidth;
+            valElem.minHeight = badgeHeight;
+            valElem.preferredHeight = badgeHeight;
+            valElem.flexibleWidth = 0f;
+            valElem.flexibleHeight = 0f;
+            contentWidth += valWidth;
+        }
+
+        if (hasIcon && hasValue)
+        {
+            contentWidth += innerSpacing;
+        }
+
+        var totalWidth = contentWidth + padH * 2f;
+        if (useDividers)
+        {
+            var headElem = headParent.GetComponent<LayoutElement>();
+            headElem.minWidth = totalWidth;
+            headElem.preferredWidth = totalWidth;
+            headElem.minHeight = badgeHeight;
+            headElem.preferredHeight = badgeHeight;
+            var pillFont = p.ResolveFont(p.PillFont, _font);
+            totalWidth += AppendDividerParams(outerObj.transform, parameters, pillFont, textColor, badgeHeight, padH, p);
+        }
+
+        outerElem.minWidth = totalWidth;
+        outerElem.preferredWidth = totalWidth;
+
+        return (RectTransform)outerObj.transform;
+    }
+
+    private bool BuildTriggerMetaLine(Transform parent, List<TooltipTag> tags)
+    {
+        var triggers = new List<TooltipTag>();
+        var delays = new List<TooltipTag>();
+        if (tags != null)
+        {
+            for (var i = 0; i < tags.Count; i++)
+            {
+                var tag = tags[i];
+                if (tag.Kind == TooltipTagKind.Keyword
+                    || tag.Kind == TooltipTagKind.Cooldown
+                    || tag.Kind == TooltipTagKind.Move
+                    || tag.Kind == TooltipTagKind.Targeting)
+                {
+                    continue;
+                }
+                if (tag.Kind == TooltipTagKind.Delay)
+                {
+                    delays.Add(tag);
+                }
+                else
+                {
+                    triggers.Add(tag);
+                }
+            }
+        }
+        if (triggers.Count == 0 && delays.Count == 0) return false;
+
+        var p = Palette;
+        var rowHeight = p.TabRowHeight;
+
+        var stripObj = new GameObject("TabRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
         stripObj.transform.SetParent(parent, false);
+        if (p.DebugPaintRowSections)
+        {
+            AddDebugBackground(stripObj, p.DebugTabRowColor);
+        }
         var stripElem = stripObj.GetComponent<LayoutElement>();
+        stripElem.minHeight = rowHeight;
+        stripElem.preferredHeight = rowHeight;
         stripElem.flexibleHeight = 0f;
+
         var layout = stripObj.GetComponent<HorizontalLayoutGroup>();
-        layout.spacing = 5f;
+        layout.padding = new RectOffset(0, 0, 0, 0);
+        layout.spacing = p.InlineSpacing;
         layout.childAlignment = TextAnchor.MiddleLeft;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
 
-        var triggers = new List<TooltipTag>();
-        var delays = new List<TooltipTag>();
-        var targetings = new List<TooltipTag>();
-        for (var i = 0; i < tags.Count; i++)
-        {
-            var tag = tags[i];
-            if (tag.Kind == TooltipTagKind.Keyword || tag.Kind == TooltipTagKind.Cooldown || tag.Kind == TooltipTagKind.Move) continue;
-            if (tag.Kind == TooltipTagKind.Delay) delays.Add(tag);
-            else if (tag.Kind == TooltipTagKind.Targeting) targetings.Add(tag);
-            else triggers.Add(tag);
-        }
-
         for (var i = 0; i < triggers.Count; i++)
         {
             var tag = triggers[i];
-            var (_, _, textColor) = ColorsForTag(tag.Kind);
-            var itemRect = CreateFlatMetaLabel(stripObj.transform, FormatTagLabel(tag), textColor);
+            var itemRect = CreateTriggerTab(
+                stripObj.transform,
+                FormatTagLabel(tag),
+                p.TabFill,
+                p.TabText,
+                fontOverride: p.TriggerFont);
             if (!string.IsNullOrEmpty(tag.LinkId)) _badgeLinks.Add((itemRect, tag.LinkId));
-        }
-
-        if (delays.Count > 0 || targetings.Count > 0)
-        {
-            var spacerObj = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
-            spacerObj.transform.SetParent(stripObj.transform, false);
-            var spacerElem = spacerObj.GetComponent<LayoutElement>();
-            spacerElem.flexibleWidth = 1f;
-            spacerElem.minWidth = 4f;
         }
 
         for (var i = 0; i < delays.Count; i++)
         {
             var tag = delays[i];
-            var (fill, border, textColor) = ColorsForTag(tag.Kind);
-            var itemRect = CreateParamChip(stripObj.transform, FormatTagLabel(tag), fill, border, textColor, ResolveDelaySprite());
+            var itemRect = CreateTriggerTab(
+                stripObj.transform,
+                FormatTagLabel(tag),
+                p.TabFill,
+                p.TabText,
+                icon: ResolveDelaySprite(),
+                iconColor: p.DelayIconColor,
+                fontOverride: p.TriggerFont);
             if (!string.IsNullOrEmpty(tag.LinkId)) _badgeLinks.Add((itemRect, tag.LinkId));
         }
 
-        for (var i = 0; i < targetings.Count; i++)
-        {
-            var tag = targetings[i];
-            var (fill, border, textColor) = ColorsForTag(tag.Kind);
-            var itemRect = CreateParamChip(stripObj.transform, FormatTagLabel(tag), fill, border, textColor);
-            if (!string.IsNullOrEmpty(tag.LinkId)) _badgeLinks.Add((itemRect, tag.LinkId));
-        }
+        return true;
     }
 
-    private RectTransform CreateParamChip(Transform parent, string label, Color32 fill, Color32 border, Color32 textColor, Sprite icon = null)
+    private RectTransform CreateTriggerTab(
+        Transform parent,
+        string label,
+        Color32 fill,
+        Color32 textColor,
+        Sprite icon = null,
+        Color32? iconColor = null,
+        TMP_FontAsset fontOverride = null)
     {
-        var chipObj = new GameObject(
-            "ParamChip",
+        var p = Palette;
+        var tabHeight = p.TriggerTabHeight;
+        var tabHeightInt = Mathf.Max(4, Mathf.RoundToInt(tabHeight));
+        var rBot = Mathf.Clamp(p.TriggerTabCornerRadius, 0, tabHeightInt - 2);
+        var rFlare = Mathf.Clamp(p.TriggerTabFlareRadius, 0, tabHeightInt - rBot);
+
+        var slotObj = new GameObject(
+            "TabSlot",
+            typeof(RectTransform),
+            typeof(VerticalLayoutGroup),
+            typeof(LayoutElement));
+        slotObj.transform.SetParent(parent, false);
+        var slotElem = slotObj.GetComponent<LayoutElement>();
+        slotElem.minHeight = p.TabRowHeight;
+        slotElem.preferredHeight = p.TabRowHeight;
+        slotElem.flexibleHeight = 0f;
+
+        var slotLayout = slotObj.GetComponent<VerticalLayoutGroup>();
+        slotLayout.padding = new RectOffset(0, 0, 0, 0);
+        slotLayout.spacing = 0f;
+        slotLayout.childAlignment = TextAnchor.UpperLeft;
+        slotLayout.childControlWidth = true;
+        slotLayout.childControlHeight = true;
+        slotLayout.childForceExpandWidth = false;
+        slotLayout.childForceExpandHeight = false;
+
+        var tabObj = new GameObject(
+            "TriggerTab",
+            typeof(RectTransform),
+            typeof(HorizontalLayoutGroup),
+            typeof(LayoutElement));
+        tabObj.transform.SetParent(slotObj.transform, false);
+
+        var tabElem = tabObj.GetComponent<LayoutElement>();
+        tabElem.minHeight = tabHeight;
+        tabElem.preferredHeight = tabHeight;
+        tabElem.flexibleHeight = 0f;
+
+        var bgObj = new GameObject(
+            "TabBg",
             typeof(RectTransform),
             typeof(CanvasRenderer),
             typeof(Image),
-            typeof(UnityEngine.UI.Outline),
+            typeof(LayoutElement));
+        var bgRect = (RectTransform)bgObj.transform;
+        bgRect.SetParent(tabObj.transform, false);
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        bgRect.offsetMin = new Vector2(-rFlare, 0f);
+        bgRect.offsetMax = new Vector2(rFlare, 0f);
+        bgObj.GetComponent<LayoutElement>().ignoreLayout = true;
+
+        var tabBg = bgObj.GetComponent<Image>();
+        tabBg.sprite = GetSmoothTabSprite(tabHeightInt, rBot, rFlare);
+        tabBg.type = Image.Type.Sliced;
+        tabBg.color = fill;
+        tabBg.raycastTarget = false;
+
+        var dividerCompensation = Mathf.RoundToInt(p.SectionDividerThickness);
+        var tabLayout = tabObj.GetComponent<HorizontalLayoutGroup>();
+        tabLayout.padding = new RectOffset(
+            p.TriggerTabPadHorizontal,
+            p.TriggerTabPadHorizontal,
+            p.TriggerTabPadTop,
+            p.TriggerTabPadBottom + dividerCompensation);
+        tabLayout.spacing = icon != null ? p.PillInnerSpacing : 0f;
+        tabLayout.childAlignment = TextAnchor.MiddleCenter;
+        tabLayout.childControlWidth = true;
+        tabLayout.childControlHeight = true;
+        tabLayout.childForceExpandWidth = false;
+        tabLayout.childForceExpandHeight = false;
+
+        if (icon != null)
+        {
+            var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+            iconObj.transform.SetParent(tabObj.transform, false);
+            var iconImg = iconObj.GetComponent<Image>();
+            iconImg.sprite = icon;
+            iconImg.preserveAspect = true;
+            iconImg.color = iconColor ?? textColor;
+            iconImg.raycastTarget = false;
+            var iconElem = iconObj.GetComponent<LayoutElement>();
+            iconElem.minWidth = p.SharpPillIconSize;
+            iconElem.preferredWidth = p.SharpPillIconSize;
+            iconElem.minHeight = p.SharpPillIconSize;
+            iconElem.preferredHeight = p.SharpPillIconSize;
+        }
+
+        var pillFont = p.ResolveFont(p.PillFont, _font);
+        var labelFont = p.ResolveFont(fontOverride, pillFont);
+
+        var textObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        textObj.transform.SetParent(tabObj.transform, false);
+        var text = textObj.GetComponent<TextMeshProUGUI>();
+        if (labelFont != null) text.font = labelFont;
+        text.text = label;
+        text.fontSize = p.PillFontSize;
+        text.fontWeight = FontWeight.Regular;
+        text.color = textColor;
+        text.alignment = TextAlignmentOptions.Center;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.raycastTarget = false;
+
+        return (RectTransform)tabObj.transform;
+    }
+
+    private RectTransform CreateSharpTag(Transform parent, string label, Color32 fill, Color32 textColor)
+    {
+        var p = Palette;
+        var pillHeight = p.SharpPillHeight;
+        var chipObj = new GameObject(
+            "SharpTag",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(UISdfGraphic),
             typeof(HorizontalLayoutGroup),
-            typeof(ContentSizeFitter));
+            typeof(LayoutElement));
         chipObj.transform.SetParent(parent, false);
+        var chipElem = chipObj.GetComponent<LayoutElement>();
+        chipElem.minHeight = pillHeight;
+        chipElem.preferredHeight = pillHeight;
+        chipElem.flexibleHeight = 0f;
 
-        var chipImg = chipObj.GetComponent<Image>();
-        chipImg.color = fill;
-        chipImg.raycastTarget = false;
-
-        var outline = chipObj.GetComponent<UnityEngine.UI.Outline>();
-        outline.effectColor = border;
-        outline.effectDistance = new Vector2(1f, -1f);
+        var chipGraphic = chipObj.GetComponent<UISdfGraphic>();
+        chipGraphic.Configure(fill, Color.clear, 0f);
+        chipGraphic.raycastTarget = false;
 
         var chipLayout = chipObj.GetComponent<HorizontalLayoutGroup>();
-        chipLayout.padding = new RectOffset(5, 5, 1, 1);
-        chipLayout.spacing = 3f;
+        chipLayout.padding = new RectOffset(p.SharpPillPadHorizontal, p.SharpPillPadHorizontal, 0, 0);
+        chipLayout.spacing = 0f;
         chipLayout.childAlignment = TextAnchor.MiddleCenter;
         chipLayout.childControlWidth = true;
         chipLayout.childControlHeight = true;
         chipLayout.childForceExpandWidth = false;
         chipLayout.childForceExpandHeight = false;
 
-        var fitter = chipObj.GetComponent<ContentSizeFitter>();
-        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        if (icon != null)
-        {
-            var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
-            iconObj.transform.SetParent(chipObj.transform, false);
-            var iconImg = iconObj.GetComponent<Image>();
-            iconImg.sprite = icon;
-            iconImg.preserveAspect = true;
-            iconImg.color = textColor;
-            iconImg.raycastTarget = false;
-            var iconElem = iconObj.GetComponent<LayoutElement>();
-            iconElem.minWidth = 12f;
-            iconElem.preferredWidth = 12f;
-            iconElem.minHeight = 12f;
-            iconElem.preferredHeight = 12f;
-        }
-
+        var pillFont = p.ResolveFont(p.PillFont, _font);
         var textObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         textObj.transform.SetParent(chipObj.transform, false);
         var text = textObj.GetComponent<TextMeshProUGUI>();
-        if (_font != null) text.font = _font;
+        if (pillFont != null) text.font = pillFont;
         text.text = label;
-        text.fontSize = 11.5f;
-        text.fontStyle = FontStyles.Bold;
+        text.fontSize = p.PillFontSize;
         text.color = textColor;
         text.alignment = TextAlignmentOptions.Center;
         text.textWrappingMode = TextWrappingModes.NoWrap;
         text.raycastTarget = false;
+
         return (RectTransform)chipObj.transform;
-    }
-
-    private RectTransform CreateFlatMetaLabel(Transform parent, string label, Color32 textColor, Sprite icon = null)
-    {
-        var itemObj = new GameObject(
-            "MetaItem",
-            typeof(RectTransform),
-            typeof(HorizontalLayoutGroup),
-            typeof(ContentSizeFitter));
-        itemObj.transform.SetParent(parent, false);
-
-        var itemLayout = itemObj.GetComponent<HorizontalLayoutGroup>();
-        itemLayout.spacing = 3f;
-        itemLayout.childAlignment = TextAnchor.MiddleLeft;
-        itemLayout.childControlWidth = true;
-        itemLayout.childControlHeight = true;
-        itemLayout.childForceExpandWidth = false;
-        itemLayout.childForceExpandHeight = false;
-
-        var fitter = itemObj.GetComponent<ContentSizeFitter>();
-        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        if (icon != null)
-        {
-            var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
-            iconObj.transform.SetParent(itemObj.transform, false);
-            var iconImg = iconObj.GetComponent<Image>();
-            iconImg.sprite = icon;
-            iconImg.preserveAspect = true;
-            iconImg.color = textColor;
-            iconImg.raycastTarget = false;
-            var iconElem = iconObj.GetComponent<LayoutElement>();
-            iconElem.minWidth = 13f;
-            iconElem.preferredWidth = 13f;
-            iconElem.minHeight = 13f;
-            iconElem.preferredHeight = 13f;
-        }
-
-        var textObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        textObj.transform.SetParent(itemObj.transform, false);
-        var text = textObj.GetComponent<TextMeshProUGUI>();
-        if (_font != null) text.font = _font;
-        text.text = label;
-        text.fontSize = 12.5f;
-        text.fontStyle = FontStyles.Bold;
-        text.color = textColor;
-        text.alignment = TextAlignmentOptions.MidlineLeft;
-        text.textWrappingMode = TextWrappingModes.NoWrap;
-        text.raycastTarget = false;
-        return (RectTransform)itemObj.transform;
-    }
-
-    private void BuildEffectPills(Transform parent, List<TooltipEffectPill> pills)
-    {
-        if (pills == null || pills.Count == 0) return;
-
-        var groupObj = new GameObject("EffectPills", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-        groupObj.transform.SetParent(parent, false);
-        var groupElem = groupObj.GetComponent<LayoutElement>();
-        groupElem.flexibleHeight = 0f;
-        var groupLayout = groupObj.GetComponent<VerticalLayoutGroup>();
-        groupLayout.spacing = 4f;
-        groupLayout.childAlignment = TextAnchor.UpperLeft;
-        groupLayout.childControlWidth = true;
-        groupLayout.childControlHeight = true;
-        groupLayout.childForceExpandWidth = false;
-        groupLayout.childForceExpandHeight = false;
-
-        const int maxPerRow = 2;
-        for (var start = 0; start < pills.Count; start += maxPerRow)
-        {
-            var rowObj = new GameObject("EffectPillRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            rowObj.transform.SetParent(groupObj.transform, false);
-            var rowElem = rowObj.GetComponent<LayoutElement>();
-            rowElem.flexibleHeight = 0f;
-            var layout = rowObj.GetComponent<HorizontalLayoutGroup>();
-            layout.spacing = 5f;
-            layout.childAlignment = TextAnchor.UpperLeft;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
-
-            var end = Mathf.Min(start + maxPerRow, pills.Count);
-            for (var i = start; i < end; i++)
-            {
-                var pill = pills[i];
-                var (fill, border, textColor) = ColorsForEffectPill(pill.Kind);
-                var pillRect = CreateEffectCounterPill(rowObj.transform, pill.Label, pill.Value, fill, border, textColor);
-                if (!string.IsNullOrEmpty(pill.LinkId))
-                {
-                    _badgeLinks.Add((pillRect, pill.LinkId));
-                }
-            }
-        }
-    }
-
-    private RectTransform CreateEffectCounterPill(Transform parent, string label, string value, Color32 fill, Color32 border, Color32 textColor)
-    {
-        var pillObj = new GameObject(
-            "EffectPill",
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
-            typeof(HorizontalLayoutGroup),
-            typeof(ContentSizeFitter),
-            typeof(LayoutElement));
-        pillObj.transform.SetParent(parent, false);
-
-        var pillElem = pillObj.GetComponent<LayoutElement>();
-        pillElem.flexibleHeight = 0f;
-
-        var pillImg = pillObj.GetComponent<Image>();
-        pillImg.color = fill;
-        pillImg.raycastTarget = false;
-
-        var outline = pillObj.GetComponent<UnityEngine.UI.Outline>();
-        outline.effectColor = border;
-        outline.effectDistance = new Vector2(1f, -1f);
-
-        var pillLayout = pillObj.GetComponent<HorizontalLayoutGroup>();
-        pillLayout.padding = new RectOffset(0, 0, 0, 0);
-        pillLayout.spacing = 0f;
-        pillLayout.childAlignment = TextAnchor.MiddleCenter;
-        pillLayout.childControlWidth = true;
-        pillLayout.childControlHeight = true;
-        pillLayout.childForceExpandWidth = false;
-        pillLayout.childForceExpandHeight = false;
-
-        var fitter = pillObj.GetComponent<ContentSizeFitter>();
-        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        var labelWrap = new GameObject("LabelWrap", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-        labelWrap.transform.SetParent(pillObj.transform, false);
-        var labelWrapLayout = labelWrap.GetComponent<HorizontalLayoutGroup>();
-        labelWrapLayout.padding = new RectOffset(7, 7, 3, 3);
-        labelWrapLayout.childAlignment = TextAnchor.MiddleCenter;
-        labelWrapLayout.childControlWidth = true;
-        labelWrapLayout.childControlHeight = true;
-        labelWrapLayout.childForceExpandWidth = false;
-        labelWrapLayout.childForceExpandHeight = false;
-
-        var labelObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        labelObj.transform.SetParent(labelWrap.transform, false);
-        var labelText = labelObj.GetComponent<TextMeshProUGUI>();
-        if (_font != null) labelText.font = _font;
-        labelText.text = label;
-        labelText.fontSize = 14f;
-        labelText.fontStyle = FontStyles.Bold;
-        labelText.color = textColor;
-        labelText.alignment = TextAlignmentOptions.Center;
-        labelText.textWrappingMode = TextWrappingModes.NoWrap;
-        labelText.raycastTarget = false;
-
-        if (!string.IsNullOrEmpty(value))
-        {
-            var valWrap = new GameObject("ValueWrap", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(HorizontalLayoutGroup));
-            valWrap.transform.SetParent(pillObj.transform, false);
-            var valBg = valWrap.GetComponent<Image>();
-            valBg.color = EffectPillValueFill;
-            valBg.raycastTarget = false;
-            var valWrapLayout = valWrap.GetComponent<HorizontalLayoutGroup>();
-            valWrapLayout.padding = new RectOffset(7, 7, 3, 3);
-            valWrapLayout.childAlignment = TextAnchor.MiddleCenter;
-            valWrapLayout.childControlWidth = true;
-            valWrapLayout.childControlHeight = true;
-            valWrapLayout.childForceExpandWidth = false;
-            valWrapLayout.childForceExpandHeight = false;
-
-            var valObj = new GameObject("Value", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-            valObj.transform.SetParent(valWrap.transform, false);
-            var valText = valObj.GetComponent<TextMeshProUGUI>();
-            if (_font != null) valText.font = _font;
-            valText.text = value;
-            valText.fontSize = 14f;
-            valText.fontStyle = FontStyles.Bold;
-            valText.color = Color.white;
-            valText.alignment = TextAlignmentOptions.Center;
-            valText.textWrappingMode = TextWrappingModes.NoWrap;
-            valText.raycastTarget = false;
-        }
-
-        return (RectTransform)pillObj.transform;
-    }
-
-    private static (Color32 Fill, Color32 Border, Color32 Text) ColorsForEffectPill(EffectPillKind kind)
-    {
-        switch (kind)
-        {
-            case EffectPillKind.Damage:
-            case EffectPillKind.Kill:
-                return (DamagePillFill, DamagePillBorder, DamagePillText);
-            case EffectPillKind.Push:
-            case EffectPillKind.Pull:
-                return (PushPillFill, PushPillBorder, PushPillText);
-            case EffectPillKind.StatBuff:
-                return (StatBuffPillFill, StatBuffPillBorder, StatBuffPillText);
-            case EffectPillKind.Draw:
-                return (DrawPillFill, DrawPillBorder, DrawPillText);
-            case EffectPillKind.Terrain:
-                return (TerrainPillFill, TerrainPillBorder, TerrainPillText);
-            default:
-                return (StatusPillFill, StatusPillBorder, StatusPillText);
-        }
-    }
-
-    private void BuildTagStrip(Transform parent, List<TooltipTag> tags, bool includeMove = false)
-    {
-        if (tags == null || tags.Count == 0) return;
-
-        var stripObj = new GameObject("Tags", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-        stripObj.transform.SetParent(parent, false);
-        var layout = stripObj.GetComponent<HorizontalLayoutGroup>();
-        layout.spacing = 5f;
-        layout.childAlignment = TextAnchor.MiddleLeft;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
-
-        for (var i = 0; i < tags.Count; i++)
-        {
-            var tag = tags[i];
-            if (tag.Kind == TooltipTagKind.Keyword || tag.Kind == TooltipTagKind.Cooldown) continue;
-            if (tag.Kind == TooltipTagKind.Move && !includeMove) continue;
-            var label = FormatTagLabel(tag);
-            var (fill, border, textColor) = ColorsForTag(tag.Kind);
-            var icon = tag.Kind == TooltipTagKind.Delay ? ResolveDelaySprite() : null;
-            var pillRect = CreatePill(stripObj.transform, label, fill, border, textColor, icon);
-            if (!string.IsNullOrEmpty(tag.LinkId))
-            {
-                _badgeLinks.Add((pillRect, tag.LinkId));
-            }
-        }
     }
 
     private static Sprite ResolveDelaySprite()
     {
-        if (_cachedDelaySprite != null) return _cachedDelaySprite;
-        var stack = FindAnyObjectByType<TooltipStack>(FindObjectsInactive.Include);
-        if (stack != null && stack.DelaySprite != null)
-        {
-            _cachedDelaySprite = stack.DelaySprite;
-            return _cachedDelaySprite;
-        }
-        var tooltip = FindAnyObjectByType<Tooltip>(FindObjectsInactive.Include);
-        if (tooltip != null && tooltip.DelaySprite != null)
-        {
-            _cachedDelaySprite = tooltip.DelaySprite;
-            return _cachedDelaySprite;
-        }
-        return null;
-    }
-
-    private RectTransform CreatePill(Transform parent, string label, Color32 fill, Color32 border, Color32 textColor, Sprite icon = null)
-    {
-        var pillObj = new GameObject(
-            "Pill",
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
-            typeof(HorizontalLayoutGroup),
-            typeof(ContentSizeFitter));
-        pillObj.transform.SetParent(parent, false);
-
-        var pillImg = pillObj.GetComponent<Image>();
-        pillImg.color = fill;
-        pillImg.raycastTarget = false;
-
-        var outline = pillObj.GetComponent<UnityEngine.UI.Outline>();
-        outline.effectColor = border;
-        outline.effectDistance = new Vector2(1f, -1f);
-
-        var pillLayout = pillObj.GetComponent<HorizontalLayoutGroup>();
-        pillLayout.padding = new RectOffset(6, 7, 2, 2);
-        pillLayout.spacing = 4f;
-        pillLayout.childAlignment = TextAnchor.MiddleCenter;
-        pillLayout.childControlWidth = true;
-        pillLayout.childControlHeight = true;
-        pillLayout.childForceExpandWidth = false;
-        pillLayout.childForceExpandHeight = false;
-
-        var fitter = pillObj.GetComponent<ContentSizeFitter>();
-        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        if (icon != null)
-        {
-            var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
-            iconObj.transform.SetParent(pillObj.transform, false);
-            var iconImg = iconObj.GetComponent<Image>();
-            iconImg.sprite = icon;
-            iconImg.preserveAspect = true;
-            iconImg.color = textColor;
-            iconImg.raycastTarget = false;
-            var iconElem = iconObj.GetComponent<LayoutElement>();
-            iconElem.minWidth = 14f;
-            iconElem.preferredWidth = 14f;
-            iconElem.minHeight = 14f;
-            iconElem.preferredHeight = 14f;
-        }
-
-        var textObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        textObj.transform.SetParent(pillObj.transform, false);
-        var text = textObj.GetComponent<TextMeshProUGUI>();
-        if (_font != null) text.font = _font;
-        text.text = label;
-        text.fontSize = 13.5f;
-        text.fontStyle = FontStyles.Bold;
-        text.color = textColor;
-        text.alignment = TextAlignmentOptions.Center;
-        text.textWrappingMode = TextWrappingModes.NoWrap;
-        text.raycastTarget = false;
-        return (RectTransform)pillObj.transform;
+        return TermIconSprites.ClockSprite;
     }
 
     private static Rect ScreenRectOf(RectTransform rect)
@@ -1439,27 +2553,4 @@ public class CardItemView : LoggableBehaviour
         if (tag.Kind == TooltipTagKind.Delay) return tag.Label;
         return tag.Label.ToUpperInvariant();
     }
-
-    private static (Color32 Fill, Color32 Border, Color32 Text) ColorsForTag(TooltipTagKind kind)
-    {
-        switch (kind)
-        {
-            case TooltipTagKind.Move:
-                return (MoveBadgeFill, MoveBadgeBorder, MoveBadgeText);
-            case TooltipTagKind.Passive:
-                return (PassivePillFill, PassivePillBorder, PassivePillText);
-            case TooltipTagKind.State:
-                return (TriggerPillFill, TriggerPillBorder, StatePillText);
-            case TooltipTagKind.Targeting:
-                return (TargetingPillFill, TargetingPillBorder, TargetingPillText);
-            case TooltipTagKind.Cooldown:
-                return (CooldownPillFill, CooldownPillBorder, CooldownPillText);
-            case TooltipTagKind.Delay:
-                return (DelayPillFill, DelayPillBorder, DelayPillText);
-            default:
-                return (TriggerPillFill, TriggerPillBorder, TriggerPillText);
-        }
-    }
-
-
 }

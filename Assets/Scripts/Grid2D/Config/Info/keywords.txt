@@ -1,36 +1,55 @@
 KEYWORDS
 
-LEAD - move this unit to the front of the priority list
-SPREAD:<filters> - propogate effect to orthogonally adjacent squares that match filters
-
-##########################################
-
-STATUSES
-
-ATTACK [signed counter] - damage dealt by abilities
-DEFENSE [signed counter] - damage taken from abilities
-SPEED [signed counter] - move distance
-RANGE [signed counter] - ability distance
-
-BARRIER - blocks instance of damage
-SHIELD - blocks instance of non-area ability damage from the front
-STUN - cannot use abilities this turn
-ROOT - cannot move this turn
-
-REVIVE [counter] - on death, summon a new copy of this unit where it died with health equal to counter (or full health if no counter / 0; capped at full health)
-SLOW [counter] - costs COUNTER more to move through square
-
-##########################################
-
-DECK
-
-DRAW
+###################
+GAME
+###################
+LEAD - "Move entity to front of priority list."
+DRAW [counter] - "Draw cards from deck."
+(hourglass icon) DELAY [counter] - "Counts down at start of your turn, triggering when reaching 0."
+PLAY
+SUMMON
+TERRAFORM
 
 
+###################
+TRIGGERS
+###################
+ON MOVE
+ON PLAY
+ON SUMMON
+ON DEATH
+ON KILL
+ON HIT
+AT GAME START
+AT TURN START
+AT TURN END
+WHEN DAMAGED
+PASSIVE
 
-##########################################
 
+###################
+TARGETING
+###################
+AREA
+PROJECTILE
+WAVE
+
+
+###################
+GRID
+###################
+(shoe icon) MOVE [counter] [type] <directions>
+- STRAIGHT "Cannot turn while moving."
+- PASS "Can move through entities."
+- FLY/TELEPORT "Can move through entities. Ignore terrain while moving."
+(sword icon) DAMAGE <counter>
+PUSH <counter>
+PULL <counter>
+
+
+###################
 TERRAIN
-PLAIN - default square with no effect
-WATER - stops movement and on move triggers
-CHASM - kills entities that are pushed into it
+###################
+PLAIN - "No effect."
+WATER - "Cannot leave water during the same move they enter it."
+CHASM - "Kills entities on square."

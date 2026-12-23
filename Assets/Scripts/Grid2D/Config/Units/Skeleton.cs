@@ -11,8 +11,8 @@ public static partial class NewUnitConfigs
         Abilities = new List<string>
         {
             "MoveOrthogonal2",
-            "SkeletonSummon",
-            "SkeletonMove"
+            "SkeletonMove",
+            "SkeletonDeath"
         }
     };
 }
@@ -37,21 +37,24 @@ public static partial class NewAbilityConfigs
         }
     };
 
-    public static readonly AbilityConfig SkeletonSummon = new()
+    public static readonly AbilityConfig SkeletonDeath = new()
     {
-        Id = "SkeletonSummon",
-        DisplayName = "Undying",
+        Id = "SkeletonDeath",
+        DisplayName = "Graveyard",
         Trigger = new Trigger
         {
-            On = GameEvent.Played
+            On = GameEvent.Died
+        },
+        EffectTarget = new ShapeTargeting
+        {
+            Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
+            ApplyRangeBonus = false
         },
         Effects = new List<AbilityEffect>
         {
-            new StatusEffect
+            new SpawnEffect
             {
-                Relation = Occupant.Self,
-                Status = "Revive",
-                Amount = 1
+                Unit = "Graveyard"
             }
         }
     };

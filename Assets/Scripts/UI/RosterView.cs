@@ -341,7 +341,7 @@ public class RosterView : StateView
     {
         if (_ghost != null) Destroy(_ghost);
         if (!IdRegistry<EntityAssets>.TryGet(unitId, out var assets) || assets.Model3D == null) return;
-        var facing = _gridManager.GridState.Definition.FacingOf(seat);
+        var facing = _gridManager.PlacementFacing(seat);
         _ghost = Instantiate(assets.Model3D, Vector3.zero, EntityRenderer.RotationOf(facing));
         _ghost.SetActive(false);
     }
@@ -377,7 +377,7 @@ public class RosterView : StateView
             if (_dragPortrait != null) _dragPortrait.gameObject.SetActive(false);
             if (_ghost != null)
             {
-                var preferred = _gridManager.GridState.Definition.FacingOf(seat);
+                var preferred = _gridManager.PlacementFacing(seat);
                 var facing = GridUtil.DefaultFacing(cell.Position, preferred);
                 _ghost.SetActive(true);
                 _ghost.transform.SetPositionAndRotation(_gridManager.Renderer.CellCenter(cell.Position), EntityRenderer.RotationOf(facing));
@@ -474,7 +474,14 @@ public class RosterView : StateView
         }
         if (clearHighlights && hadHighlights && _gridManager != null && _gridManager.Renderer != null)
         {
-            _gridManager.Renderer.Highlights.Clear();
+            if (_gridManager.Player != null && _gridManager.Player.State != null)
+            {
+                _gridManager.Player.State.OnEnter();
+            }
+            else
+            {
+                _gridManager.Renderer.Highlights.Clear();
+            }
         }
     }
 
@@ -498,7 +505,7 @@ public class RosterView : StateView
         var origin = new GridSource(state, position);
         var summonable = PositionTargeting.Summon(seat, unitId).GetSelectableSteps(origin).GetPositions();
         if (summonable.Count > 0) highlights.Highlight(summonable, HighlightType.AvailableTargets);
-        var preferred = state.Definition.FacingOf(seat);
+        var preferred = _gridManager.PlacementFacing(seat);
         var facing = GridUtil.DefaultFacing(position, preferred);
         TargetingDisplay.ShowSummonEffectArea(highlights, state, seat, unitId, position, facing);
         highlights.Highlight(new HashSet<GridPosition> { position }, HighlightType.ConfirmTarget);

@@ -11,8 +11,9 @@ public sealed class StatusEffect : AbilityEffect
     public override string DescribeClause(bool compact, string formattedValue)
     {
         if (string.IsNullOrEmpty(formattedValue)) return null;
-        if (compact) return formattedValue;
-        return OnCaster ? $"Gain {formattedValue}." : $"Apply {formattedValue}.";
+        var self = OnCaster || Relation == Occupant.Self;
+        if (self) return $"Gain {formattedValue}.";
+        return $"Apply {formattedValue}.";
     }
 
     internal override void Apply(in EffectContext ctx)

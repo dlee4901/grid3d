@@ -38,6 +38,7 @@ public sealed partial class GridState
     private readonly List<int> _acted = new();
     private readonly List<int> _moveOnly = new();
     private readonly List<int> _usedAbilityThisTurn = new();
+    private readonly List<int> _summonedThisTurn = new();
     private bool _turnUsedAbility;
     private int _nextUid;
     private readonly TeamData[] _loadedTeams;
@@ -385,15 +386,15 @@ public sealed partial class GridState
         }
         return true;
     }
-    internal bool ReturnToHand(Entity entity)
+    internal bool ReturnToHand(Entity entity, int toPlayer = 0)
     {
         if (entity == null || !IsOnBoard(entity)) return false;
         if (!entity.TryGetComponent<ControlComponent>(out var control)) return false;
-        var owner = control.PlayerController;
+        var destination = toPlayer > 0 ? toPlayer : control.PlayerController;
         if (!RemoveEntity(entity.Position)) return false;
-        if (owner >= 1 && owner <= Definition.PlayerCount)
+        if (destination >= 1 && destination <= Definition.PlayerCount && RemainingHandSpace(destination) > 0)
         {
-            _hands[owner].Add(entity.Id);
+            _hands[destination].Add(entity.Id);
         }
         return true;
     }
@@ -513,6 +514,8 @@ public sealed partial class GridState
         foreach (var uid in _moveOnly) hash.Add(uid);
         hash.Add(_usedAbilityThisTurn.Count);
         foreach (var uid in _usedAbilityThisTurn) hash.Add(uid);
+        hash.Add(_summonedThisTurn.Count);
+        foreach (var uid in _summonedThisTurn) hash.Add(uid);
         hash.Add(_turnUsedAbility);
         hash.Add(_nextUid);
         for (var player = 1; player <= Definition.PlayerCount; player++)

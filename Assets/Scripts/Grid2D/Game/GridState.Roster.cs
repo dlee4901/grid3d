@@ -174,13 +174,57 @@ public sealed partial class GridState
         if (!HasHandUnit(player, unitId)) return false;
         if (config.IsSpell)
         {
-            if (config.TargetsDeck) return true;
-            return position.IsValid();
+            return CanCastSpellAt(player, config, position);
         }
         if (!Definition.IsSummonable(position)) return false;
         if (!IsSummonAllowed(player, position)) return false;
         if (IsSummonBlocked(player, position)) return false;
         return IsTraversable(position);
+    }
+
+    private bool CanCastSpellAt(int player, EntityConfig config, GridPosition position)
+    {
+        if (config.TargetsDeck) return true;
+        if (!position.IsValid()) return false;
+        if (config.Abilities == null || config.Abilities.Count == 0) return true;
+        if (!IdRegistry<AbilityConfig>.TryGet(config.Abilities[0], out var abilityConfig)) return true;
+
+        var caster = Definition.CreateEntity(config, player, Definition.FacingOf(player));
+        caster.SetPosition(position);
+        var ability = new Ability(abilityConfig);
+        var origin = new GridSource(this, position, caster);
+        var ctx = new EffectContext(origin, ability, null, null);
+        if (ability.Steps is { Count: > 0 })
+        {
+            return EffectResolver.AffectsAnySteps(ctx, ability.Steps);
+        }
+
+        GridSteps steps;
+        if (ability.EffectTarget != null)
+        {
+            steps = ability.EffectTarget.ResolveSteps(ctx);
+        }
+        else if (ability.Area != null)
+        {
+            steps = ability.Area.GetGridSteps(origin);
+        }
+        else
+        {
+            steps = new GridSteps();
+            steps.Add(new GridStep(position, GridDirection.All, 0));
+        }
+        return EffectResolver.AffectsAny(ctx, steps, ability.Effects);
+    }
+
+    private bool HasValidSpellTarget(int player, EntityConfig config)
+    {
+        if (config.TargetsDeck) return true;
+        for (var i = 0; i < _entities.Length; i++)
+        {
+            var position = new GridPosition(this, i);
+            if (CanCastSpellAt(player, config, position)) return true;
+        }
+        return false;
     }
 
     public bool CanSummon(int player, string unitId, GridPosition position, GridDirectionFacing facing)
@@ -203,12 +247,21 @@ public sealed partial class GridState
         }
         var hand = _hands[player];
         var mana = _currentMana[player];
+        var hasPlayableUnit = false;
         for (var i = 0; i < hand.Count; i++)
         {
             if (!IdRegistry<EntityConfig>.TryGet(hand[i], out var config)) continue;
             if (Definition.CardManaMode && config.Cost > mana) continue;
-            if (config.IsSpell) return true;
+            if (config.IsSpell)
+            {
+                if (HasValidSpellTarget(player, config)) return true;
+            }
+            else
+            {
+                hasPlayableUnit = true;
+            }
         }
+        if (!hasPlayableUnit) return false;
         for (var i = 0; i < _entities.Length; i++)
         {
             var position = new GridPosition(this, i);
@@ -217,7 +270,7 @@ public sealed partial class GridState
         return false;
     }
 
-    public HashSet<GridPosition> GetSummonablePositions(int player)
+    public HashSet<GridPosition> GetSummonablePositions(int player, string unitId = null)
     {
         var positions = new HashSet<GridPosition>();
         if (!CanPlayerAct(player) || _hands[player].Count == 0) return positions;
@@ -227,6 +280,15 @@ public sealed partial class GridState
         }
         else if (Definition.RosterMode && SummonsRemaining < 1)
         {
+            return positions;
+        }
+        if (!string.IsNullOrEmpty(unitId))
+        {
+            for (var i = 0; i < _entities.Length; i++)
+            {
+                var position = new GridPosition(this, i);
+                if (CanSummon(player, unitId, position)) positions.Add(position);
+            }
             return positions;
         }
         for (var i = 0; i < _entities.Length; i++)
@@ -255,6 +317,7 @@ public sealed partial class GridState
             _hands[player].Insert(index, unitId);
             return false;
         }
+        MarkSummonedThisTurn(entity);
         Triggers.Emit(new TriggerEvent(GameEvent.Played, entity));
         Triggers.Resolve();
         return true;
@@ -344,6 +407,12 @@ public sealed partial class GridState
         return true;
     }
 
+    private int RemainingHandSpace(int player)
+    {
+        if (Definition.MaxHandSize <= 0) return int.MaxValue;
+        return Math.Max(0, Definition.MaxHandSize - _hands[player].Count);
+    }
+
     internal bool MoveOpeningHandUnits(int player)
     {
         if (!Definition.RosterMode) return false;
@@ -352,7 +421,7 @@ public sealed partial class GridState
         var targetSize = Definition.ActiveRosterSize > 0
             ? Definition.ActiveRosterSize
             : _hands[player].Count + _reserves[player].Count;
-        var spaces = targetSize - _hands[player].Count;
+        var spaces = Math.Min(targetSize - _hands[player].Count, RemainingHandSpace(player));
         if (spaces <= 0) return false;
 
         var openingCount = 0;
@@ -395,7 +464,7 @@ public sealed partial class GridState
         var targetSize = Definition.ActiveRosterSize > 0
             ? Definition.ActiveRosterSize
             : _hands[player].Count + _reserves[player].Count;
-        var needed = targetSize - _hands[player].Count;
+        var needed = Math.Min(targetSize - _hands[player].Count, RemainingHandSpace(player));
         if (needed <= 0 || _reserves[player].Count == 0) return;
 
         if (_reserves[player].Count <= needed)
@@ -416,6 +485,7 @@ public sealed partial class GridState
         if (expected.Player != player || expected.Count != count) return false;
 
         var reserves = _reserves[player];
+        var maxAllowed = Math.Min(count, RemainingHandSpace(player));
         if (expected.OpeningHandOnly)
         {
             var pool = new List<string>();
@@ -426,29 +496,35 @@ public sealed partial class GridState
                     pool.Add(reserves[i]);
                 }
             }
-            var poolDrawCount = Math.Min(count, pool.Count);
-            if (pool.Count > poolDrawCount && (seed == null || seed.Length != DeckRng.SeedSize)) return false;
+            var poolDrawCount = Math.Min(maxAllowed, pool.Count);
+            if (poolDrawCount > 0 && pool.Count > poolDrawCount && (seed == null || seed.Length != DeckRng.SeedSize)) return false;
 
             _pendingDraws.RemoveAt(0);
-            for (var i = reserves.Count - 1; i >= 0; i--)
+            if (poolDrawCount > 0)
             {
-                if (IdRegistry<EntityConfig>.TryGet(reserves[i], out var config) && config.OpeningHand)
+                for (var i = reserves.Count - 1; i >= 0; i--)
                 {
-                    reserves.RemoveAt(i);
+                    if (IdRegistry<EntityConfig>.TryGet(reserves[i], out var config) && config.OpeningHand)
+                    {
+                        reserves.RemoveAt(i);
+                    }
                 }
+                DeckRng.Draw(pool, _hands[player], poolDrawCount, seed);
+                for (var i = 0; i < pool.Count; i++) reserves.Add(pool[i]);
+                DeckRng.SortCanonical(reserves);
             }
-            DeckRng.Draw(pool, _hands[player], poolDrawCount, seed);
-            for (var i = 0; i < pool.Count; i++) reserves.Add(pool[i]);
-            DeckRng.SortCanonical(reserves);
             if (_pendingDraws.Count == 0) ResolveForcedPasses();
             return true;
         }
 
-        var drawCount = Math.Min(count, reserves.Count);
-        if (reserves.Count > drawCount && (seed == null || seed.Length != DeckRng.SeedSize)) return false;
+        var drawCount = Math.Min(maxAllowed, reserves.Count);
+        if (drawCount > 0 && reserves.Count > drawCount && (seed == null || seed.Length != DeckRng.SeedSize)) return false;
 
         _pendingDraws.RemoveAt(0);
-        DeckRng.Draw(reserves, _hands[player], drawCount, seed);
+        if (drawCount > 0)
+        {
+            DeckRng.Draw(reserves, _hands[player], drawCount, seed);
+        }
         if (_pendingDraws.Count == 0) ResolveForcedPasses();
         return true;
     }
@@ -470,6 +546,8 @@ public sealed partial class GridState
         if (!Definition.RosterMode || count <= 0) return;
         if (player < 1 || player > Definition.PlayerCount) return;
         if (_eliminated[player] || _reserves[player].Count == 0) return;
+        count = Math.Min(count, RemainingHandSpace(player));
+        if (count <= 0) return;
         if (_reserves[player].Count <= count)
         {
             DeckRng.Draw(_reserves[player], _hands[player], count, null);

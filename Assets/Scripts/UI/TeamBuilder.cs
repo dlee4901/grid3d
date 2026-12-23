@@ -25,8 +25,7 @@ public class TeamBuilder : LoggableBehaviour
     {
         public string UnitId;
         public GameObject Root;
-        public Image Background;
-        public UnityEngine.UI.Outline Border;
+        public UISdfGraphic Background;
         public TMP_Text ManaText;
         public TMP_Text NameText;
         public TMP_Text CountText;
@@ -59,7 +58,6 @@ public class TeamBuilder : LoggableBehaviour
     private static readonly Color32 ManaFill = new Color32(24, 106, 214, 255);
     private static readonly Color32 ManaBorder = new Color32(106, 190, 255, 255);
     private static readonly Color32 CountPillFill = new Color32(24, 28, 36, 255);
-    private static readonly Color32 CountPillMaxFill = new Color32(46, 86, 54, 255);
     private static readonly Color32 RemoveButtonFill = new Color32(64, 34, 38, 255);
     private static readonly Color32 RemoveButtonBorder = new Color32(146, 74, 82, 255);
     private static readonly Color32 MutedText = new Color32(170, 178, 194, 255);
@@ -129,6 +127,8 @@ public class TeamBuilder : LoggableBehaviour
     private RectTransform _catalogRowsContainer;
     private GameObject _catalogHeaderControls;
     private TMP_InputField _catalogSearchField;
+    private InteractableUI _catalogZeroCostToggle;
+    private bool _catalogZeroCostFilter;
     private readonly List<InteractableUI> _catalogManaToggles = new();
     private readonly bool[] _catalogManaFilter = new bool[ManaFilterCount];
     private readonly Vector3[] _previewCorners = new Vector3[4];
@@ -369,7 +369,7 @@ public class TeamBuilder : LoggableBehaviour
 
     private void AddCardToDeck(EntityConfig config)
     {
-        if (config == null) return;
+        if (config == null || config.Cost <= 0 || config.IsSummon) return;
         if (_units.Count >= DeckLimit()) return;
         if (CountOf(config.Id) >= MaxCopies()) return;
 
@@ -383,6 +383,7 @@ public class TeamBuilder : LoggableBehaviour
         _units.Add(added);
         Save();
         RefreshPanel();
+        ScrollDeckRowIntoView(config.Id);
     }
 
     private void RemoveCardFromDeck(string unitId)
@@ -511,8 +512,7 @@ public class TeamBuilder : LoggableBehaviour
         {
             return placed.Facing;
         }
-        IdRegistry<EntityConfig>.TryGet(unit?.UnitId ?? unitId, out var config);
-        return _map.CreateEntity(config, _side).Facing;
+        return _gridManager.PlacementFacing(_side);
     }
 
     private void ReleaseDeckRowDrag()
@@ -643,7 +643,7 @@ public class TeamBuilder : LoggableBehaviour
         highlights.Clear();
         var unitId = _heldDeckUnitId ?? _selected?.UnitId;
         if (string.IsNullOrEmpty(unitId)) return;
-        var facing = GridUtil.DefaultFacing(position, _map.FacingOf(_side));
+        var facing = GridUtil.DefaultFacing(position, _gridManager.PlacementFacing(_side));
         TargetingDisplay.ShowSummonEffectArea(highlights, _gridManager.GridState, _side, unitId, position, facing);
         highlights.Highlight(new HashSet<GridPosition> { position }, HighlightType.ConfirmTarget);
     }
@@ -1066,12 +1066,30 @@ public class TeamBuilder : LoggableBehaviour
 
         if (_filter != null)
         {
-            _filter.gameObject.SetActive(false);
-            if (_costText != null && _costText.transform.parent != null)
+            _filter.enabled = false;
+        }
+        if (_costText != null && _costText.transform.parent != null)
+        {
+            var costRow = _costText.transform.parent;
+            costRow.gameObject.SetActive(true);
+            var filterButton = costRow.Find("FilterButton");
+            if (filterButton != null) filterButton.gameObject.SetActive(false);
+            var filterPopup = costRow.Find("FilterPopup");
+            if (filterPopup != null) filterPopup.gameObject.SetActive(false);
+            if (costRow.TryGetComponent<HorizontalLayoutGroup>(out var costLayout))
             {
-                var filterButton = _costText.transform.parent.Find("FilterButton");
-                if (filterButton != null) filterButton.gameObject.SetActive(false);
+                costLayout.childAlignment = TextAnchor.MiddleCenter;
+                costLayout.childControlWidth = true;
+                costLayout.childForceExpandWidth = true;
             }
+            if (costRow.TryGetComponent<LayoutElement>(out var costRowElem))
+            {
+                costRowElem.minHeight = 44f;
+                costRowElem.preferredHeight = 44f;
+            }
+            _costText.gameObject.SetActive(true);
+            _costText.fontSize = 24f;
+            _costText.alignment = TextAlignmentOptions.Center;
         }
     }
 
@@ -1084,8 +1102,7 @@ public class TeamBuilder : LoggableBehaviour
             "AllCardsPanel",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline));
+            typeof(UISdfGraphic));
         _catalogPanelRect = (RectTransform)panelObj.transform;
         _catalogPanelRect.SetParent(canvas.transform, false);
 
@@ -1110,13 +1127,9 @@ public class TeamBuilder : LoggableBehaviour
         }
         _catalogPanelRect.SetSiblingIndex(targetIndex);
 
-        var panelImg = panelObj.GetComponent<Image>();
-        panelImg.color = PanelFill;
-        panelImg.raycastTarget = true;
-
-        var panelOutline = panelObj.GetComponent<UnityEngine.UI.Outline>();
-        panelOutline.effectColor = PanelBorder;
-        panelOutline.effectDistance = new Vector2(2f, -2f);
+        var panelGraphic = panelObj.GetComponent<UISdfGraphic>();
+        panelGraphic.Configure(PanelFill, PanelBorder, 1.5f);
+        panelGraphic.raycastTarget = true;
 
         var headerObj = new GameObject("Header", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         var headerRect = (RectTransform)headerObj.transform;
@@ -1136,8 +1149,7 @@ public class TeamBuilder : LoggableBehaviour
             "ToggleButton",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
+            typeof(UISdfGraphic),
             typeof(InteractableUI));
         var toggleRect = (RectTransform)toggleObj.transform;
         toggleRect.SetParent(headerRect, false);
@@ -1147,13 +1159,9 @@ public class TeamBuilder : LoggableBehaviour
         toggleRect.anchoredPosition = new Vector2(-12f, 0f);
         toggleRect.sizeDelta = new Vector2(136f, 38f);
 
-        var toggleImg = toggleObj.GetComponent<Image>();
-        toggleImg.color = ToggleButtonFill;
-        toggleImg.raycastTarget = true;
-
-        var toggleOutline = toggleObj.GetComponent<UnityEngine.UI.Outline>();
-        toggleOutline.effectColor = ToggleButtonBorder;
-        toggleOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        var toggleGraphic = toggleObj.GetComponent<UISdfGraphic>();
+        toggleGraphic.Configure(ToggleButtonFill, ToggleButtonBorder, 1.5f);
+        toggleGraphic.raycastTarget = true;
 
         var toggleLabelObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         var toggleLabelRect = (RectTransform)toggleLabelObj.transform;
@@ -1245,47 +1253,34 @@ public class TeamBuilder : LoggableBehaviour
         manaLayout.childForceExpandWidth = false;
         manaLayout.childForceExpandHeight = false;
 
+        _catalogZeroCostToggle = CreateCatalogManaButton(manaRowObj.transform, "Mana_0", "0", ToggleCatalogZeroCost);
+        RefreshCatalogZeroCostVisual();
+
+        var dividerSlot = new GameObject("ZeroCostDivider", typeof(RectTransform), typeof(LayoutElement));
+        dividerSlot.transform.SetParent(manaRowObj.transform, false);
+        var dividerSlotElem = dividerSlot.GetComponent<LayoutElement>();
+        dividerSlotElem.minWidth = 12f;
+        dividerSlotElem.preferredWidth = 12f;
+        dividerSlotElem.minHeight = 36f;
+        dividerSlotElem.preferredHeight = 36f;
+
+        var dividerLine = new GameObject("Line", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        var dividerLineRect = (RectTransform)dividerLine.transform;
+        dividerLineRect.SetParent(dividerSlot.transform, false);
+        dividerLineRect.anchorMin = new Vector2(0.5f, 0.5f);
+        dividerLineRect.anchorMax = new Vector2(0.5f, 0.5f);
+        dividerLineRect.pivot = new Vector2(0.5f, 0.5f);
+        dividerLineRect.anchoredPosition = Vector2.zero;
+        dividerLineRect.sizeDelta = new Vector2(2f, 22f);
+        var dividerImg = dividerLine.GetComponent<Image>();
+        dividerImg.color = ToggleButtonBorder;
+        dividerImg.raycastTarget = false;
+
         _catalogManaToggles.Clear();
         for (var i = 0; i < ManaFilterCount; i++)
         {
             var index = i;
-            var btnObj = new GameObject(
-                $"Mana_{i + 1}",
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image),
-                typeof(UnityEngine.UI.Outline),
-                typeof(LayoutElement),
-                typeof(InteractableUI));
-            btnObj.transform.SetParent(manaRowObj.transform, false);
-            var elem = btnObj.GetComponent<LayoutElement>();
-            elem.minWidth = 32f;
-            elem.preferredWidth = 32f;
-            elem.minHeight = 36f;
-            elem.preferredHeight = 36f;
-
-            var outline = btnObj.GetComponent<UnityEngine.UI.Outline>();
-            outline.effectColor = ToggleButtonBorder;
-            outline.effectDistance = new Vector2(1f, -1f);
-
-            var labelObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-            var labelRect = (RectTransform)labelObj.transform;
-            labelRect.SetParent(btnObj.transform, false);
-            labelRect.anchorMin = Vector2.zero;
-            labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = Vector2.zero;
-            labelRect.offsetMax = Vector2.zero;
-            var label = labelObj.GetComponent<TextMeshProUGUI>();
-            if (_font != null) label.font = _font;
-            label.text = (i + 1).ToString();
-            label.fontSize = 18f;
-            label.fontStyle = FontStyles.Bold;
-            label.alignment = TextAlignmentOptions.Center;
-            label.raycastTarget = false;
-
-            var toggle = btnObj.GetComponent<InteractableUI>();
-            toggle.HoldTime = float.PositiveInfinity;
-            toggle.OnClickCompleted += () => ToggleCatalogMana(index);
+            var toggle = CreateCatalogManaButton(manaRowObj.transform, $"Mana_{i + 1}", (i + 1).ToString(), () => ToggleCatalogMana(index));
             _catalogManaToggles.Add(toggle);
             RefreshCatalogManaVisual(index);
         }
@@ -1294,8 +1289,7 @@ public class TeamBuilder : LoggableBehaviour
             "SearchField",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
+            typeof(UISdfGraphic),
             typeof(LayoutElement),
             typeof(TMP_InputField));
         searchObj.transform.SetParent(controlsRect, false);
@@ -1306,13 +1300,9 @@ public class TeamBuilder : LoggableBehaviour
         searchElem.minHeight = 36f;
         searchElem.preferredHeight = 36f;
 
-        var searchBg = searchObj.GetComponent<Image>();
-        searchBg.color = RowFill;
+        var searchBg = searchObj.GetComponent<UISdfGraphic>();
+        searchBg.Configure(RowFill, ToggleButtonBorder, 1.5f);
         searchBg.raycastTarget = true;
-
-        var searchOutline = searchObj.GetComponent<UnityEngine.UI.Outline>();
-        searchOutline.effectColor = ToggleButtonBorder;
-        searchOutline.effectDistance = new Vector2(1f, -1f);
 
         var textAreaObj = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
         var textAreaRect = (RectTransform)textAreaObj.transform;
@@ -1352,6 +1342,7 @@ public class TeamBuilder : LoggableBehaviour
         inputText.raycastTarget = false;
 
         _catalogSearchField = searchObj.GetComponent<TMP_InputField>();
+        _catalogSearchField.targetGraphic = searchBg;
         _catalogSearchField.textViewport = textAreaRect;
         _catalogSearchField.textComponent = inputText;
         _catalogSearchField.placeholder = placeholder;
@@ -1360,28 +1351,100 @@ public class TeamBuilder : LoggableBehaviour
         _catalogSearchField.onValueChanged.AddListener(_ => ApplyFilter());
     }
 
+    private InteractableUI CreateCatalogManaButton(Transform parent, string objectName, string labelText, Action onClick)
+    {
+        var btnObj = new GameObject(
+            objectName,
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(UISdfGraphic),
+            typeof(LayoutElement),
+            typeof(InteractableUI));
+        btnObj.transform.SetParent(parent, false);
+        var elem = btnObj.GetComponent<LayoutElement>();
+        elem.minWidth = 32f;
+        elem.preferredWidth = 32f;
+        elem.minHeight = 36f;
+        elem.preferredHeight = 36f;
+
+        var graphic = btnObj.GetComponent<UISdfGraphic>();
+        graphic.Configure(ToggleButtonFill, ToggleButtonBorder, 1.5f);
+        graphic.raycastTarget = true;
+
+        var labelObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        var labelRect = (RectTransform)labelObj.transform;
+        labelRect.SetParent(btnObj.transform, false);
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
+        var label = labelObj.GetComponent<TextMeshProUGUI>();
+        if (_font != null) label.font = _font;
+        label.text = labelText;
+        label.fontSize = 18f;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.raycastTarget = false;
+
+        var toggle = btnObj.GetComponent<InteractableUI>();
+        toggle.HoldTime = float.PositiveInfinity;
+        toggle.OnClickCompleted += onClick;
+        return toggle;
+    }
+
+    private void ToggleCatalogZeroCost()
+    {
+        _catalogZeroCostFilter = !_catalogZeroCostFilter;
+        if (_catalogZeroCostFilter)
+        {
+            for (var i = 0; i < _catalogManaFilter.Length; i++)
+            {
+                if (!_catalogManaFilter[i]) continue;
+                _catalogManaFilter[i] = false;
+                RefreshCatalogManaVisual(i);
+            }
+        }
+        RefreshCatalogZeroCostVisual();
+        ApplyFilter();
+    }
+
     private void ToggleCatalogMana(int index)
     {
         _catalogManaFilter[index] = !_catalogManaFilter[index];
+        if (_catalogManaFilter[index] && _catalogZeroCostFilter)
+        {
+            _catalogZeroCostFilter = false;
+            RefreshCatalogZeroCostVisual();
+        }
         RefreshCatalogManaVisual(index);
         ApplyFilter();
+    }
+
+    private void RefreshCatalogZeroCostVisual()
+    {
+        if (_catalogZeroCostToggle == null) return;
+        ApplyCatalogToggleVisual(_catalogZeroCostToggle, _catalogZeroCostFilter);
     }
 
     private void RefreshCatalogManaVisual(int index)
     {
         if (index < 0 || index >= _catalogManaToggles.Count) return;
-        var on = _catalogManaFilter[index];
+        ApplyCatalogToggleVisual(_catalogManaToggles[index], _catalogManaFilter[index]);
+    }
+
+    private void ApplyCatalogToggleVisual(InteractableUI toggle, bool on)
+    {
         var palette = _uiPalette != null ? _uiPalette : UIPalette.Active;
-        var bg = _catalogManaToggles[index].GetComponent<Image>();
-        var text = _catalogManaToggles[index].GetComponentInChildren<TMP_Text>();
+        var bg = toggle.GetComponent<UISdfGraphic>();
+        var text = toggle.GetComponentInChildren<TMP_Text>();
         if (palette != null)
         {
-            bg.color = on ? palette.FilterOn : palette.FilterOff;
+            bg.FillColor = on ? palette.FilterOn : palette.FilterOff;
             if (text != null) text.color = on ? palette.FilterOnText : palette.FilterOffText;
         }
         else
         {
-            bg.color = on ? ManaFill : ToggleButtonFill;
+            bg.FillColor = on ? ManaFill : ToggleButtonFill;
             if (text != null) text.color = on ? new Color32(255, 255, 255, 255) : MutedText;
         }
     }
@@ -1395,6 +1458,14 @@ public class TeamBuilder : LoggableBehaviour
             {
                 return false;
             }
+        }
+        if (_catalogZeroCostFilter)
+        {
+            return config.Cost == 0;
+        }
+        if (config.Cost <= 0)
+        {
+            return false;
         }
         var anyManaSelected = false;
         for (var i = 0; i < _catalogManaFilter.Length; i++)
@@ -1522,9 +1593,9 @@ public class TeamBuilder : LoggableBehaviour
         var configs = new List<EntityConfig>();
         foreach (var config in IdRegistry<EntityConfig>.All)
         {
-            if (config.Cost <= 0) continue;
-            if (!config.IsSpell && !HasNonMoveAbility(config)) continue;
-            if (!config.IsSpell && (!IdRegistry<EntityAssets>.TryGet(config.Id, out var assets) || assets.Model3D == null)) continue;
+            if (config.Cost <= 0 && !config.IsSummon) continue;
+            if (!config.IsSpell && !config.IsSummon && !HasNonMoveAbility(config)) continue;
+            if (!config.IsSpell && !config.IsSummon && (!IdRegistry<EntityAssets>.TryGet(config.Id, out var assets) || assets.Model3D == null)) continue;
             configs.Add(config);
         }
         configs.Sort((a, b) => a.Cost != b.Cost
@@ -1631,7 +1702,7 @@ public class TeamBuilder : LoggableBehaviour
             var entry = _catalogEntries[i];
             var count = CountOf(entry.Config.Id);
             var remaining = Mathf.Max(0, maxCopies - count);
-            var unavailable = remaining <= 0 || deckFull;
+            var unavailable = !entry.Config.IsSummon && (remaining <= 0 || deckFull);
             entry.Card.SetVisualState(playable: !unavailable, selected: false, mulliganReplace: unavailable, hidden: false);
         }
 
@@ -1646,8 +1717,11 @@ public class TeamBuilder : LoggableBehaviour
         {
             var row = _deckRows[i];
             var isSelected = row.UnitId == _previewUnitId;
-            if (row.Background != null) row.Background.color = isSelected ? RowSelectedFill : RowFill;
-            if (row.Border != null) row.Border.effectColor = isSelected ? RowSelectedBorder : RowBorder;
+            if (row.Background != null)
+            {
+                row.Background.FillColor = isSelected ? RowSelectedFill : RowFill;
+                row.Background.BorderColor = isSelected ? RowSelectedBorder : RowBorder;
+            }
         }
     }
 
@@ -1692,6 +1766,56 @@ public class TeamBuilder : LoggableBehaviour
         LayoutRebuilder.ForceRebuildLayoutImmediate(_unitGrid);
     }
 
+    private void ScrollDeckRowIntoView(string unitId)
+    {
+        if (_unitScroll == null || _unitGrid == null || string.IsNullOrEmpty(unitId)) return;
+        DeckRowView targetRow = null;
+        for (var i = 0; i < _deckRows.Count; i++)
+        {
+            if (_deckRows[i].UnitId == unitId)
+            {
+                targetRow = _deckRows[i];
+                break;
+            }
+        }
+        if (targetRow == null || targetRow.Root == null) return;
+
+        var viewport = _unitScroll.viewport;
+        if (viewport == null)
+        {
+            viewport = _unitScroll.transform.Find("Viewport") as RectTransform;
+        }
+        if (viewport == null) return;
+
+        Canvas.ForceUpdateCanvases();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_unitGrid);
+
+        var rowRect = (RectTransform)targetRow.Root.transform;
+        rowRect.GetWorldCorners(_previewCorners);
+        var rowBottom = viewport.InverseTransformPoint(_previewCorners[0]).y;
+        var rowTop = viewport.InverseTransformPoint(_previewCorners[1]).y;
+        var viewBottom = viewport.rect.yMin;
+        var viewTop = viewport.rect.yMax;
+
+        if (rowBottom >= viewBottom && rowTop <= viewTop) return;
+
+        var padding = 8f;
+        var pos = _unitGrid.anchoredPosition;
+        if (rowBottom < viewBottom)
+        {
+            pos.y += (viewBottom - rowBottom) + padding;
+        }
+        else if (rowTop > viewTop)
+        {
+            pos.y -= (rowTop - viewTop) + padding;
+        }
+
+        var maxScroll = Mathf.Max(0f, _unitGrid.rect.height - viewport.rect.height);
+        pos.y = Mathf.Clamp(pos.y, 0f, maxScroll);
+        _unitGrid.anchoredPosition = pos;
+        _unitScroll.velocity = Vector2.zero;
+    }
+
     private DeckRowView CreateDeckRow(EntityConfig config, int count)
     {
         var isSelected = config.Id == _previewUnitId;
@@ -1699,8 +1823,7 @@ public class TeamBuilder : LoggableBehaviour
             $"DeckRow_{config.Id}",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
+            typeof(UISdfGraphic),
             typeof(HorizontalLayoutGroup),
             typeof(LayoutElement),
             typeof(InteractableUI));
@@ -1710,13 +1833,9 @@ public class TeamBuilder : LoggableBehaviour
         rowElem.minHeight = DeckRowHeight;
         rowElem.preferredHeight = DeckRowHeight;
 
-        var bg = rowObj.GetComponent<Image>();
-        bg.color = isSelected ? RowSelectedFill : RowFill;
+        var bg = rowObj.GetComponent<UISdfGraphic>();
+        bg.Configure(isSelected ? RowSelectedFill : RowFill, isSelected ? RowSelectedBorder : RowBorder, 1.5f);
         bg.raycastTarget = true;
-
-        var border = rowObj.GetComponent<UnityEngine.UI.Outline>();
-        border.effectColor = isSelected ? RowSelectedBorder : RowBorder;
-        border.effectDistance = new Vector2(1.5f, -1.5f);
 
         var layout = rowObj.GetComponent<HorizontalLayoutGroup>();
         layout.padding = new RectOffset(8, 6, 4, 4);
@@ -1749,7 +1868,7 @@ public class TeamBuilder : LoggableBehaviour
         diamondImg.raycastTarget = false;
         var diamondOutline = diamondObj.GetComponent<UnityEngine.UI.Outline>();
         diamondOutline.effectColor = ManaBorder;
-        diamondOutline.effectDistance = new Vector2(1.2f, -1.2f);
+        diamondOutline.effectDistance = new Vector2(2f, -2f);
 
         var manaTextObj = new GameObject("Cost", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         var manaTextRect = (RectTransform)manaTextObj.transform;
@@ -1803,8 +1922,7 @@ public class TeamBuilder : LoggableBehaviour
             "Remove",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(UnityEngine.UI.Outline),
+            typeof(UISdfGraphic),
             typeof(LayoutElement),
             typeof(InteractableUI));
         removeObj.transform.SetParent(rowObj.transform, false);
@@ -1813,12 +1931,9 @@ public class TeamBuilder : LoggableBehaviour
         removeElem.preferredWidth = 30f;
         removeElem.minHeight = 30f;
         removeElem.preferredHeight = 30f;
-        var removeImg = removeObj.GetComponent<Image>();
-        removeImg.color = RemoveButtonFill;
-        removeImg.raycastTarget = true;
-        var removeOutline = removeObj.GetComponent<UnityEngine.UI.Outline>();
-        removeOutline.effectColor = RemoveButtonBorder;
-        removeOutline.effectDistance = new Vector2(1f, -1f);
+        var removeGraphic = removeObj.GetComponent<UISdfGraphic>();
+        removeGraphic.Configure(RemoveButtonFill, RemoveButtonBorder, 1.5f);
+        removeGraphic.raycastTarget = true;
 
         var minusTextObj = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         var minusTextRect = (RectTransform)minusTextObj.transform;
@@ -1851,7 +1966,6 @@ public class TeamBuilder : LoggableBehaviour
             UnitId = unitId,
             Root = rowObj,
             Background = bg,
-            Border = border,
             ManaText = manaText,
             NameText = nameText,
             CountText = countText,
