@@ -12,7 +12,7 @@ public sealed class AbilityCommand : Command
     public bool AutoEndTurn { get; }
 
     public AbilityCommand(int issuingPlayer, string abilityId, int sourcePosition, int[] targetPositions, int[] path = null,
-                          int elapsedMs = 0, bool autoEndTurn = true)
+                          int elapsedMs = 0, bool autoEndTurn = false)
     {
         IssuingPlayer = issuingPlayer;
         AbilityId = abilityId;
@@ -25,7 +25,7 @@ public sealed class AbilityCommand : Command
 
     public static AbilityCommand From(int issuingPlayer, string abilityId, GridPosition source,
                                       IReadOnlyList<GridPosition> targets, IReadOnlyList<GridPosition> path = null,
-                                      int elapsedMs = 0, bool autoEndTurn = true)
+                                      int elapsedMs = 0, bool autoEndTurn = false)
         => new(issuingPlayer, abilityId, source.Dim1, Indices(targets), path == null ? null : Indices(path), elapsedMs,
                autoEndTurn);
 
@@ -67,12 +67,10 @@ public sealed class AbilityCommand : Command
         }
         if (!state.CanCast(entity, ability, IssuingPlayer))
         {
-            GridLog.Warning($"[AbilityCommand] {AbilityId} not castable by player {IssuingPlayer} " +
-                            $"(locked {ability.Locked}, cooldown {ability.Cooldown})");
+            GridLog.Warning($"[AbilityCommand] {AbilityId} not castable by player {IssuingPlayer} (locked {ability.Locked})");
             return false;
         }
         if (!ability.Execute(state, sourcePosition, targetPositions, path)) return false;
-        abilities.OnCast(ability);
         state.MarkAbilityUsed(entity);
         state.Triggers.Emit(new TriggerEvent(GameEvent.AbilityUsed, entity));
         state.MarkActed(entity, (ability.Keywords & Keyword.Opener) != 0);
@@ -84,14 +82,6 @@ public sealed class AbilityCommand : Command
         }
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.CheckEliminations();
-        if (state.IsGameOver) return true;
-        if (state.Definition.RosterMode)
-        {
-            if (!state.HasRemainingTurnAction()) state.AdvanceTurn();
-            else state.ResolveForcedPasses();
-            return true;
-        }
-        if (AutoEndTurn && state.GetAvailableEntityPositions().Count == 0) state.AdvanceTurn();
         return true;
     }
 }

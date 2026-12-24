@@ -39,7 +39,6 @@ public class MultiplayerMenu : LoggableBehaviour
     private sealed class DeckSlotView
     {
         public RectTransform RootRect;
-        public Image HeaderAccent;
         public TMP_Text HeaderTitle;
         public TMP_Text HeaderCount;
         public ScrollRect Scroll;
@@ -47,8 +46,6 @@ public class MultiplayerMenu : LoggableBehaviour
         public readonly List<DeckRowView> Rows = new();
     }
 
-    private const int MinutesPerStep = 5;
-    private const int MsPerMinute = 60_000;
     private const int SideCount = 2;
     private const float ScreenMargin = 16f;
     private const float PanelGap = 16f;
@@ -89,9 +86,6 @@ public class MultiplayerMenu : LoggableBehaviour
 
     private static bool _online;
     private static string _mapId;
-    private static int _lowSteps = 2;
-    private static int _highSteps = 4;
-    private static int _localSteps = 2;
     private static readonly string[] _teamIds = new string[SideCount];
 
     private readonly List<GridDefinition> _maps = new();
@@ -117,7 +111,8 @@ public class MultiplayerMenu : LoggableBehaviour
         _onlineButton.OnClickCompleted += () => SetOnline(true);
         _localButton.OnClickCompleted += () => SetOnline(false);
         _mapDropdown.onValueChanged.AddListener(SelectMap);
-        _timeRange.Changed += SetTime;
+        if (_timeRange != null) _timeRange.gameObject.SetActive(false);
+        if (_timeText != null) _timeText.gameObject.SetActive(false);
         for (var i = 0; i < _teamRows.Length; i++)
         {
             var seat = i;
@@ -130,7 +125,6 @@ public class MultiplayerMenu : LoggableBehaviour
         BuildCardPreviewHost();
 
         _startButton.OnClickCompleted += StartMatch;
-        ApplyTimeMode();
         RefreshMaps();
     }
 
@@ -171,7 +165,6 @@ public class MultiplayerMenu : LoggableBehaviour
         if (online == _online) return;
         _online = online;
         ClearCardPreview();
-        ApplyTimeMode();
         RefreshMaps();
     }
 
@@ -180,40 +173,6 @@ public class MultiplayerMenu : LoggableBehaviour
         _mapId = _maps[index].Id;
         ClearCardPreview();
         RefreshTeams();
-    }
-
-    private void ApplyTimeMode()
-    {
-        _timeRange.Single = !_online;
-        if (_online) _timeRange.SetValues(_lowSteps, _highSteps);
-        else _timeRange.SetValues(_localSteps, _localSteps);
-        ShowTime();
-    }
-
-    private void SetTime()
-    {
-        if (_online)
-        {
-            _lowSteps = _timeRange.Low;
-            _highSteps = _timeRange.High;
-        }
-        else
-        {
-            _localSteps = _timeRange.High;
-        }
-        ShowTime();
-    }
-
-    private void ShowTime()
-    {
-        if (!_online)
-        {
-            _timeText.text = $"{_localSteps * MinutesPerStep} min";
-            return;
-        }
-        var low = _lowSteps * MinutesPerStep;
-        var high = _highSteps * MinutesPerStep;
-        _timeText.text = low == high ? $"{low} min" : $"{low}–{high} min";
     }
 
     private void SelectTeam(int seat, int index)
@@ -314,7 +273,7 @@ public class MultiplayerMenu : LoggableBehaviour
             if (!shown) continue;
             row.Label.text = _online ? "Team" : $"Player {i + 1}";
             row.Label.color = Color.white;
-            if (row.ColorMark != null) row.ColorMark.color = SideColor(i);
+            if (row.ColorMark != null) row.ColorMark.gameObject.SetActive(false);
             row.Dropdown.ClearOptions();
             row.Dropdown.AddOptions(options);
             var index = _validTeams.FindIndex(team => team.Id == _teamIds[i]);
@@ -369,29 +328,16 @@ public class MultiplayerMenu : LoggableBehaviour
         headerImg.color = HeaderFill;
         headerImg.raycastTarget = false;
 
-        var accentObj = new GameObject("Accent", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        var accentRect = (RectTransform)accentObj.transform;
-        accentRect.SetParent(headerRect, false);
-        accentRect.anchorMin = new Vector2(0f, 0f);
-        accentRect.anchorMax = new Vector2(0f, 1f);
-        accentRect.pivot = new Vector2(0f, 0.5f);
-        accentRect.anchoredPosition = Vector2.zero;
-        accentRect.sizeDelta = new Vector2(5f, 0f);
-        var accentImg = accentObj.GetComponent<Image>();
-        accentImg.color = Color.white;
-        accentImg.raycastTarget = false;
-
         var titleObj = new GameObject("Title", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         var titleRect = (RectTransform)titleObj.transform;
         titleRect.SetParent(headerRect, false);
         titleRect.anchorMin = Vector2.zero;
         titleRect.anchorMax = Vector2.one;
-        titleRect.offsetMin = new Vector2(14f, 0f);
+        titleRect.offsetMin = new Vector2(12f, 0f);
         titleRect.offsetMax = new Vector2(-78f, 0f);
         var titleText = titleObj.GetComponent<TextMeshProUGUI>();
         if (_font != null) titleText.font = _font;
         titleText.fontSize = 20f;
-        titleText.fontStyle = FontStyles.Bold;
         titleText.color = Color.white;
         titleText.alignment = TextAlignmentOptions.MidlineLeft;
         titleText.overflowMode = TextOverflowModes.Ellipsis;
@@ -409,7 +355,6 @@ public class MultiplayerMenu : LoggableBehaviour
         var countText = countObj.GetComponent<TextMeshProUGUI>();
         if (_font != null) countText.font = _font;
         countText.fontSize = 18f;
-        countText.fontStyle = FontStyles.Bold;
         countText.color = MutedText;
         countText.alignment = TextAlignmentOptions.MidlineRight;
         countText.textWrappingMode = TextWrappingModes.NoWrap;
@@ -459,7 +404,6 @@ public class MultiplayerMenu : LoggableBehaviour
         return new DeckSlotView
         {
             RootRect = parent,
-            HeaderAccent = accentImg,
             HeaderTitle = titleText,
             HeaderCount = countText,
             Scroll = scroll,
@@ -490,7 +434,6 @@ public class MultiplayerMenu : LoggableBehaviour
             anyShown = true;
             ApplyDeckSlotAnchor(view, i);
 
-            view.HeaderAccent.color = SideColor(i);
             view.HeaderTitle.text = team.Id;
             var totalCards = team.Units != null ? team.Units.Count : 0;
             view.HeaderCount.text = map != null && map.DeckSize > 0
@@ -695,7 +638,6 @@ public class MultiplayerMenu : LoggableBehaviour
         if (_font != null) manaText.font = _font;
         manaText.text = config.Cost.ToString();
         manaText.fontSize = 17f;
-        manaText.fontStyle = FontStyles.Bold;
         manaText.color = Color.white;
         manaText.alignment = TextAlignmentOptions.Center;
         manaText.raycastTarget = false;
@@ -726,7 +668,6 @@ public class MultiplayerMenu : LoggableBehaviour
         if (_font != null) countText.font = _font;
         countText.text = $"x{count}";
         countText.fontSize = 18f;
-        countText.fontStyle = FontStyles.Bold;
         countText.color = MutedText;
         countText.alignment = TextAlignmentOptions.Center;
         countText.textWrappingMode = TextWrappingModes.NoWrap;
@@ -837,7 +778,7 @@ public class MultiplayerMenu : LoggableBehaviour
 
         _cardPreviewHost.SetActive(true);
         var state = _gridManager != null && _gridManager.IsGameStarted ? _gridManager.GridState : null;
-        _cardPreview.BindUnit(_previewUnitId, state, SideColor(_previewSeat));
+        _cardPreview.BindUnit(_previewUnitId, state, Color.white);
         _cardPreview.FitSlotToFullHeight();
         _cardPreview.SetVisualState(playable: false, selected: false, mulliganReplace: false, hidden: false);
         _cardPreview.SetSpinningPortrait(true);
@@ -988,11 +929,6 @@ public class MultiplayerMenu : LoggableBehaviour
         return Pointer.current != null && Pointer.current.press.wasPressedThisFrame;
     }
 
-    private Color SideColor(int seatIndex)
-    {
-        if (_uiPalette == null) return Color.white;
-        return _uiPalette.TeamColorForSide(seatIndex + 1, 1);
-    }
 
     private void RefreshStart()
     {
@@ -1019,10 +955,7 @@ public class MultiplayerMenu : LoggableBehaviour
         if (!_startReady) return;
         var teamIds = new List<string>();
         for (var i = 0; i < ShownRows; i++) teamIds.Add(_teamIds[i]);
-        var low = _online ? _lowSteps : _localSteps;
-        var high = _online ? _highSteps : _localSteps;
-        var range = new TimeRange(low * MinutesPerStep * MsPerMinute, high * MinutesPerStep * MsPerMinute);
-        MatchRequest.Current = new MatchRequest(_mapId, teamIds, range, _online);
+        MatchRequest.Current = new MatchRequest(_mapId, teamIds, TimeRange.Default, _online);
         MatchRequest.Current.Remember();
         _cameraRig.HandOff();
         SceneManager.LoadScene(SceneNames.Game);

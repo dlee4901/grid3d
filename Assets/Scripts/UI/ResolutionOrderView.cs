@@ -90,6 +90,7 @@ public class ResolutionOrderView : StateView
                 icon.Rect.sizeDelta = new Vector2(_iconSize, _iconSize);
             }
             icon.Portrait.Configure(_iconElements);
+            icon.Portrait.PlaceHealth(PortraitCorner.BottomRight);
             icon.Portrait.Button.OnClickCompleted += () => OnIconSelected(icon.Entity);
             if (_reorderable) AddDragRelay(icon);
             _icons.Add(icon);

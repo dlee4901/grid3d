@@ -58,6 +58,11 @@ public class EntityModel : LoggableBehaviour
     private float _runCycleSeconds;
     private bool _dead;
     private Pose _lastPose;
+    private bool _parametersCached;
+    private bool _hasMoving;
+    private bool _hasFlying;
+    private bool _hasPassing;
+    private bool _hasCasting;
 
     public static string NormalizeAbilityKey(string raw)
     {
@@ -81,10 +86,7 @@ public class EntityModel : LoggableBehaviour
         if (!isActiveAndEnabled || _dead || _animator == null) return;
         var acting = IsActing;
         var isFlyingPose = pose == Pose.Ascending || pose == Pose.Flying;
-        _animator.SetBool(MovingHash, pose == Pose.Moving);
-        _animator.SetBool(FlyingHash, isFlyingPose);
-        _animator.SetBool(PassingHash, pose == Pose.Passing);
-        _animator.SetBool(CastingHash, pose == Pose.Casting);
+        SetPoseBools(pose == Pose.Moving, isFlyingPose, pose == Pose.Passing, pose == Pose.Casting);
         if (acting)
         {
             _animator.speed = 1f;
@@ -201,14 +203,13 @@ public class EntityModel : LoggableBehaviour
         _dead = true;
         _actionHash = 0;
         _lastPose = Pose.Idle;
-        if (_animator == null) return 0f;
+        if (!HasPlayableAnimator()) return 0f;
         _animator.speed = 1f;
-        _animator.SetBool(MovingHash, false);
-        _animator.SetBool(FlyingHash, false);
-        _animator.SetBool(PassingHash, false);
-        _animator.SetBool(CastingHash, false);
+        SetPoseBools(false, false, false, false);
         var state = ResolveDeathState(direction);
-        _animator.CrossFadeInFixedTime(state, ActionBlendSeconds);
+        var stateHash = Animator.StringToHash(state);
+        if (!_animator.HasState(0, stateHash)) return 0f;
+        _animator.CrossFadeInFixedTime(stateHash, ActionBlendSeconds, 0);
         return ClipSecondsFor(state, DefaultDeathSeconds);
     }
 
@@ -262,14 +263,50 @@ public class EntityModel : LoggableBehaviour
         return defaultState;
     }
 
+    private void SetPoseBools(bool moving, bool flying, bool passing, bool casting)
+    {
+        if (_animator == null || !_animator.isInitialized) return;
+        EnsureParameterFlags();
+        if (_hasMoving) _animator.SetBool(MovingHash, moving);
+        if (_hasFlying) _animator.SetBool(FlyingHash, flying);
+        if (_hasPassing) _animator.SetBool(PassingHash, passing);
+        if (_hasCasting) _animator.SetBool(CastingHash, casting);
+    }
+
+    private void EnsureParameterFlags()
+    {
+        if (_parametersCached) return;
+        _parametersCached = true;
+        if (_animator.runtimeAnimatorController == null) return;
+        var parameters = _animator.parameters;
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            var parameter = parameters[i];
+            if (parameter.type != AnimatorControllerParameterType.Bool) continue;
+            if (parameter.nameHash == MovingHash) _hasMoving = true;
+            else if (parameter.nameHash == FlyingHash) _hasFlying = true;
+            else if (parameter.nameHash == PassingHash) _hasPassing = true;
+            else if (parameter.nameHash == CastingHash) _hasCasting = true;
+        }
+    }
+
+    private bool HasPlayableAnimator()
+    {
+        if (_animator == null || _animator.runtimeAnimatorController == null) return false;
+        if (!_animator.isInitialized) _animator.Rebind();
+        return _animator.isInitialized && _animator.layerCount > 0;
+    }
+
     private void PlayState(string state)
     {
-        if (_animator == null) return;
-        _actionHash = Animator.StringToHash(state);
+        if (!HasPlayableAnimator()) return;
+        var stateHash = Animator.StringToHash(state);
+        if (!_animator.HasState(0, stateHash)) return;
+        _actionHash = stateHash;
         _actionFrame = Time.frameCount;
         _lastPose = Pose.Idle;
         _animator.speed = 1f;
-        _animator.CrossFadeInFixedTime(state, ActionBlendSeconds);
+        _animator.CrossFadeInFixedTime(stateHash, ActionBlendSeconds, 0);
     }
 
     private float ClipSecondsFor(string state, float fallback)

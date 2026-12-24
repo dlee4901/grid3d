@@ -5,17 +5,9 @@ public class ForcedPassTests
     [Test]
     public void PlayerWithNothingCastable_IsSkippedAtGameStart()
     {
-        var state = TestGame.Start(TestContent.WarmingUp, TestContent.Cheap).State;
+        var state = TestGame.Start(TestContent.Locked, TestContent.Cheap).State;
         Assert.AreEqual(2, state.ActivePlayer);
         Assert.AreEqual(GameOutcome.InProgress, state.Outcome);
-    }
-
-    [Test]
-    public void SkippedPlayer_ActsAgainOnceWarmupEnds()
-    {
-        var executor = TestGame.Start(TestContent.WarmingUp, TestContent.Cheap);
-        Assert.IsTrue(executor.Apply(new EndTurnCommand(2)));
-        Assert.AreEqual(1, executor.State.ActivePlayer);
     }
 
     [Test]

@@ -36,7 +36,7 @@ internal sealed class TriggerSystem
             var trigger = triggered.Trigger;
             if (trigger == null || trigger.On != e.On) continue;
             var ability = ReactionInstance.OwnerOf(triggered) as Ability;
-            if (ability != null && (ability.Cooldown > 0 || ability.Locked || StatusComponent.IsAbilityLocked(holder))) continue;
+            if (ability != null && (ability.Locked || StatusComponent.IsAbilityLocked(holder))) continue;
             if (!(self && e.On == GameEvent.Died) && !_state.IsOnBoard(holder)) continue;
             var origin = new GridSource(_state, holder.Position, holder);
             if (!Hears(trigger, origin, e.Subject, self ? e.Other : e.Subject)) continue;
@@ -45,15 +45,13 @@ internal sealed class TriggerSystem
 
             if (triggered.Steps is { Count: > 0 })
             {
-                if (ability != null && ability.Config.Windup > 0)
+                if (ability != null && ability.Config.Delay > 0)
                 {
-                    if (!ability.IsWindingUp) ability.StartWindup();
+                    if (!ability.IsDelayed && !_state.ResolvedDelayThisTurn(holder, ability))
+                    {
+                        ability.StartDelay();
+                    }
                     continue;
-                }
-                if (ability != null && ability.Config.Cooldown > 0)
-                {
-                    if (!EffectResolver.AffectsAnySteps(ctx, triggered.Steps)) continue;
-                    ability.RecordCast();
                 }
                 EffectResolver.RunSteps(ctx, triggered.Steps);
                 continue;
@@ -74,16 +72,13 @@ internal sealed class TriggerSystem
             else
                 steps = Participants(holder, e.Subject, holder.Position.StepsTo(e.Subject.Position));
 
-            if (ability != null && ability.Config.Windup > 0)
+            if (ability != null && ability.Config.Delay > 0)
             {
-                if (!ability.IsWindingUp) ability.StartWindup();
+                if (!ability.IsDelayed && !_state.ResolvedDelayThisTurn(holder, ability))
+                {
+                    ability.StartDelay();
+                }
                 continue;
-            }
-
-            if (ability != null && ability.Config.Cooldown > 0)
-            {
-                if (!EffectResolver.AffectsAny(ctx, steps, triggered.Effects)) continue;
-                ability.RecordCast();
             }
             if (triggered.EffectTarget is SeekTargeting seek) seek.FaceTarget(origin);
             EffectResolver.Run(ctx, triggered.EffectTarget, steps, triggered.Effects);

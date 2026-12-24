@@ -21,7 +21,7 @@ MOVE:3:pass +
 
 Knight 3 2
 MOVE:3 +
-- ON PLAY (north 1 linear) PUSH:1 "Gain Shield."
+- ON PLAY (north 1 linear) PUSH:1 "Gain shield."
 - ON MOVE (north 1 linear) DMG:2
 
 Sniper 3 2
@@ -48,7 +48,7 @@ MOVE:3 +
 Ice Mage 4 2
 MOVE:3 +
 - ON PLAY 1 (orthogonal 1 nonlinear) "Stun entities."
-- AT TURN END 1 (all 1 nonlinear) DMG:1
+- AT TURN START 1 (all 1 nonlinear) DMG:1
 - PASSIVE (all 1 nonlinear) "Surrounding entities have -1 speed."
 
 Wind Mage 4 2
@@ -58,7 +58,7 @@ MOVE:3:fly +
 - PASSIVE (all 0:1 nonlinear) "This and surrounding entities have +1 speed."
 
 Lightning Mage 4 2
-MOVE:3:linear:phase +
+MOVE:3:linear:pass +
 - ON MOVE (orthogonal 1 linear) DMG:1 "Damage chains to orthogonally adjacent entities and water terrain."
 
 Skeleton Spawner 5 3
@@ -82,16 +82,16 @@ SPELL <name> <cost>
 ########################
 
 Spotlight 1
-(all 0) LEAD
+(all 0) "Grant lead to ally."
 
 Lightning Bolt 1
 (all 0) DMG:1
 
 Protect 3
-(all 0) "Grant barrier to entity."
+(all 0) "Grant barrier to ally."
 
 Recall 3
-1 (all 0) "Move ally entity to hand."
+(all 0) "Move ally to hand."
 
 Accelerate 3
 (deck) DRAW:2
@@ -103,7 +103,7 @@ Fireball 4
 (orthogonal 3 nonlinear) DMG:2
 
 Return 5
-1 (all 0) "Move entity to owner's hand."
+(all 0) "Move entity to owner's hand."
 
 Flash Freeze 6
 (all 3 linear) DMG:2 "Stun entities."

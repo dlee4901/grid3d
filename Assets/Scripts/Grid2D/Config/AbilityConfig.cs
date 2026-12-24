@@ -24,11 +24,6 @@ public class AbilityConfig : EffectConfig
     public string CounterStatus { get; init; }
     public bool IsPassive => Targeting == null;
 
-    private int? _cooldown;
-
-    public int Warmup { get; init; } = 0;
-    public int Windup { get; init; } = 0;
-    public int Cooldown { get => _cooldown ?? (IsPassive ? 0 : 1); init => _cooldown = value; }
     public int Delay { get; init; } = 0;
     public bool Locked { get; init; } = false;
     public bool Unmovable { get; init; } = false;

@@ -30,6 +30,12 @@ public class PlayerTimerView : LoggableBehaviour
     private readonly List<(Image Fill, UnityEngine.UI.Outline Border, GameObject Slot)> _manaDiamonds = new();
     private TMP_Text _manaCountText;
 
+    private void Awake()
+    {
+        if (_accentBar != null) _accentBar.gameObject.SetActive(false);
+        if (_timeText != null) _timeText.gameObject.SetActive(false);
+    }
+
     public void SetLabel(string label)
     {
         if (_playerText != null) _playerText.text = string.IsNullOrEmpty(label) ? label : label.ToUpperInvariant();
@@ -37,7 +43,7 @@ public class PlayerTimerView : LoggableBehaviour
 
     public void SetTeamColor(Color color)
     {
-        if (_accentBar != null) _accentBar.color = color;
+        if (_accentBar != null) _accentBar.gameObject.SetActive(false);
     }
 
     public void SetTimeMs(int ms)
@@ -72,17 +78,9 @@ public class PlayerTimerView : LoggableBehaviour
     {
         if (_capturePipContainer != null) _capturePipContainer.gameObject.SetActive(false);
         if (_captureCounter != null) _captureCounter.gameObject.SetActive(false);
+        if (_accentBar != null) _accentBar.gameObject.SetActive(false);
+        if (_timeText != null) _timeText.gameObject.SetActive(false);
         HideActionPoints();
-
-        if (_accentBar != null)
-        {
-            var accentRect = _accentBar.rectTransform;
-            accentRect.anchorMin = new Vector2(0f, 0f);
-            accentRect.anchorMax = new Vector2(0f, 1f);
-            accentRect.pivot = new Vector2(0f, 0.5f);
-            accentRect.anchoredPosition = Vector2.zero;
-            accentRect.sizeDelta = new Vector2(5f, 0f);
-        }
 
         var infoAnchorY = manaOnTop ? 0f : 1f;
         var infoOffsetY = manaOnTop ? 10f : -10f;
@@ -94,19 +92,8 @@ public class PlayerTimerView : LoggableBehaviour
             rect.anchorMax = new Vector2(0f, infoAnchorY);
             rect.pivot = new Vector2(0f, infoAnchorY);
             rect.anchoredPosition = new Vector2(16f, infoOffsetY);
-            rect.sizeDelta = new Vector2(168f, 30f);
+            rect.sizeDelta = new Vector2(252f, 30f);
             _playerText.alignment = TextAlignmentOptions.MidlineLeft;
-        }
-
-        if (_timeText != null)
-        {
-            var rect = _timeText.rectTransform;
-            rect.anchorMin = new Vector2(1f, infoAnchorY);
-            rect.anchorMax = new Vector2(1f, infoAnchorY);
-            rect.pivot = new Vector2(1f, infoAnchorY);
-            rect.anchoredPosition = new Vector2(-12f, infoOffsetY);
-            rect.sizeDelta = new Vector2(86f, 30f);
-            _timeText.alignment = TextAlignmentOptions.MidlineRight;
         }
 
         EnsureManaBar(manaOnTop);

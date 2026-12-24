@@ -15,7 +15,7 @@ public class StateHashTests
 
     private static void AssertChangesHash(Action<GridState> mutate)
     {
-        var state = TestGame.Start(TestContent.WarmingUp, TestContent.Cheap).State;
+        var state = TestGame.Start(TestContent.Cheap, TestContent.Cheap).State;
         var before = state.ComputeHash();
         mutate(state);
         Assert.AreNotEqual(before, state.ComputeHash());
@@ -68,8 +68,43 @@ public class StateHashTests
     });
 
     [Test]
-    public void Hash_CoversCooldowns() => AssertChangesHash(state =>
-        TestGame.FirstAbilityAt(state, TestGame.Player1Position).ApplyCooldown(3));
+    public void Hash_CoversDelay()
+    {
+        if (!IdRegistry<AbilityConfig>.TryGet("Test.HashDelay", out _))
+        {
+            IdRegistry<AbilityConfig>.Register(new AbilityConfig
+            {
+                Id = "Test.HashDelay",
+                Delay = 2,
+                Targeting = new PositionTargeting
+                {
+                    SelectableArea = GridSelection.Steps(GridDirection.Orthogonal, 0, minDistance: 0)
+                },
+                Effects = new List<AbilityEffect>
+                {
+                    new NoOpEffect()
+                }
+            });
+        }
+        var unitId = TestContent.UnitWith("Test.HashDelay");
+        if (!IdRegistry<EntityConfig>.TryGet(unitId, out _))
+        {
+            IdRegistry<EntityConfig>.Register(new EntityConfig
+            {
+                Id = unitId,
+                Cost = 1,
+                Health = 1,
+                Abilities = new List<string>
+                {
+                    "Test.HashDelay"
+                }
+            });
+        }
+        var state = TestGame.Start("Test.HashDelay", TestContent.Cheap).State;
+        var before = state.ComputeHash();
+        TestGame.FirstAbilityAt(state, TestGame.Player1Position).StartDelay();
+        Assert.AreNotEqual(before, state.ComputeHash());
+    }
 
     [Test]
     public void Hash_CoversPositions() => AssertChangesHash(state =>

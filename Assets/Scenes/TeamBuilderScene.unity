@@ -739,7 +739,7 @@ MonoBehaviour:
   _referenceDistance: 10
   _minScale: 0.6
   _showHealthCounters: 1
-  _useHealthPips: 1
+  _useHealthPips: 0
   _pulseStrength: 0.35
   _pulseFrequency: 1
   _secondsPerCell: 0.1

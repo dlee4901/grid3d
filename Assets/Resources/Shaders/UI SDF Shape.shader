@@ -102,7 +102,42 @@ Shader "Grid3D/UI SDF Shape"
                 float baseFillAlpha = i.uv1.w;
 
                 float dist;
-                if (shapeMode > 0.5 && shapeMode < 1.5)
+                if (shapeMode > 2.5)
+                {
+                    float s = min(halfSize.x, halfSize.y) * 2.0;
+                    float2 q = float2(abs(p.x), p.y) / s;
+                    float2 c = float2(0.2265625, 0.2265625);
+                    float r = 0.2734375;
+                    float2 tip = float2(0.0, -0.5);
+                    float2 pt = float2(0.440928, 0.056811);
+                    float2 cleft = float2(0.0, 0.379655);
+                    float2 n = float2(0.7839642, -0.6208060);
+                    float2 dir = float2(0.6208060, 0.7839642);
+                    float dCircle = length(q - c) - r;
+                    float dLine = dot(q - tip, n);
+                    float2 seg = pt - tip;
+                    float h = clamp(dot(q - tip, seg) / dot(seg, seg), 0.0, 1.0);
+                    float dSeg = length(q - tip - seg * h);
+                    float dInner = -min(length(q - cleft), dSeg);
+                    if (dot(q - c, dir) <= 0.0 && q.y < cleft.y)
+                    {
+                        dist = dLine < 0.0 ? dInner : dSeg;
+                    }
+                    else if (dCircle > 0.0)
+                    {
+                        dist = dCircle;
+                    }
+                    else if (q.x < c.x && (q.y - c.y) * 0.2265625 < (c.x - q.x) * 0.153093)
+                    {
+                        dist = dInner;
+                    }
+                    else
+                    {
+                        dist = max(dCircle, -dSeg);
+                    }
+                    dist *= s;
+                }
+                else if (shapeMode > 0.5 && shapeMode < 1.5)
                 {
                     float2 invHalf = 1.0 / halfSize;
                     dist = (abs(p.x) * invHalf.x + abs(p.y) * invHalf.y - 1.0) / length(invHalf);
@@ -118,7 +153,7 @@ Shader "Grid3D/UI SDF Shape"
                 float innerAlpha = borderWidth > 0.001 ? saturate(0.5 - (dist + borderWidth) / aa) : 1.0;
 
                 fixed4 col;
-                if (shapeMode > 1.5)
+                if (shapeMode > 1.5 && shapeMode < 2.5)
                 {
                     col = i.color;
                     col.a *= outerAlpha * (1.0 - innerAlpha);

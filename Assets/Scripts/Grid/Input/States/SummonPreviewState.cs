@@ -100,6 +100,7 @@ public class SummonPreviewState : PlayerInputState
             Ctx.Controller.TransitionTo(new SummonPreviewState(Ctx, UnitId, clicked.Position, Facing));
             return;
         }
+        Back();
     }
 
     public override void OnReleasedOffGrid()

@@ -1,6 +1,20 @@
 using System.Collections.Generic;
 using System.Linq;
 
+public readonly struct PreviewLine
+{
+    public GridPosition From { get; }
+    public GridPosition To { get; }
+    public bool Blocked { get; }
+
+    public PreviewLine(GridPosition from, GridPosition to, bool blocked = false)
+    {
+        From = from;
+        To = to;
+        Blocked = blocked;
+    }
+}
+
 public sealed class EffectStep
 {
     public EffectTargeting Target { get; init; }
@@ -14,7 +28,7 @@ public sealed class EffectStep
 
     public static void CollectPreview(GridSource origin, IReadOnlyList<EffectStep> steps, int eventDistance,
                                       HashSet<GridPosition> rangeTiles, HashSet<GridPosition> effectTiles,
-                                      List<(GridPosition From, GridPosition To)> previewLines)
+                                      List<PreviewLine> previewLines)
     {
         EffectResolver.CollectStepPreview(origin, steps, eventDistance, rangeTiles, effectTiles, previewLines);
     }
@@ -67,11 +81,38 @@ public sealed class ShapeTargeting : EffectTargeting
         return (HitFilter & Occupants.Of(source, target)) != 0;
     }
 
-    public void AddPreviewLines(GridSource origin, GridSteps steps, List<(GridPosition From, GridPosition To)> previewLines)
+    public void AddPreviewLines(GridSource origin, GridSteps steps, List<PreviewLine> previewLines)
     {
-        foreach (var end in RayEndpoints(origin, steps))
+        var state = origin.Grid;
+        var source = origin.Entity;
+        for (var group = 0; group < steps.GroupCount; group++)
         {
-            if (!end.Equals(origin.Position)) previewLines.Add((origin.Position, end));
+            foreach (var ray in steps.GetSteps(group).GroupBy(step => step.Direction))
+            {
+                GridPosition? stop = null;
+                GridPosition? maxEnd = null;
+                var hits = 0;
+                var blocked = false;
+                foreach (var step in ray.OrderBy(step => step.Distance))
+                {
+                    maxEnd = step.Position;
+                    if (blocked) continue;
+                    stop = step.Position;
+                    if (MaxHits > 0 && state.TryGetEntity(step.Position, out var hit) && MatchesHit(source, hit))
+                    {
+                        hits++;
+                        if (hits >= MaxHits) blocked = true;
+                    }
+                }
+                if (stop.HasValue && !stop.Value.Equals(origin.Position))
+                {
+                    previewLines.Add(new PreviewLine(origin.Position, stop.Value, blocked: false));
+                }
+                if (stop.HasValue && maxEnd.HasValue && !maxEnd.Value.Equals(stop.Value))
+                {
+                    previewLines.Add(new PreviewLine(stop.Value, maxEnd.Value, blocked: true));
+                }
+            }
         }
     }
 

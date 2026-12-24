@@ -31,6 +31,4 @@ public class AbilityComponent : IEntityComponent
         }
         return copy;
     }
-
-    internal void OnCast(Ability cast) => cast.RecordCast();
 }

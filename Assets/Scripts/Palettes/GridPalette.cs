@@ -22,8 +22,8 @@ public class SelectableHighlights
 [CreateAssetMenu(fileName = "GridPalette", menuName = "Grid3D/Grid Palette")]
 public class GridPalette : ScriptableObject
 {
-    [Header("Shared Colors")]
-    [SerializeField] private SharedPalette _shared;
+    [Header("Global Colors")]
+    [SerializeField] private GlobalPalette _global;
 
     [Header("Board Tiles & Capture Zone")]
     [SerializeField] private Color _tileFace = new(160f / 255f, 160f / 255f, 160f / 255f, 1f);
@@ -31,8 +31,9 @@ public class GridPalette : ScriptableObject
     [SerializeField] private Color _energyFace = new(192f / 255f, 152f / 255f, 56f / 255f, 1f);
     [SerializeField] private Color _tileEdge = new(64f / 255f, 64f / 255f, 64f / 255f, 1f);
     [SerializeField, ColorUsage(false, true)] private Color _captureFace = new(160f / 255f, 160f / 255f, 112f / 255f, 1f);
-    [SerializeField, ColorUsage(false, true)] private Color _dangerFace = new(0.35f, 0.05f, 0.025f, 1f);
-    [SerializeField, ColorUsage(false, true)] private Color _dangerSelectedFace = new(1.1f, 0.15f, 0.075f, 1f);
+    [SerializeField, Range(0f, 1f)] private float _captureTeamOpacity = 0.5f;
+    [SerializeField, ColorUsage(false, true)] private Color _dangerFace = new(0.9f, 0.16f, 0.12f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _dangerSelectedFace = new(2.2f, 0.28f, 0.12f, 1f);
 
     [Header("Tile Selection & Ability Highlights")]
     [SerializeField] private HighlightGroup _positionSelected = new(new Color(4f, 4f, 4f, 1f));
@@ -53,13 +54,12 @@ public class GridPalette : ScriptableObject
 
     public event Action Changed;
 
-    public SharedPalette Shared => _shared;
+    public GlobalPalette Global => _global;
     public Color TileFace => _tileFace;
     public Color WaterFace => _waterFace;
     public Color EnergyFace => _energyFace;
     public Color TileEdge => _tileEdge;
     public Color CaptureFace => _captureFace;
-    public Color CaptureOutline => _shared.Capture;
     public Color DangerFace => _dangerFace;
     public Color DangerSelectedFace => _dangerSelectedFace;
     public Color FacingOutline => _facingOutline;
@@ -99,7 +99,12 @@ public class GridPalette : ScriptableObject
     };
 
     public Color TeamColorForSide(int side, int viewerSide)
-        => _shared.TeamColorForSide(side, viewerSide);
+        => _global.TeamColorForSide(side, viewerSide);
+
+    public Color CaptureColorForSide(int side, int viewerSide)
+    {
+        return Color.Lerp(_tileFace, TeamColorForSide(side, viewerSide), _captureTeamOpacity);
+    }
 
     public Color TeamEdgeEmissionForSide(int side, int viewerSide)
     {
@@ -113,24 +118,24 @@ public class GridPalette : ScriptableObject
         return new Color(color.r * scale, color.g * scale, color.b * scale, 1f);
     }
 
-    private void OnEnable() => BindShared();
+    private void OnEnable() => BindGlobal();
 
     private void OnDisable()
     {
-        if (_shared != null) _shared.Changed -= NotifyChanged;
+        if (_global != null) _global.Changed -= NotifyChanged;
     }
 
     private void OnValidate()
     {
-        BindShared();
+        BindGlobal();
         NotifyChanged();
     }
 
-    private void BindShared()
+    private void BindGlobal()
     {
-        if (_shared == null) return;
-        _shared.Changed -= NotifyChanged;
-        _shared.Changed += NotifyChanged;
+        if (_global == null) return;
+        _global.Changed -= NotifyChanged;
+        _global.Changed += NotifyChanged;
     }
 
     private void NotifyChanged() => Changed?.Invoke();

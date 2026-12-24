@@ -32,7 +32,7 @@ public class CardItemView : LoggableBehaviour
     private UISdfGraphic _manaDiamond;
     private TMP_Text _manaText;
     private GameObject _healthBadgeObj;
-    private LayoutElement _healthSlotElem;
+    private RectTransform _healthBadgeRect;
     private RectTransform _healthSquareRect;
     private UISdfGraphic _healthSquare;
     private TMP_Text _healthText;
@@ -61,6 +61,8 @@ public class CardItemView : LoggableBehaviour
     private float _currentSlideY;
     private float _slideVelocity;
     private bool _spinningPortrait;
+    private bool _isPlayable;
+    private bool _isSelected;
 
     public RectTransform RootRect => _rootRect;
     public RectTransform VisualRect => _visualRect;
@@ -455,46 +457,6 @@ public class CardItemView : LoggableBehaviour
         _manaText.alignment = TextAlignmentOptions.Center;
         _manaText.raycastTarget = false;
 
-        _healthBadgeObj = new GameObject("HealthSquare", typeof(RectTransform), typeof(LayoutElement));
-        _healthBadgeObj.transform.SetParent(manaRow.transform, false);
-        _healthSlotElem = _healthBadgeObj.GetComponent<LayoutElement>();
-        _healthSlotElem.minWidth = p.HealthBadgeSize;
-        _healthSlotElem.preferredWidth = p.HealthBadgeSize;
-        _healthSlotElem.minHeight = p.HealthBadgeSize;
-        _healthSlotElem.preferredHeight = p.HealthBadgeSize;
-
-        var healthSquareObj = new GameObject(
-            "SquareBg",
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(UISdfGraphic));
-        _healthSquareRect = (RectTransform)healthSquareObj.transform;
-        _healthSquareRect.SetParent(_healthBadgeObj.transform, false);
-        _healthSquareRect.anchorMin = new Vector2(0.5f, 0.5f);
-        _healthSquareRect.anchorMax = new Vector2(0.5f, 0.5f);
-        _healthSquareRect.pivot = new Vector2(0.5f, 0.5f);
-        _healthSquareRect.anchoredPosition = Vector2.zero;
-        _healthSquareRect.sizeDelta = new Vector2(p.HealthBadgeSize, p.HealthBadgeSize);
-
-        _healthSquare = healthSquareObj.GetComponent<UISdfGraphic>();
-        _healthSquare.Configure(p.HealthFill, p.HealthBorder, p.HeaderOutlineThickness, 0f, UISdfShape.RoundedRect);
-        _healthSquare.raycastTarget = false;
-
-        var healthTextObj = new GameObject("Health", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        var healthTextRect = (RectTransform)healthTextObj.transform;
-        healthTextRect.SetParent(_healthBadgeObj.transform, false);
-        healthTextRect.anchorMin = Vector2.zero;
-        healthTextRect.anchorMax = Vector2.one;
-        healthTextRect.offsetMin = Vector2.zero;
-        healthTextRect.offsetMax = Vector2.zero;
-        _healthText = healthTextObj.GetComponent<TextMeshProUGUI>();
-        if (manaFont != null) _healthText.font = manaFont;
-        _healthText.fontSize = p.HeaderFontSize;
-        _healthText.color = Color.white;
-        _healthText.alignment = TextAlignmentOptions.Center;
-        _healthText.raycastTarget = false;
-        _healthBadgeObj.SetActive(false);
-
         var nameObj = new GameObject("Name", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI), typeof(LayoutElement));
         nameObj.transform.SetParent(leftObj.transform, false);
         _nameText = nameObj.GetComponent<TextMeshProUGUI>();
@@ -595,6 +557,54 @@ public class CardItemView : LoggableBehaviour
         _livePortraitImage = liveObj.GetComponent<RawImage>();
         _livePortraitImage.raycastTarget = false;
         _livePortraitImage.enabled = false;
+
+        BuildPortraitHealthBadge(slotRect);
+    }
+
+    private void BuildPortraitHealthBadge(RectTransform slotRect)
+    {
+        var p = Palette;
+        _healthBadgeObj = new GameObject("HealthSquare", typeof(RectTransform));
+        _healthBadgeRect = (RectTransform)_healthBadgeObj.transform;
+        _healthBadgeRect.SetParent(slotRect, false);
+        _healthBadgeRect.anchorMin = new Vector2(1f, 0f);
+        _healthBadgeRect.anchorMax = new Vector2(1f, 0f);
+        _healthBadgeRect.pivot = new Vector2(1f, 0f);
+        _healthBadgeRect.anchoredPosition = new Vector2(-p.PortraitInset, p.PortraitInset);
+        _healthBadgeRect.sizeDelta = new Vector2(p.HealthBadgeSize, p.HealthBadgeSize);
+
+        var healthSquareObj = new GameObject(
+            "SquareBg",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(UISdfGraphic));
+        _healthSquareRect = (RectTransform)healthSquareObj.transform;
+        _healthSquareRect.SetParent(_healthBadgeObj.transform, false);
+        _healthSquareRect.anchorMin = new Vector2(0.5f, 0.5f);
+        _healthSquareRect.anchorMax = new Vector2(0.5f, 0.5f);
+        _healthSquareRect.pivot = new Vector2(0.5f, 0.5f);
+        _healthSquareRect.anchoredPosition = Vector2.zero;
+        _healthSquareRect.sizeDelta = new Vector2(p.HealthBadgeSize, p.HealthBadgeSize);
+
+        _healthSquare = healthSquareObj.GetComponent<UISdfGraphic>();
+        _healthSquare.Configure(p.HealthFill, p.HealthBorder, p.HeaderOutlineThickness, 0f, UISdfShape.Heart);
+        _healthSquare.raycastTarget = false;
+
+        var healthTextObj = new GameObject("Health", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        var healthTextRect = (RectTransform)healthTextObj.transform;
+        healthTextRect.SetParent(_healthBadgeObj.transform, false);
+        healthTextRect.anchorMin = Vector2.zero;
+        healthTextRect.anchorMax = Vector2.one;
+        healthTextRect.offsetMin = new Vector2(0f, p.HealthBadgeSize * 0.10f);
+        healthTextRect.offsetMax = Vector2.zero;
+        _healthText = healthTextObj.GetComponent<TextMeshProUGUI>();
+        var manaFont = p.ResolveFont(p.ManaFont, _font);
+        if (manaFont != null) _healthText.font = manaFont;
+        _healthText.fontSize = p.HeaderFontSize;
+        _healthText.color = Color.white;
+        _healthText.alignment = TextAlignmentOptions.Center;
+        _healthText.raycastTarget = false;
+        _healthBadgeObj.SetActive(false);
     }
 
     private void BuildAbilitiesContainer(Transform parent)
@@ -642,7 +652,7 @@ public class CardItemView : LoggableBehaviour
         }
         if (_frameOverlay != null)
         {
-            _frameOverlay.Configure(p.CardNeutralBorder, Color.clear, p.BorderThickness, p.OuterCornerRadius, UISdfShape.RoundedFrame);
+            _frameOverlay.Configure(ResolveBorderColor(p), Color.clear, p.BorderThickness, p.OuterCornerRadius, UISdfShape.RoundedFrame);
         }
         if (_bodyImage != null)
         {
@@ -693,12 +703,10 @@ public class CardItemView : LoggableBehaviour
             if (manaFont != null) _manaText.font = manaFont;
             _manaText.fontSize = p.HeaderFontSize;
         }
-        if (_healthSlotElem != null)
+        if (_healthBadgeRect != null)
         {
-            _healthSlotElem.minWidth = p.HealthBadgeSize;
-            _healthSlotElem.preferredWidth = p.HealthBadgeSize;
-            _healthSlotElem.minHeight = p.HealthBadgeSize;
-            _healthSlotElem.preferredHeight = p.HealthBadgeSize;
+            _healthBadgeRect.anchoredPosition = new Vector2(-p.PortraitInset, p.PortraitInset);
+            _healthBadgeRect.sizeDelta = new Vector2(p.HealthBadgeSize, p.HealthBadgeSize);
         }
         if (_healthSquareRect != null)
         {
@@ -706,13 +714,14 @@ public class CardItemView : LoggableBehaviour
         }
         if (_healthSquare != null)
         {
-            _healthSquare.Configure(p.HealthFill, p.HealthBorder, p.HeaderOutlineThickness, 0f, UISdfShape.RoundedRect);
+            _healthSquare.Configure(p.HealthFill, p.HealthBorder, p.HeaderOutlineThickness, 0f, UISdfShape.Heart);
         }
         if (_healthText != null)
         {
             var manaFont = p.ResolveFont(p.ManaFont, _font);
             if (manaFont != null) _healthText.font = manaFont;
             _healthText.fontSize = p.HeaderFontSize;
+            _healthText.rectTransform.offsetMin = new Vector2(0f, p.HealthBadgeSize * 0.10f);
         }
         if (_nameText != null)
         {
@@ -909,11 +918,20 @@ public class CardItemView : LoggableBehaviour
         }
     }
 
+    private Color32 ResolveBorderColor(CardPalette p)
+    {
+        if (_isSelected) return p.CardSelectedBorder;
+        if (_isPlayable) return p.CardPlayableBorder;
+        return p.CardNeutralBorder;
+    }
+
     public void SetVisualState(bool playable, bool selected, bool mulliganReplace, bool hidden)
     {
         var p = Palette;
+        _isPlayable = playable;
+        _isSelected = selected;
         _borderImage.color = Color.clear;
-        if (_frameOverlay != null) _frameOverlay.FillColor = p.CardNeutralBorder;
+        if (_frameOverlay != null) _frameOverlay.FillColor = ResolveBorderColor(p);
 
         if (_manaDiamond != null)
         {

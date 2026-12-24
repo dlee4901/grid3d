@@ -8,8 +8,8 @@ public class UIPalette : ScriptableObject
 {
     public static UIPalette Active { get; private set; }
 
-    [Header("Shared Colors")]
-    [SerializeField] private SharedPalette _shared;
+    [Header("Global Colors")]
+    [SerializeField] private GlobalPalette _global;
     [SerializeField] private CardPalette _cardPalette;
 
     [Header("Panel & Tooltip Backgrounds")]
@@ -23,6 +23,7 @@ public class UIPalette : ScriptableObject
     [SerializeField] private Color _controlsLit = Color.white;
 
     [Header("Portrait & Resource Counters")]
+    [SerializeField] private Color _captureCounter = new(56f / 255f, 224f / 255f, 152f / 255f, 1f);
     [SerializeField] private Color _capturePipEmpty = new(1f, 1f, 1f, 64f / 255f);
     [SerializeField] private Color _counterDefault = new(128f / 255f, 128f / 255f, 128f / 255f, 1f);
     [SerializeField] private Color _counterCost = new(192f / 255f, 144f / 255f, 0f, 1f);
@@ -83,13 +84,13 @@ public class UIPalette : ScriptableObject
 
     public event Action Changed;
 
-    public SharedPalette Shared => _shared;
+    public GlobalPalette Global => _global;
     public CardPalette Card => _cardPalette;
     public Color ButtonFill => _buttonFill;
     public Color ButtonBorder => _buttonBorder;
     public Color Lit => _lit;
-    public Color ControlsLit => _controlsLit;
-    public Color CaptureCounter => _shared.Capture;
+    public Color ControlsLit => _global != null ? _global.Selection : _controlsLit;
+    public Color CaptureCounter => _captureCounter;
     public Color CapturePipEmpty => _capturePipEmpty;
     public Color CounterDefault => _counterDefault;
     public Color CounterCost => _counterCost;
@@ -148,33 +149,33 @@ public class UIPalette : ScriptableObject
     };
 
     public Color TeamColorFor(Entity entity, int viewerSide)
-        => _shared.TeamColorFor(entity, viewerSide);
+        => _global.TeamColorFor(entity, viewerSide);
 
     public Color TeamColorForSide(int side, int viewerSide)
-        => _shared.TeamColorForSide(side, viewerSide);
+        => _global.TeamColorForSide(side, viewerSide);
 
     private void OnEnable()
     {
         Active = this;
-        BindShared();
+        BindGlobal();
     }
 
     private void OnDisable()
     {
-        if (_shared != null) _shared.Changed -= NotifyChanged;
+        if (_global != null) _global.Changed -= NotifyChanged;
     }
 
     private void OnValidate()
     {
-        BindShared();
+        BindGlobal();
         NotifyChanged();
     }
 
-    private void BindShared()
+    private void BindGlobal()
     {
-        if (_shared == null) return;
-        _shared.Changed -= NotifyChanged;
-        _shared.Changed += NotifyChanged;
+        if (_global == null) return;
+        _global.Changed -= NotifyChanged;
+        _global.Changed += NotifyChanged;
     }
 
     private void NotifyChanged() => Changed?.Invoke();

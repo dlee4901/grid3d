@@ -3,7 +3,6 @@ KEYWORDS
 ###################
 GAME
 ###################
-LEAD - "Move entity to front of priority list."
 DRAW [counter] - "Draw cards from deck."
 (hourglass icon) DELAY [counter] - "Counts down at start of your turn, triggering when reaching 0."
 PLAY
@@ -52,4 +51,4 @@ TERRAIN
 ###################
 PLAIN - "No effect."
 WATER - "Cannot leave water during the same move they enter it."
-CHASM - "Kills entities on square."
+CHASM - "Entities moved onto this square die."

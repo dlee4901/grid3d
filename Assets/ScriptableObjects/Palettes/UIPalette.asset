@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 70cd7777812c4e11aaea38de7c93fb02, type: 3}
   m_Name: UIPalette
   m_EditorClassIdentifier: Assembly-CSharp::UIPalette
-  _shared: {fileID: 11400000, guid: 4f8a2d93e1c64b7582a9d0e3c7f1b564, type: 2}
+  _global: {fileID: 11400000, guid: 4f8a2d93e1c64b7582a9d0e3c7f1b564, type: 2}
   _cardPalette: {fileID: 11400000, guid: c4d9e8a1b2f3467890a1b2c3d4e5f607, type: 2}
   _panelFace: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 0.5019608}
   _tooltipFace: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 1}

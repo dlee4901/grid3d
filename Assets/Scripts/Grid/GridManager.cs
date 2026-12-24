@@ -28,7 +28,7 @@ public class GridManager : LoggableBehaviour
     public bool IsPreviewing => _preview != null;
     public Command PreviewCommand { get; private set; }
     public Command LastCommand { get; private set; }
-    public bool AutoEndTurn { get; private set; } = true;
+    public bool AutoEndTurn { get; private set; } = false;
     public GridInput Input { get; private set; }
     public PlayerInputController Player { get; private set; }
     public TurnController Turns { get; private set; }

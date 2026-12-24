@@ -327,10 +327,10 @@ public sealed partial class GridState
     {
         if (config.Abilities == null || config.Abilities.Count == 0) return;
         if (!IdRegistry<AbilityConfig>.TryGet(config.Abilities[0], out var abilityConfig)) return;
-        if (abilityConfig.Windup > 0)
+        if (abilityConfig.Delay > 0)
         {
             var dim1 = position.IsValid() ? position.Dim1 : 0;
-            _pendingSpells.Add(new PendingSpell(player, config.Id, dim1, facing, abilityConfig.Windup));
+            _pendingSpells.Add(new PendingSpell(player, config.Id, dim1, facing, abilityConfig.Delay));
             return;
         }
         ExecuteSpell(player, config, abilityConfig, position, facing);
@@ -513,7 +513,6 @@ public sealed partial class GridState
                 for (var i = 0; i < pool.Count; i++) reserves.Add(pool[i]);
                 DeckRng.SortCanonical(reserves);
             }
-            if (_pendingDraws.Count == 0) ResolveForcedPasses();
             return true;
         }
 
@@ -525,7 +524,6 @@ public sealed partial class GridState
         {
             DeckRng.Draw(reserves, _hands[player], drawCount, seed);
         }
-        if (_pendingDraws.Count == 0) ResolveForcedPasses();
         return true;
     }
 
@@ -591,7 +589,6 @@ public sealed partial class GridState
         if (!HasPendingMulligan())
         {
             StartCardManaTurn(ActivePlayer);
-            if (!HasPendingDraw) ResolveForcedPasses();
         }
         return true;
     }

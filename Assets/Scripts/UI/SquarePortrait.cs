@@ -24,7 +24,7 @@ public class SquarePortrait : LoggableBehaviour
     [SerializeField] private Image _portrait;
     [SerializeField] private Image _border;
     [SerializeField] private Health _health;
-    [SerializeField] private bool _useHealthPips = true;
+    [SerializeField] private bool _useHealthPips;
     [FormerlySerializedAs("_topCounter")] [SerializeField] private Counter _counter;
     [SerializeField] private GameObject _cooldown;
     [SerializeField] private TMP_Text _cooldownText;

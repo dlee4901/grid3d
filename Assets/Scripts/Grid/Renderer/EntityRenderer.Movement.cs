@@ -86,7 +86,7 @@ public partial class EntityRenderer : LoggableBehaviour
         view.ForcedHitDirection = EntityModel.HitDirection.Back;
     }
 
-    private static EntityModel.Pose PoseOf(EntityView view, (int Uid, EntityModel.Pose Pose) caster)
+    private static EntityModel.Pose PoseOf(EntityView view)
     {
         if (view.Flight == FlightPhase.Ascent) return EntityModel.Pose.Ascending;
         if (view.Flight == FlightPhase.Cruise) return EntityModel.Pose.Flying;
@@ -98,7 +98,6 @@ public partial class EntityRenderer : LoggableBehaviour
             if (view.Passing) return EntityModel.Pose.Passing;
             return EntityModel.Pose.Moving;
         }
-        if (view.Entity.Uid == caster.Uid && caster.Pose == EntityModel.Pose.Casting) return EntityModel.Pose.Casting;
         return EntityModel.Pose.Idle;
     }
 
@@ -124,8 +123,6 @@ public partial class EntityRenderer : LoggableBehaviour
     private Quaternion WantedRotation(EntityView view)
     {
         if (view.CastFacing != null) return view.CastFacing.Value;
-        if (_gridManager.IsPreviewing && view.PreviewMoved && view.Waypoints.Count > 0 && !HasStarted(view))
-            return RotationOf(RealFacing(view.Entity.Uid, view.Entity.Facing));
         if (IsMoving(view) && !view.ForcedMove)
         {
             var ahead = HasStarted(view) ? view.Waypoints.Peek().Position : view.Guide;
@@ -133,17 +130,10 @@ public partial class EntityRenderer : LoggableBehaviour
             heading.y = 0f;
             if (heading != Vector3.zero) return Quaternion.LookRotation(heading);
         }
-        if (view.Aim != null) return view.Aim.Value;
         return RotationOf(view.Entity.Facing);
     }
 
-    private GridDirectionFacing RealFacing(int uid, GridDirectionFacing fallback)
-    {
-        var real = _gridManager.GridState.GetEntityByUid(uid);
-        return real != null ? real.Facing : fallback;
-    }
-
-    private static bool HasStarted(EntityView view) => view.Waypoints.Count > 0 && Time.time >= view.MoveStartTime;
+    private static bool HasStarted(EntityView view) => view.Waypoints.Count > 0;
 
     private static Vector3 TargetPosition(EntityView view)
     {
@@ -179,7 +169,12 @@ public partial class EntityRenderer : LoggableBehaviour
 
     private Vector3 CellPosition(GridPosition cell, Entity entity, bool flying = false)
     {
-        var offset = !flying && Displayed.IsWater(cell) && !Displayed.IsFlying(entity)
+        return CellPositionFor(Displayed, cell, entity, flying);
+    }
+
+    private Vector3 CellPositionFor(GridState state, GridPosition cell, Entity entity, bool flying = false)
+    {
+        var offset = !flying && state.IsWater(cell) && !state.IsFlying(entity)
             ? -_gridRenderer.WaterDepth - _waterSinkDepth
             : 0f;
         return _gridRenderer.CellCenter(cell, offset);
@@ -193,48 +188,64 @@ public partial class EntityRenderer : LoggableBehaviour
         view.MoveVelocity = Vector3.zero;
     }
 
+    private void SnapTo(EntityView view, GridPosition cell, Quaternion rotation, GridState state = null)
+    {
+        view.Cell = cell;
+        view.Waypoints.Clear();
+        view.Passing = false;
+        ClearForcedMove(view);
+        Place(view, CellPositionFor(state ?? Displayed, cell, view.Entity));
+        view.Model.transform.rotation = rotation;
+        view.TurnVelocity = 0f;
+    }
+
+    private void CapturePrePreview(EntityView view, int uid)
+    {
+        var real = _gridManager.GridState.GetEntityByUid(uid);
+        if (real != null)
+        {
+            view.PrePreviewCell = real.Position;
+            view.PrePreviewPosition = CellPositionFor(_gridManager.GridState, real.Position, real);
+            view.PrePreviewRotation = RotationOf(real.Facing);
+        }
+        else
+        {
+            view.PrePreviewCell = view.Cell;
+            view.PrePreviewPosition = view.Model.transform.position;
+            view.PrePreviewRotation = view.Model.transform.rotation;
+        }
+        view.PreviewSnapped = true;
+    }
+
+    private void RestorePrePreview(EntityView view)
+    {
+        view.Cell = view.PrePreviewCell;
+        view.Waypoints.Clear();
+        view.Passing = false;
+        ClearForcedMove(view);
+        Place(view, view.PrePreviewPosition);
+        view.Model.transform.rotation = view.PrePreviewRotation;
+        view.TurnVelocity = 0f;
+    }
+
     private void MoveTo(EntityView view, GridPosition cell)
     {
-        var previewing = _gridManager.IsPreviewing;
-        if (!previewing) view.MoveStartTime = 0f;
-        if (view.Cell.Equals(cell))
-        {
-            if (!previewing)
-            {
-                view.PreviewMoved = false;
-                view.PreviewPath = null;
-            }
-            return;
-        }
+        if (view.Cell.Equals(cell)) return;
         if (TeleportedTo(view, cell))
         {
             view.Cell = cell;
             view.Waypoints.Clear();
-            ResetFlight(view);
             view.Passing = false;
             ClearForcedMove(view);
-            view.PreviewMoved = previewing;
-            view.PreviewPath = null;
             Place(view, CellPosition(cell, view.Entity));
             return;
         }
         var moves = MovesTo(view, cell);
         view.Cell = cell;
-        if (previewing && view.PreviewMoved && moves != null && TryContinuePreviewMove(view, moves))
-            return;
         view.Waypoints.Clear();
         ResetFlight(view);
         view.Passing = false;
         ClearForcedMove(view);
-        if ((view.PreviewMoved && !previewing) || (previewing && moves == null))
-        {
-            view.PreviewMoved = false;
-            view.PreviewPath = null;
-            Place(view, CellPosition(cell, view.Entity));
-            view.Model.transform.rotation = RotationOf(view.Entity.Facing);
-            view.TurnVelocity = 0f;
-            return;
-        }
         if (moves != null && moves[^1].Forced)
         {
             view.ForcedMove = true;
@@ -243,81 +254,14 @@ public partial class EntityRenderer : LoggableBehaviour
         }
         if (moves == null)
         {
-            view.PreviewPath = null;
             view.Waypoints.Enqueue(new Waypoint(CellPosition(cell, view.Entity)));
             return;
-        }
-        if (previewing)
-        {
-            view.PreviewMoved = true;
-            view.PreviewPath = BuildPreviewPath(moves);
-            Place(view, CellPosition(moves[0].From, view.Entity));
-            view.MoveStartTime = Time.time + _previewMoveDelay;
-        }
-        else
-        {
-            view.PreviewPath = null;
         }
         for (var i = 0; i < moves.Count; i++)
         {
             var move = moves[i];
             view.Waypoints.Enqueue(new Waypoint(CellPosition(move.To, view.Entity, move.Flying), move.Flying, move.Passing));
         }
-    }
-
-    private static List<GridPosition> BuildPreviewPath(List<EntityMove> moves)
-    {
-        var path = new List<GridPosition>(moves.Count + 1) { moves[0].From };
-        for (var i = 0; i < moves.Count; i++) path.Add(moves[i].To);
-        return path;
-    }
-
-    private bool TryContinuePreviewMove(EntityView view, List<EntityMove> moves)
-    {
-        if (moves.Count == 0 || moves[^1].Forced || view.PreviewPath == null || view.PreviewPath.Count == 0) return false;
-        var newPath = BuildPreviewPath(moves);
-        var oldPath = view.PreviewPath;
-        var commonLen = 0;
-        var limit = Mathf.Min(oldPath.Count, newPath.Count);
-        while (commonLen < limit && oldPath[commonLen].Equals(newPath[commonLen])) commonLen++;
-        var divergeIndex = commonLen - 1;
-        if (divergeIndex < 0) return false;
-        view.PreviewPath = newPath;
-        if (divergeIndex == oldPath.Count - 1 && newPath.Count > oldPath.Count)
-        {
-            view.MoveStartTime = 0f;
-            for (var i = divergeIndex; i < moves.Count; i++)
-            {
-                var move = moves[i];
-                view.Waypoints.Enqueue(new Waypoint(CellPosition(move.To, view.Entity, move.Flying), move.Flying, move.Passing));
-            }
-            return true;
-        }
-        view.Waypoints.Clear();
-        ResetFlight(view);
-        view.Passing = false;
-        ClearForcedMove(view);
-        var divergeCell = newPath[divergeIndex];
-        Place(view, CellPosition(divergeCell, view.Entity));
-        var facingRotation = divergeIndex == 0
-            ? RotationOf(RealFacing(view.Entity.Uid, view.Entity.Facing))
-            : HeadingRotation(newPath[divergeIndex - 1], divergeCell, RealFacing(view.Entity.Uid, view.Entity.Facing));
-        view.Model.transform.rotation = facingRotation;
-        view.TurnVelocity = 0f;
-        view.MoveStartTime = 0f;
-        for (var i = divergeIndex; i < moves.Count; i++)
-        {
-            var move = moves[i];
-            view.Waypoints.Enqueue(new Waypoint(CellPosition(move.To, view.Entity, move.Flying), move.Flying, move.Passing));
-        }
-        return true;
-    }
-
-    private Quaternion HeadingRotation(GridPosition from, GridPosition to, GridDirectionFacing fallback)
-    {
-        var heading = _gridRenderer.CellCenter(to) - _gridRenderer.CellCenter(from);
-        heading.y = 0f;
-        return heading.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(heading) : RotationOf(fallback);
     }
 
     private bool TeleportedTo(EntityView view, GridPosition cell)
@@ -345,7 +289,7 @@ public partial class EntityRenderer : LoggableBehaviour
             moves.Add(move);
         }
         if (moves == null || !moves[^1].To.Equals(cell)) return null;
-        if (!_gridManager.IsPreviewing && !moves[0].From.Equals(view.Cell)) return null;
+        if (!moves[0].From.Equals(view.Cell)) return null;
         return moves;
     }
 

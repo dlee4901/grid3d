@@ -19,20 +19,14 @@ public class Ability : INameId, ITriggered
     public List<AbilityEffect> Effects => Config.Effects;
     public List<EffectStep> Steps => Config.Steps;
 
-    public int Cooldown { get; private set; }
-    public int WindupRemaining { get; private set; }
-    public bool IsWindingUp => WindupRemaining > 0;
-    public int Delay { get; private set; }
+    public int DelayRemaining { get; private set; }
+    public bool IsDelayed => DelayRemaining > 0;
     public bool Locked { get; private set; }
-
-    private int? _castCooldown;
 
     internal Ability(AbilityConfig config)
     {
         Config = config;
         Count = config.Counter ?? 1;
-        Cooldown = config.Warmup;
-        Delay = config.Delay;
         Locked = config.Locked;
     }
 
@@ -40,11 +34,8 @@ public class Ability : INameId, ITriggered
     {
         Config = source.Config;
         Count = source.Count;
-        Cooldown = source.Cooldown;
-        WindupRemaining = source.WindupRemaining;
-        Delay = source.Delay;
+        DelayRemaining = source.DelayRemaining;
         Locked = source.Locked;
-        _castCooldown = source._castCooldown;
     }
 
     internal Ability Copy() => new(this);
@@ -99,41 +90,29 @@ public class Ability : INameId, ITriggered
         return 0;
     }
 
+    public void CollectEffectPositions(GridSource origin, GridSteps steps, HashSet<GridPosition> positions, int distance = 0)
+    {
+        var evt = distance > 0 ? new TriggerEvent(GameEvent.Moved, origin.Entity, distance: distance) : null;
+        var cast = new EffectContext(origin, this, null, evt);
+        EffectResolver.CollectPositions(cast, EffectTarget, steps, Effects, positions);
+    }
+
     internal void AdjustCount(int amount, int max) => Count = Math.Clamp(Count + amount, 0, max);
 
-    internal void StartWindup()
+    internal void StartDelay()
     {
-        WindupRemaining = Config.Windup;
+        DelayRemaining = Config.Delay;
     }
 
-    internal bool TickWindup()
+    internal bool TickDelay()
     {
-        if (WindupRemaining <= 0) return false;
-        WindupRemaining--;
-        return WindupRemaining == 0;
+        if (DelayRemaining <= 0) return false;
+        DelayRemaining--;
+        return DelayRemaining == 0;
     }
 
-    internal void CancelWindup()
+    internal void CancelDelay()
     {
-        WindupRemaining = 0;
-    }
-
-    internal void RecordCast()
-    {
-        var cooldown = _castCooldown ?? Config.Cooldown;
-        _castCooldown = null;
-        ApplyCooldown(cooldown);
-    }
-
-    internal void SetCastCooldown(int turns) => _castCooldown = turns;
-
-    internal void ApplyCooldown(int turns)
-    {
-        if (turns > Cooldown) Cooldown = turns;
-    }
-
-    internal void TurnUpdate()
-    {
-        Cooldown = Math.Max(Cooldown - 1, 0);
+        DelayRemaining = 0;
     }
 }

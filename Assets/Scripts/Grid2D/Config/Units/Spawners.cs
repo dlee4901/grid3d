@@ -24,7 +24,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "SkeletonSpawnerTurnEnd",
         DisplayName = "Spawn Skeleton",
-        Windup = 1,
+        Delay = 1,
         Trigger = new Trigger
         {
             On = GameEvent.TurnEnd

@@ -9,6 +9,9 @@ public class CardPalette : ScriptableObject
     public static event Action AnyChanged;
     private static CardPalette _fallback;
 
+    [Header("Global Colors")]
+    [SerializeField] private GlobalPalette _global;
+
     [Header("Card Dimensions & Frame")]
     [SerializeField] private float _cardWidth = 288f;
     [SerializeField] private float _cardAspectRatio = 1.5f;
@@ -30,6 +33,8 @@ public class CardPalette : ScriptableObject
     [SerializeField] private Color32 _portraitRecessFill = new Color32(19, 22, 27, 255);
     [SerializeField] private Color32 _portraitFrameBorder = new Color32(47, 53, 66, 255);
     [SerializeField] private Color32 _cardNeutralBorder = new Color32(58, 65, 78, 255);
+    [SerializeField] private Color32 _cardPlayableBorder = new Color32(106, 190, 255, 255);
+    [SerializeField] private Color32 _cardSelectedBorder = new Color32(255, 208, 72, 255);
     [SerializeField] private Color32 _mulliganGreyOverlay = new Color32(18, 21, 27, 150);
 
     [Header("Header & Mana")]
@@ -39,7 +44,7 @@ public class CardPalette : ScriptableObject
     [SerializeField] private Color32 _manaBorder = new Color32(106, 190, 255, 255);
     [SerializeField] private float _manaDiamondSlotSize = 48f;
     [SerializeField] private float _manaDiamondInnerSize = 30f;
-    [SerializeField] private Color32 _healthFill = new Color32(198, 46, 56, 255);
+    [SerializeField] private Color32 _healthFill = new Color32(238, 76, 42, 255);
     [SerializeField] private Color32 _healthBorder = new Color32(255, 134, 142, 255);
     [SerializeField] private float _healthBadgeSize = 34f;
 
@@ -134,15 +139,17 @@ public class CardPalette : ScriptableObject
     public Color32 PortraitRecessFill => _portraitRecessFill;
     public Color32 PortraitFrameBorder => _portraitFrameBorder;
     public Color32 CardNeutralBorder => _cardNeutralBorder;
+    public Color32 CardPlayableBorder => _cardPlayableBorder;
+    public Color32 CardSelectedBorder => _global != null ? (Color32)_global.Selection : _cardSelectedBorder;
     public Color32 MulliganGreyOverlay => _mulliganGreyOverlay;
 
     public Color32 TitleColor => _titleColor;
     public Color32 BodyTextColor => _bodyTextColor;
-    public Color32 ManaFill => _manaFill;
+    public Color32 ManaFill => _global != null ? (Color32)_global.Mana : _manaFill;
     public Color32 ManaBorder => _manaBorder;
     public float ManaDiamondSlotSize => Mathf.Max(1f, _manaDiamondSlotSize);
     public float ManaDiamondInnerSize => Mathf.Max(1f, _manaDiamondInnerSize);
-    public Color32 HealthFill => _healthFill;
+    public Color32 HealthFill => _global != null ? (Color32)_global.Health : _healthFill;
     public Color32 HealthBorder => _healthBorder;
     public float HealthBadgeSize => Mathf.Max(1f, _healthBadgeSize);
 
@@ -240,11 +247,27 @@ public class CardPalette : ScriptableObject
     private void OnEnable()
     {
         Active = this;
+        BindGlobal();
+    }
+
+    private void OnDisable()
+    {
+        if (_global != null) _global.Changed -= NotifyGlobalChanged;
     }
 
     private void OnValidate()
     {
         Active = this;
+        BindGlobal();
         AnyChanged?.Invoke();
     }
+
+    private void BindGlobal()
+    {
+        if (_global == null) return;
+        _global.Changed -= NotifyGlobalChanged;
+        _global.Changed += NotifyGlobalChanged;
+    }
+
+    private void NotifyGlobalChanged() => AnyChanged?.Invoke();
 }

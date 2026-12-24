@@ -19,6 +19,7 @@ public class TurnController : LoggableBehaviour
     public bool IsMulliganTimerActive => _timersEnabled && _gridManager != null && _gridManager.IsGameStarted && State.IsMulliganPhase;
     public int MulliganRemainingMs => Mathf.Max(0, Mathf.CeilToInt(_mulliganRemainingMs));
     public int RemainingMs(int player) => _timers.RemainingMs(player);
+    public int ActiveRemainingMs => State != null ? _timers.RemainingMs(State.ActivePlayer) : 0;
     public int ElapsedMs(int seat) => _timers.ElapsedMs(seat);
 
     public void Init(GridManager gridManager, bool timersEnabled)
@@ -77,7 +78,10 @@ public class TurnController : LoggableBehaviour
 
     private void OnTimerExpired(int player)
     {
-        if (player == State.ActivePlayer && IsLocalTurn) _gridManager.Submit(seat => new ForfeitCommand(seat));
+        if (player == State.ActivePlayer && IsLocalTurn)
+        {
+            _gridManager.Submit(seat => new EndTurnCommand(seat, State.GetTimeMs(seat)));
+        }
     }
 
     private void OnDestroy()

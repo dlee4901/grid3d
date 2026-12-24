@@ -77,7 +77,7 @@ public class AbilityPreviewState : AbilityInputState
     {
         if (!Castable) return;
         var ok = Ctx.Dispatcher.Submit(seat => AbilityCommand.From(seat, Ability.Id, Source.Position, Targets, Path,
-                                                                   Ctx.Turns.ElapsedMs(seat), Ctx.Manager.AutoEndTurn));
+                                                                   Ctx.Turns.ElapsedMs(seat), false));
         Ctx.Controller.LogState($"AbilityCommand: {Ability.Id} ok={ok}");
         Ctx.Controller.TransitionTo(new IdleState(Ctx));
     }

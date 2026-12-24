@@ -124,7 +124,7 @@ public class GridRenderer : LoggableBehaviour
             var pos = new GridPosition(state, i);
             if (!state.TryGetTerrain(pos, out var terrain) || terrain != TerrainType.Capture) continue;
             var ownerSide = state.GetCaptureOwnerSide(pos);
-            Color? color = ownerSide > 0 ? Palette.TeamColorForSide(ownerSide, viewerSide) : null;
+            Color? color = ownerSide > 0 ? Palette.CaptureColorForSide(ownerSide, viewerSide) : null;
             cube.SetCaptureColor(color);
         }
     }

@@ -31,9 +31,6 @@ public sealed class SummonUnitCommand : Command
         else if (state.Definition.RosterMode) state.SpendSummon();
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.CheckEliminations();
-        if (state.IsGameOver) return true;
-        if (!state.HasRemainingTurnAction()) state.AdvanceTurn();
-        else state.ResolveForcedPasses();
         return true;
     }
 }

@@ -17,9 +17,6 @@ public sealed class RefreshHandCommand : Command
         if (!state.RefreshHand(IssuingPlayer, Seed)) return false;
         state.SpendTime(IssuingPlayer, ElapsedMs);
         state.CheckEliminations();
-        if (state.IsGameOver) return true;
-        if (!state.HasRemainingTurnAction()) state.AdvanceTurn();
-        else state.ResolveForcedPasses();
         return true;
     }
 }

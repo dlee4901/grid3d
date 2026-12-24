@@ -22,5 +22,6 @@ public sealed class StatusConfig : EffectConfig
     public bool PreventsMove { get; init; }
     public bool IgnoresWater { get; init; }
     public bool ExpireAfterTriggered { get; init; }
+    public bool ExpireAtTurnEnd { get; init; }
     public List<AbilityEffect> OnExpire { get; init; } = new();
 }

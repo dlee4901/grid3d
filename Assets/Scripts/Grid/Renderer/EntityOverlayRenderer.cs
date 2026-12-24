@@ -7,6 +7,7 @@ public sealed class EntityOverlayRenderer
     public sealed class EntityMarkers
     {
         public GameObject FacingMarker;
+        public MeshRenderer FacingOutlineRenderer;
         public MeshRenderer FacingRenderer;
         public GameObject ShieldMarker;
         public GridDirectionFacing? ShieldFacing;
@@ -60,11 +61,12 @@ public sealed class EntityOverlayRenderer
         _overlayCanvas = null;
     }
 
-    private const float PipDomeBaseOffset = 0.24f;
-    private const float PipTopDownBaseOffset = 0.36f;
-    private const float PipSteepnessMin = 0.5f;
+    private const float HeadHeightOffset = 0.2f;
+    private const float TopDownHeadOffset = 0.36f;
+    private const float DeathMarkerHeight = 0.08f;
+    private const float SteepnessMin = 0.5f;
     private const float PipTileHalfWidth = 0.44f;
-    private const float PipIdleAlpha = 0.75f;
+    private const float IdleAlpha = 0.85f;
 
     public void ProjectCounter(Camera renderingCamera, Health counter, Vector3 modelPosition, float modelHeight, float pulse)
     {
@@ -72,33 +74,28 @@ public sealed class EntityOverlayRenderer
         var counterTransform = (RectTransform)counter.transform;
         if (counter.ShowingPips)
         {
-            ProjectPipsAtBase(renderingCamera, counter, counterTransform, modelPosition, pulse);
+            ProjectPipsAboveHead(renderingCamera, counter, counterTransform, modelPosition, modelHeight, pulse);
             return;
         }
-        var world = modelPosition + Vector3.up * (modelHeight + _overlayHeight);
+        var world = counter.Dead
+            ? modelPosition + Vector3.up * DeathMarkerHeight
+            : HeadWorldPosition(renderingCamera, modelPosition, modelHeight);
         var screen = renderingCamera.WorldToScreenPoint(world);
         if (screen.z <= 0f)
         {
             counterTransform.localScale = Vector3.zero;
             return;
         }
-        var steepness = Mathf.Abs(Vector3.Dot((world - renderingCamera.transform.position).normalized, Vector3.down));
-        counterTransform.pivot = new Vector2(0.5f, 0.5f * steepness);
+        counterTransform.pivot = new Vector2(0.5f, 0.5f);
         counterTransform.position = new Vector3(screen.x, screen.y, 0f);
         counterTransform.localScale = Vector3.one * Mathf.Clamp(_referenceDistance / screen.z, _minScale, 1f);
         counter.SetPulse(counter.Change != 0 ? pulse : 0f);
-        counter.SetAlpha(counter.Change != 0 ? 1f : 0.5f);
+        counter.SetAlpha(counter.Change != 0 ? 1f : IdleAlpha);
     }
 
-    private void ProjectPipsAtBase(Camera renderingCamera, Health counter, RectTransform counterTransform, Vector3 modelPosition, float pulse)
+    private void ProjectPipsAboveHead(Camera renderingCamera, Health counter, RectTransform counterTransform, Vector3 modelPosition, float modelHeight, float pulse)
     {
-        var boardUp = Vector3.ProjectOnPlane(renderingCamera.transform.up, Vector3.up);
-        if (boardUp.sqrMagnitude < 0.0001f) boardUp = Vector3.ProjectOnPlane(renderingCamera.transform.forward, Vector3.up);
-        boardUp.Normalize();
-        var steepness = Mathf.Abs(Vector3.Dot((modelPosition - renderingCamera.transform.position).normalized, Vector3.down));
-        var topDownFactor = Mathf.InverseLerp(PipSteepnessMin, 1f, steepness);
-        var baseOffset = Mathf.Lerp(PipDomeBaseOffset, PipTopDownBaseOffset, topDownFactor);
-        var world = modelPosition - boardUp * baseOffset;
+        var world = HeadWorldPosition(renderingCamera, modelPosition, modelHeight);
         var screen = renderingCamera.WorldToScreenPoint(world);
         if (screen.z <= 0f)
         {
@@ -119,7 +116,18 @@ public sealed class EntityOverlayRenderer
         counterTransform.position = new Vector3(screen.x, screen.y, 0f);
         counterTransform.localScale = Vector3.one * scale;
         counter.SetPulse(counter.Change != 0 ? pulse : 0f);
-        counter.SetAlpha(counter.Change != 0 ? 1f : PipIdleAlpha);
+        counter.SetAlpha(counter.Change != 0 ? 1f : IdleAlpha);
+    }
+
+    private Vector3 HeadWorldPosition(Camera renderingCamera, Vector3 modelPosition, float modelHeight)
+    {
+        var boardUp = Vector3.ProjectOnPlane(renderingCamera.transform.up, Vector3.up);
+        if (boardUp.sqrMagnitude < 0.0001f) boardUp = Vector3.ProjectOnPlane(renderingCamera.transform.forward, Vector3.up);
+        boardUp.Normalize();
+        var headWorld = modelPosition + Vector3.up * (modelHeight + _overlayHeight + HeadHeightOffset);
+        var steepness = Mathf.Abs(Vector3.Dot((headWorld - renderingCamera.transform.position).normalized, Vector3.down));
+        var topDownFactor = Mathf.InverseLerp(SteepnessMin, 1f, steepness);
+        return headWorld + boardUp * Mathf.Lerp(0f, TopDownHeadOffset, topDownFactor);
     }
 
     public static void ApplyCounterVisibility(
@@ -127,31 +135,27 @@ public sealed class EntityOverlayRenderer
         Entity entity,
         bool previewMode,
         bool shown,
-        bool showHealthCounters,
-        bool showTriggerCooldowns)
+        bool showHealthCounters)
     {
         var hasHealth = entity.TryGetComponent<HealthComponent>(out _);
-        var hasCooldown = showTriggerCooldowns && TriggerCooldown(entity).HasValue;
+        var hasDelay = ActiveDelay(entity).HasValue;
         counter.gameObject.SetActive(
             !previewMode
             && shown
             && hasHealth
-            && (showHealthCounters || counter.ForceVisible || counter.Change != 0 || hasCooldown));
+            && (showHealthCounters || counter.ForceVisible || counter.Change != 0 || hasDelay));
     }
 
-    public static int? TriggerCooldown(Entity entity)
+    public static int? ActiveDelay(Entity entity)
     {
         if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return null;
         int? lowest = null;
         for (var i = 0; i < abilities.List.Count; i++)
         {
             var ability = abilities.List[i];
-            if (ability.Trigger == null || ability.Locked || ability.Cooldown <= 0) continue;
-            var isTrackedTrigger = ability.Trigger.On == GameEvent.Moved
-                || ability.Trigger.On == GameEvent.TurnStart
-                || ability.Trigger.On == GameEvent.TurnEnd;
-            if (!isTrackedTrigger) continue;
-            if (!lowest.HasValue || ability.Cooldown < lowest.Value) lowest = ability.Cooldown;
+            if (!ability.IsDelayed) continue;
+            var delay = ability.DelayRemaining;
+            if (!lowest.HasValue || delay < lowest.Value) lowest = delay;
         }
         return lowest;
     }
@@ -164,23 +168,24 @@ public sealed class EntityOverlayRenderer
         Vector3 guide,
         bool previewMode,
         bool shown,
-        float dropHeight,
-        bool previewMoved)
+        float dropHeight)
     {
         var visible = !previewMode && shown && dropHeight <= 0f;
         var hasHealth = entity.TryGetComponent<HealthComponent>(out _);
-        if (visible && hasHealth && HasFacing(entity))
+        var hasOwner = entity.TryGetComponent<ControlComponent>(out var control) && control.PlayerController != 0;
+        if (visible && hasHealth && hasOwner && HasFacing(entity))
         {
             if (markers.FacingMarker == null)
             {
-                markers.FacingMarker = CreateMarkerObject("FacingMarker", GetOrCreateFacingOutlineMesh(), out _);
+                markers.FacingMarker = CreateMarkerObject("FacingMarker", GetOrCreateFacingOutlineMesh(), out markers.FacingOutlineRenderer);
                 var fill = CreateMarkerObject("FacingFill", GetOrCreateFacingFillMesh(), out markers.FacingRenderer);
                 fill.transform.SetParent(markers.FacingMarker.transform, false);
             }
             _markerBlock ??= new MaterialPropertyBlock();
-            var color = counter.OwnerColor;
-            color.a = 1f;
-            _markerBlock.SetColor("_Color", color);
+            Color outlineColor = new Color32(16, 16, 16, 255);
+            _markerBlock.SetColor("_Color", outlineColor);
+            markers.FacingOutlineRenderer.SetPropertyBlock(_markerBlock);
+            _markerBlock.SetColor("_Color", Color.white);
             markers.FacingRenderer.SetPropertyBlock(_markerBlock);
             markers.FacingMarker.SetActive(true);
         }
@@ -203,19 +208,17 @@ public sealed class EntityOverlayRenderer
             markers.ShieldFacing = null;
             if (markers.ShieldMarker != null) markers.ShieldMarker.SetActive(false);
         }
-        SyncMarkers(markers, entity, modelTransform, guide, previewMoved);
+        SyncMarkers(markers, entity, modelTransform, guide);
     }
 
-    public void SyncMarkers(EntityMarkers markers, Entity entity, Transform modelTransform, Vector3 guide, bool previewMoved)
+    public void SyncMarkers(EntityMarkers markers, Entity entity, Transform modelTransform, Vector3 guide)
     {
         var position = modelTransform.position;
         position.y = guide.y;
         if (markers.FacingMarker != null && markers.FacingMarker.activeSelf)
         {
             markers.FacingMarker.transform.position = position;
-            markers.FacingMarker.transform.rotation = _gridManager.IsPreviewing && previewMoved
-                ? Quaternion.Euler(0f, modelTransform.eulerAngles.y, 0f)
-                : EntityRenderer.RotationOf(entity.Facing);
+            markers.FacingMarker.transform.rotation = EntityRenderer.RotationOf(entity.Facing);
         }
         if (markers.ShieldMarker != null && markers.ShieldMarker.activeSelf && markers.ShieldFacing is { } shieldFacing)
         {
@@ -235,6 +238,7 @@ public sealed class EntityOverlayRenderer
         if (markers.FacingMarker != null) Object.Destroy(markers.FacingMarker);
         if (markers.ShieldMarker != null) Object.Destroy(markers.ShieldMarker);
         markers.FacingMarker = null;
+        markers.FacingOutlineRenderer = null;
         markers.FacingRenderer = null;
         markers.ShieldMarker = null;
         markers.ShieldFacing = null;
@@ -319,8 +323,7 @@ public sealed class EntityOverlayRenderer
             new Vector3(0.169f, 0.054f, 0.319f)
         };
         mesh.triangles = new[] { 0, 2, 1 };
-        Color outline = _gridRenderer.Palette.FacingOutline;
-        mesh.colors = new[] { outline, outline, outline };
+        mesh.colors = new[] { Color.white, Color.white, Color.white };
         mesh.RecalculateBounds();
         _facingOutlineMesh = mesh;
         return _facingOutlineMesh;

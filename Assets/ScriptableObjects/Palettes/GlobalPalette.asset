@@ -10,9 +10,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7c4e9a21f3b84d609a1e5c82b0f4d371, type: 3}
-  m_Name: SharedPalette
-  m_EditorClassIdentifier: Assembly-CSharp::SharedPalette
-  _ally: {r: 0.1254902, g: 0.627451, b: 1, a: 1}
+  m_Name: GlobalPalette
+  m_EditorClassIdentifier: Assembly-CSharp::GlobalPalette
+  _health: {r: 0.93333334, g: 0.29803923, b: 0.16470589, a: 1}
+  _mana: {r: 0.09411765, g: 0.41568628, b: 0.8392157, a: 1}
+  _selection: {r: 1, g: 0.8156863, b: 0.28235295, a: 1}
+  _ally: {r: 0.1254902, g: 0.7686275, b: 0.4705882, a: 1}
   _neutral: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 1}
-  _enemy: {r: 1, g: 0.1254902, b: 0.2509804, a: 1}
-  _capture: {r: 0.2196078, g: 0.8784314, b: 0.5960784, a: 1}

@@ -83,6 +83,7 @@ public class CardHandView : StateView
     private bool _deckOpen;
     private bool _trayInMulliganLayout;
     private int _expandedCardIndex = -1;
+    private int _previewingSlotIndex = -1;
     private int _suppressClickFrame = -1;
     private int _lastMulliganSeat = -1;
     private float _lastHandCanvasWidth = -1f;
@@ -161,6 +162,7 @@ public class CardHandView : StateView
     {
         _gridManager.Player.TargetingChanged += OnTargetingChanged;
         _gridManager.Player.SelectionChanged += OnSelectionChanged;
+        _gridManager.Input.OnCancelClicked += OnCancelClicked;
         _gridManager.StateChanged += OnStateChanged;
         base.OnGameStarted();
     }
@@ -184,6 +186,10 @@ public class CardHandView : StateView
         if (_gridManager != null)
         {
             _gridManager.StateChanged -= OnStateChanged;
+            if (_gridManager.Input != null)
+            {
+                _gridManager.Input.OnCancelClicked -= OnCancelClicked;
+            }
             if (_gridManager.Player != null)
             {
                 _gridManager.Player.TargetingChanged -= OnTargetingChanged;
@@ -197,6 +203,7 @@ public class CardHandView : StateView
         CloseKeywordTooltip();
         if (_dragging) EndDrag(clearHighlights: false);
         _expandedCardIndex = -1;
+        _previewingSlotIndex = -1;
         if (_gridManager != null && _gridManager.GridState != null && !_gridManager.GridState.IsMulliganPhase)
         {
             _mulliganSelected.Clear();
@@ -204,20 +211,54 @@ public class CardHandView : StateView
         }
     }
 
+    private void OnCancelClicked()
+    {
+        if (_deckOpen || _trayInMulliganLayout) return;
+        CloseKeywordTooltip();
+        if (_expandedCardIndex < 0 && _previewingSlotIndex < 0) return;
+        _expandedCardIndex = -1;
+        _previewingSlotIndex = -1;
+        RenderShown();
+    }
+
     private void OnSelectionChanged(GridSource? selection)
     {
         CloseKeywordTooltip();
+        if (selection.HasValue)
+        {
+            _expandedCardIndex = -1;
+            _previewingSlotIndex = -1;
+        }
         RenderShown();
     }
 
     private void OnTargetingChanged()
     {
-        if (_gridManager != null && _gridManager.Player != null && string.IsNullOrEmpty(_gridManager.Player.ActiveSummonUnitId) && !_viewingOpponent)
+        if (_gridManager != null && _gridManager.Player != null && !_viewingOpponent)
         {
-            var real = _gridManager.GridState;
-            if (real != null && !real.IsMulliganPhase)
+            if (string.IsNullOrEmpty(_gridManager.Player.ActiveSummonUnitId))
             {
+                _previewingSlotIndex = -1;
+                var real = _gridManager.GridState;
+                if (real != null && !real.IsMulliganPhase)
+                {
+                    _expandedCardIndex = -1;
+                }
+            }
+            else if (_gridManager.Player.State is SummonPreviewState preview)
+            {
+                if (_previewingSlotIndex < 0
+                    && _expandedCardIndex >= 0
+                    && _expandedCardIndex < _shownUnitIds.Count
+                    && _shownUnitIds[_expandedCardIndex] == preview.UnitId)
+                {
+                    _previewingSlotIndex = _expandedCardIndex;
+                }
                 _expandedCardIndex = -1;
+            }
+            else
+            {
+                _previewingSlotIndex = -1;
             }
         }
         RenderShown();
@@ -228,6 +269,11 @@ public class CardHandView : StateView
         if (_rootPanel == null || !_rootPanel.activeSelf) return;
 
         UpdateMulliganTimerText();
+
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            OnCancelClicked();
+        }
 
         if (_tooltipStack != null && _tooltipStack.IsOpenFor(this) && WasPointerPressedThisFrame() && TryGetPointerPosition(out var pointerPos))
         {
@@ -677,7 +723,7 @@ public class CardHandView : StateView
         }
 
         var selectedIndex = ResolveSelectedCardIndex(hand, activeUnitId, inMulliganStage);
-        var hiddenAssigned = false;
+        var previewHideIndex = ResolvePreviewHideIndex(hand, previewedUnitId);
         var canSelectMulligan = inMulliganStage && isLocalOwner && shown.CanMulligan(_gridManager.LocalSeat);
         var canSummonNow = !inMulliganStage && isLocalOwner && _gridManager.Player.CanAct && shown.CanSummonAny(_gridManager.LocalSeat);
 
@@ -685,7 +731,12 @@ public class CardHandView : StateView
         {
             var active = i < hand.Count;
             _cards[i].gameObject.SetActive(active);
-            if (!active) continue;
+            if (!active)
+            {
+                SetCardElevated(_cards[i], false);
+                _cards[i].SetSpinningPortrait(false);
+                continue;
+            }
 
             var unitId = hand[i];
             _cards[i].BindUnit(unitId, shown, teamColor);
@@ -703,8 +754,7 @@ public class CardHandView : StateView
             var isSelected = !inMulliganStage && i == selectedIndex;
             var isMulliganMarked = canSelectMulligan && _mulliganSelected.Contains(i);
 
-            var hideForPreview = !hiddenAssigned && previewedUnitId != null && unitId == previewedUnitId;
-            if (hideForPreview) hiddenAssigned = true;
+            var hideForPreview = i == previewHideIndex;
             var hideForDrag = _dragging && _dragMoved && _heldIndex == i;
 
             _cards[i].SetVisualState(playable, isSelected, isMulliganMarked, hideForPreview || hideForDrag);
@@ -721,9 +771,38 @@ public class CardHandView : StateView
         }
     }
 
+    private int ResolvePreviewHideIndex(IReadOnlyList<string> hand, string previewedUnitId)
+    {
+        if (string.IsNullOrEmpty(previewedUnitId) || hand == null) return -1;
+        if (_previewingSlotIndex >= 0 && _previewingSlotIndex < hand.Count && hand[_previewingSlotIndex] == previewedUnitId)
+        {
+            return _previewingSlotIndex;
+        }
+        if (_expandedCardIndex >= 0 && _expandedCardIndex < hand.Count && hand[_expandedCardIndex] == previewedUnitId)
+        {
+            return _expandedCardIndex;
+        }
+        for (var i = 0; i < hand.Count; i++)
+        {
+            if (hand[i] == previewedUnitId) return i;
+        }
+        return -1;
+    }
+
+    private bool IsPreviewingLocalSummon()
+    {
+        return !_viewingOpponent
+               && _gridManager != null
+               && _gridManager.IsPreviewing
+               && _gridManager.PreviewCommand is SummonUnitCommand summon
+               && summon.IssuingPlayer == _gridManager.LocalSeat;
+    }
+
     private int ResolveSelectedCardIndex(IReadOnlyList<string> hand, string activeUnitId, bool inMulliganStage)
     {
         if (inMulliganStage || hand == null || hand.Count == 0) return -1;
+        if (_dragging && _dragMoved) return -1;
+        if (IsPreviewingLocalSummon()) return -1;
         if (_expandedCardIndex >= 0 && _expandedCardIndex < hand.Count) return _expandedCardIndex;
         if (!string.IsNullOrEmpty(activeUnitId))
         {
@@ -1029,7 +1108,12 @@ public class CardHandView : StateView
             if (_dragMoved)
             {
                 CloseKeywordTooltip();
-                if (_gridManager.Player.State is SummonPreviewState) _gridManager.Player.Cancel();
+                _expandedCardIndex = -1;
+                _previewingSlotIndex = -1;
+                if (!string.IsNullOrEmpty(_gridManager.Player.ActiveSummonUnitId))
+                {
+                    _gridManager.Player.Cancel();
+                }
                 ShowSummonableHighlights();
                 RenderShown();
             }
@@ -1073,6 +1157,7 @@ public class CardHandView : StateView
     private void ReleaseDrag()
     {
         var moved = _dragMoved;
+        var heldIndex = _heldIndex;
         var unitId = _heldUnitId;
         var seat = _gridManager.LocalSeat;
         var cell = _gridManager.Input.CellUnderPointer();
@@ -1084,6 +1169,7 @@ public class CardHandView : StateView
         if (canDrop)
         {
             _expandedCardIndex = -1;
+            _previewingSlotIndex = heldIndex;
             _gridManager.Player.OnSummonUnitDropped(unitId, cell.Value.Position);
         }
         else if (moved)

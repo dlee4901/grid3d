@@ -34,10 +34,15 @@ public class Health : LoggableBehaviour
     [SerializeField] private float _pipSpacing = 0f;
     [SerializeField] private float _pipOutline = 2f;
     [SerializeField] private Color32 _pipOutlineColor = new Color32(16, 16, 16, 255);
-    [SerializeField] private Color32 _pipDamageColor = new Color32(255, 255, 255, 255);
+    [SerializeField] private Color32 _pipLightOutlineColor = new Color32(224, 224, 224, 255);
+    [SerializeField] private Color32 _pipDamageColor = new Color32(255, 64, 64, 255);
     [SerializeField] private Vector2 _pipLeftOffset = new Vector2(20f, 20f);
 
     private const float BorderSpriteMargin = 2f / 56f;
+    private const float HeartTopOffset = 6f;
+    private const float DelayBadgeHeight = 30f;
+    private const float OverlayStackGap = 4f;
+    private static readonly Color32 DefaultHeartFill = new Color32(238, 76, 42, 255);
 
     private int _current = int.MinValue;
     private int _previous = int.MinValue;
@@ -46,6 +51,7 @@ public class Health : LoggableBehaviour
     private float _pulse;
     private Sprite _aliveSprite;
     private Color _ownerColor = Color.white;
+    private bool _isAlly;
     private Color? _textColor;
     private RectTransform _pipContainer;
     private HorizontalLayoutGroup _pipLayout;
@@ -56,6 +62,9 @@ public class Health : LoggableBehaviour
     private GameObject _cooldownBadge;
     private TMP_Text _cooldownText;
     private CanvasGroup _cooldownGroup;
+    private GameObject _delayBadge;
+    private TMP_Text _delayText;
+    private CanvasGroup _delayGroup;
     
     public bool ForceVisible { get; set; }
     public int Change { get; private set; }
@@ -149,22 +158,36 @@ public class Health : LoggableBehaviour
         _healthIcon.sprite = dead ? _deathSprite : _aliveSprite;
         if (dead && _statusContainer != null) _statusContainer.gameObject.SetActive(false);
         if (dead && _cooldownBadge != null) _cooldownBadge.SetActive(false);
+        if (dead && _delayBadge != null) _delayBadge.SetActive(false);
+        UpdateStatusContainerPosition();
         ApplyDisplayMode();
         ApplyIconColor();
     }
 
     public void SetOwner(Entity entity, int viewerSide)
     {
+        _isAlly = entity != null
+            && entity.TryGetComponent<ControlComponent>(out var control)
+            && control.PlayerController != 0
+            && control.Side == viewerSide;
         _ownerColor = entity != null
-            ? _uiPalette.Shared.TeamColorFor(entity, viewerSide)
-            : _uiPalette.Shared.Neutral;
+            ? _uiPalette.Global.TeamColorFor(entity, viewerSide)
+            : _uiPalette.Global.Neutral;
         ApplyIconColor();
     }
 
     public void SetTeamColor(Color color)
     {
         _ownerColor = color;
+        _isAlly = _uiPalette != null && _uiPalette.Global != null && ColorsMatch(color, _uiPalette.Global.Ally);
         ApplyIconColor();
+    }
+
+    private static bool ColorsMatch(Color a, Color b)
+    {
+        return Mathf.Abs(a.r - b.r) < 0.01f
+            && Mathf.Abs(a.g - b.g) < 0.01f
+            && Mathf.Abs(a.b - b.b) < 0.01f;
     }
 
     public void SetStatuses(Entity entity)
@@ -194,6 +217,7 @@ public class Health : LoggableBehaviour
         if (_statusContainer == null) return;
         for (var i = shown; i < _statusBadges.Count; i++) _statusBadges[i].Root.SetActive(false);
         _statusContainer.gameObject.SetActive(shown > 0);
+        UpdateStatusContainerPosition();
     }
 
     private void EnsureStatusContainer()
@@ -205,7 +229,7 @@ public class Health : LoggableBehaviour
         _statusContainer.anchorMin = new Vector2(0.5f, 1f);
         _statusContainer.anchorMax = new Vector2(0.5f, 1f);
         _statusContainer.pivot = new Vector2(0.5f, 0f);
-        _statusContainer.anchoredPosition = new Vector2(0f, 6f);
+        UpdateStatusContainerPosition();
         _statusContainer.sizeDelta = new Vector2(200f, BadgeSize());
         _statusGroup = containerObject.GetComponent<CanvasGroup>();
         _statusGroup.blocksRaycasts = false;
@@ -289,6 +313,97 @@ public class Health : LoggableBehaviour
         if (_cooldownBadge != null) _cooldownBadge.SetActive(false);
     }
 
+    public void SetDelay(int? turns)
+    {
+        if (Dead || !turns.HasValue || turns.Value <= 0)
+        {
+            if (_delayBadge != null) _delayBadge.SetActive(false);
+            UpdateStatusContainerPosition();
+            return;
+        }
+        EnsureDelayBadge();
+        _delayText.text = turns.Value.ToString();
+        _delayBadge.SetActive(true);
+        LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)_delayBadge.transform);
+        UpdateStatusContainerPosition();
+    }
+
+    private void UpdateStatusContainerPosition()
+    {
+        if (_statusContainer == null) return;
+        var hasDelay = _delayBadge != null && _delayBadge.activeSelf;
+        var y = hasDelay ? HeartTopOffset + DelayBadgeHeight + OverlayStackGap : HeartTopOffset;
+        _statusContainer.anchoredPosition = new Vector2(0f, y);
+    }
+
+    private void EnsureDelayBadge()
+    {
+        if (_delayBadge != null) return;
+        var cardPalette = CardPalette.Resolve();
+        var iconSize = 18f;
+        _delayBadge = new GameObject(
+            "DelayBadge",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(CanvasGroup),
+            typeof(UISdfGraphic),
+            typeof(HorizontalLayoutGroup),
+            typeof(ContentSizeFitter));
+        var rect = (RectTransform)_delayBadge.transform;
+        rect.SetParent(transform, false);
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, HeartTopOffset);
+        rect.sizeDelta = new Vector2(DelayBadgeHeight, DelayBadgeHeight);
+
+        _delayGroup = _delayBadge.GetComponent<CanvasGroup>();
+        _delayGroup.blocksRaycasts = false;
+        _delayGroup.interactable = false;
+        _delayGroup.alpha = Mathf.Max(_alpha, 0.9f);
+
+        var bg = _delayBadge.GetComponent<UISdfGraphic>();
+        bg.Configure(cardPalette.StatBadgeFill, cardPalette.DelayIconColor, 2f, 6f, UISdfShape.RoundedRect);
+        bg.raycastTarget = false;
+
+        var layout = _delayBadge.GetComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(6, 7, 0, 0);
+        layout.spacing = 4f;
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
+
+        var fitter = _delayBadge.GetComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+        var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+        iconObj.transform.SetParent(rect, false);
+        var icon = iconObj.GetComponent<Image>();
+        icon.sprite = TermIconSprites.ClockSprite;
+        icon.preserveAspect = true;
+        icon.color = cardPalette.DelayIconColor;
+        icon.raycastTarget = false;
+        var iconElem = iconObj.GetComponent<LayoutElement>();
+        iconElem.minWidth = iconSize;
+        iconElem.preferredWidth = iconSize;
+        iconElem.minHeight = iconSize;
+        iconElem.preferredHeight = iconSize;
+
+        var textObj = new GameObject("Count", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        textObj.transform.SetParent(rect, false);
+        _delayText = textObj.GetComponent<TextMeshProUGUI>();
+        _delayText.raycastTarget = false;
+        if (_counterText != null) _delayText.font = _counterText.font;
+        _delayText.fontSize = 24f;
+        _delayText.fontStyle = FontStyles.Bold;
+        _delayText.alignment = TextAlignmentOptions.Center;
+        _delayText.color = Color.white;
+        _delayText.textWrappingMode = TextWrappingModes.NoWrap;
+    }
+
     private void EnsureCooldownBadge()
     {
         if (_cooldownBadge != null) return;
@@ -332,6 +447,7 @@ public class Health : LoggableBehaviour
         if (_healthIcon != null) _healthIcon.gameObject.SetActive(!showPips);
         if (_counterText != null) _counterText.gameObject.SetActive(!showPips && !Dead);
         if (_border != null) _border.gameObject.SetActive(!showPips && !Dead);
+        ApplyBorderColor();
         if (!showPips)
         {
             if (_pipContainer != null) _pipContainer.gameObject.SetActive(false);
@@ -425,12 +541,17 @@ public class Health : LoggableBehaviour
         return _pips[index];
     }
 
+    private static bool IsDarkColor(Color color)
+    {
+        return color.r * 0.299f + color.g * 0.587f + color.b * 0.114f < 0.35f;
+    }
+
     private void ApplyPipColors()
     {
         if (_pipContainer == null || !_pipContainer.gameObject.activeSelf) return;
         var total = TotalPipCount;
         var remaining = Mathf.Max(0, _current);
-        Color outlineBase = _pipOutlineColor;
+        Color outlineBase = IsDarkColor(_ownerColor) ? _pipLightOutlineColor : _pipOutlineColor;
         Color damageBase = _pipDamageColor;
         for (var i = 0; i < total && i < _pips.Count; i++)
         {
@@ -450,11 +571,27 @@ public class Health : LoggableBehaviour
 
     private void ApplyIconColor()
     {
-        var color = Dead ? Color.white : _ownerColor;
+        Color heartColor = _isAlly
+            ? (_uiPalette != null && _uiPalette.Global != null ? _uiPalette.Global.Ally : _ownerColor)
+            : (_uiPalette != null && _uiPalette.Global != null ? _uiPalette.Global.Health : (Color)DefaultHeartFill);
+        var color = Dead ? Color.white : heartColor;
         color.a = _alpha;
         _healthIcon.color = color;
+        ApplyCounterTextColor();
         ApplyBorderColor();
         if (ShowingPips) ApplyPipColors();
+    }
+
+    private void ApplyCounterTextColor()
+    {
+        if (_counterText == null) return;
+        var textBase = Color.white;
+        textBase.a = _alpha;
+        _textColor = textBase;
+        var displayColor = textBase;
+        displayColor.a *= 1f - _pulse;
+        _counterText.color = displayColor;
+        _counterText.outlineWidth = 0f;
     }
 
     public void SetAlpha(float alpha)
@@ -464,15 +601,19 @@ public class Health : LoggableBehaviour
         var color = _healthIcon.color;
         color.a = alpha;
         _healthIcon.color = color;
+        ApplyCounterTextColor();
         if (_statusGroup != null) _statusGroup.alpha = Mathf.Max(alpha, 0.85f);
         if (_cooldownGroup != null) _cooldownGroup.alpha = Mathf.Max(alpha, 0.9f);
+        if (_delayGroup != null) _delayGroup.alpha = Mathf.Max(alpha, 0.9f);
         ApplyBorderColor();
         if (ShowingPips) ApplyPipColors();
     }
 
     private void ApplyBorderColor()
     {
-        var color = _ownerColor;
+        if (_border == null) return;
+        _border.rectTransform.sizeDelta = Vector2.one * (Size * 2f * BorderSpriteMargin);
+        var color = Color.white;
         color.a = _borderAlpha / 255f * _alpha;
         _border.color = color;
     }

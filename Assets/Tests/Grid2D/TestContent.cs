@@ -6,7 +6,6 @@ public class TestContent
 {
     public const string Cheap = "Test.Cheap";
     public const string Locked = "Test.Locked";
-    public const string WarmingUp = "Test.WarmingUp";
     public const string Step = "Test.Step";
     public const string Poke = "Test.Poke";
     public const string Count = "Test.Count";
@@ -107,7 +106,6 @@ public class TestContent
         });
         RegisterUnit(new AbilityConfig { Id = Cheap, Targeting = SelfOnly(), Effects = Idle() });
         RegisterUnit(new AbilityConfig { Id = Locked, Targeting = SelfOnly(), Effects = Idle(), Locked = true });
-        RegisterUnit(new AbilityConfig { Id = WarmingUp, Targeting = SelfOnly(), Effects = Idle(), Warmup = 1 });
         RegisterUnit(new AbilityConfig
         {
             Id = Step,
@@ -171,7 +169,6 @@ public class TestContent
             },
             Effects = new List<AbilityEffect>
             {
-                new CooldownEffect { Relation = Occupant.Occupied & ~Occupant.Self, Turns = 2, When = Var.Distance >= 2 },
                 new DamageEffect { Relation = Occupant.Occupied & ~Occupant.Self, Amount = Value.If(Var.Distance <= 1, 5, 3) }
             }
         });
@@ -275,7 +272,6 @@ public class TestContent
         Register(new AbilityConfig
         {
             Id = AutoShoot,
-            Cooldown = 2,
             Trigger = new Trigger
             {
                 On = GameEvent.TurnEnd

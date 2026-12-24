@@ -85,7 +85,7 @@ public static class GameTerms
         new(GameTerm.Terraform, "terraform", "Terraform", "Terraform", "F0C06C", "Changes a square's terrain type."),
         new(GameTerm.Plain, "plain", "Plain", "Plain", "F0C06C", "No effect."),
         new(GameTerm.Water, "water", "Water", "Water", "F0C06C", "Cannot leave Water during the same Move they enter it."),
-        new(GameTerm.Chasm, "chasm", "Chasm", "Chasm", "F0C06C", "Kills entities on square.")
+        new(GameTerm.Chasm, "chasm", "Chasm", "Chasm", "F0C06C", "Entities moved onto this square die.")
     };
 
     static GameTerms()

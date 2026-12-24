@@ -13,6 +13,19 @@ public sealed partial class GridState
         if (entity != null && !_summonedThisTurn.Contains(entity.Uid)) _summonedThisTurn.Add(entity.Uid);
     }
 
+    internal void MarkDelayResolvedThisTurn(Entity entity, Ability ability)
+    {
+        if (entity == null || ability == null) return;
+        var key = (entity.Uid, ability.Id);
+        if (!_resolvedDelayAbilities.Contains(key)) _resolvedDelayAbilities.Add(key);
+    }
+
+    internal bool ResolvedDelayThisTurn(Entity entity, Ability ability)
+    {
+        if (entity == null || ability == null) return false;
+        return _resolvedDelayAbilities.Contains((entity.Uid, ability.Id));
+    }
+
     internal void GrantMoveAction(Entity entity)
     {
         if (entity == null) return;
@@ -71,7 +84,6 @@ public sealed partial class GridState
     {
         _consecutivePasses = 0;
         StartNextTurn();
-        ResolveForcedPasses();
     }
 
     internal void ResolveForcedPasses()
@@ -123,7 +135,6 @@ public sealed partial class GridState
         if (IsGameOver || player != ActivePlayer) return true;
         _consecutivePasses = 0;
         BeginTurn(NextPlayer(ActivePlayer));
-        ResolveForcedPasses();
         return true;
     }
 
@@ -193,7 +204,6 @@ public sealed partial class GridState
 
     private void StartNextTurn()
     {
-        TickCooldowns(ActivePlayer);
         foreach (var entity in ResolutionOrder.Entities)
             if (IsOwnedBy(entity, ActivePlayer))
                 Triggers.Emit(new TriggerEvent(GameEvent.TurnEnd, entity));
@@ -207,7 +217,7 @@ public sealed partial class GridState
         BeginTurn(NextPlayer(ActivePlayer));
     }
 
-    private void TickWindups(int player)
+    private void TickDelays(int player)
     {
         var entities = new List<Entity>(ResolutionOrder.Entities);
         foreach (var entity in entities)
@@ -218,14 +228,14 @@ public sealed partial class GridState
             if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) continue;
             foreach (var ability in abilities.List)
             {
-                if (!ability.IsWindingUp) continue;
-                if (!ability.TickWindup()) continue;
+                if (!ability.IsDelayed) continue;
+                if (!ability.TickDelay()) continue;
+                MarkDelayResolvedThisTurn(entity, ability);
                 if (!IsOnBoard(entity)) break;
                 var origin = new GridSource(this, entity.Position, entity);
                 var ctx = new EffectContext(origin, null, ability, null);
                 if (ability.Steps is { Count: > 0 })
                 {
-                    if (ability.Config.Cooldown > 0) ability.RecordCast();
                     EffectResolver.RunSteps(ctx, ability.Steps);
                     Triggers.Resolve();
                     continue;
@@ -240,7 +250,6 @@ public sealed partial class GridState
                     steps = new GridSteps();
                     steps.Add(new GridStep(entity.Position, GridDirection.All, 0));
                 }
-                if (ability.Config.Cooldown > 0) ability.RecordCast();
                 if (ability.EffectTarget is SeekTargeting seek) seek.FaceTarget(origin);
                 EffectResolver.Run(ctx, ability.EffectTarget, steps, ability.Effects);
                 Triggers.Resolve();
@@ -271,7 +280,7 @@ public sealed partial class GridState
             for (var i = statuses.Statuses.Count - 1; i >= 0; i--)
             {
                 var status = statuses.Statuses[i];
-                if (status.Config.Counter != StatusCounter.None) continue;
+                if (!status.Config.ExpireAtTurnEnd) continue;
                 ApplyStatus(entity, status.Config, -status.Count);
             }
         }
@@ -281,16 +290,18 @@ public sealed partial class GridState
     {
         ActivePlayer = player;
         Turn++;
+        _timeMs[player] = StartingTimeMs;
         ResetTurnActions();
         if (Definition.CardManaMode) StartCardManaTurn(player);
         _acted.Clear();
         _moveOnly.Clear();
         _usedAbilityThisTurn.Clear();
         _summonedThisTurn.Clear();
+        _resolvedDelayAbilities.Clear();
         _turnUsedAbility = false;
         ScoreCaptureSquares(ActivePlayer);
         if (IsGameOver) return;
-        TickWindups(ActivePlayer);
+        TickDelays(ActivePlayer);
         TickPendingSpells(ActivePlayer);
         CheckEliminations();
         if (IsGameOver) return;
@@ -299,16 +310,5 @@ public sealed partial class GridState
                 Triggers.Emit(new TriggerEvent(GameEvent.TurnStart, entity));
         Triggers.Resolve();
         CheckEliminations();
-    }
-
-    private void TickCooldowns(int player)
-    {
-        for (var i = 0; i < _entities.Length; i++)
-        {
-            var entity = _entities[i];
-            if (!IsOwnedBy(entity, player)) continue;
-            if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) continue;
-            foreach (var ability in abilities.List) ability.TurnUpdate();
-        }
     }
 }

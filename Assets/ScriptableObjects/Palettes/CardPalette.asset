@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa03b9abd06c44caa813a5a81641488e, type: 3}
   m_Name: CardPalette
   m_EditorClassIdentifier: Assembly-CSharp::CardPalette
+  _global: {fileID: 11400000, guid: 4f8a2d93e1c64b7582a9d0e3c7f1b564, type: 2}
   _cardWidth: 288
   _cardAspectRatio: 1.5
   _borderThickness: 4
@@ -59,7 +60,7 @@ MonoBehaviour:
   _manaDiamondInnerSize: 30
   _healthFill:
     serializedVersion: 2
-    rgba: 4281872070
+    rgba: 4280962286
   _healthBorder:
     serializedVersion: 2
     rgba: 4287530751

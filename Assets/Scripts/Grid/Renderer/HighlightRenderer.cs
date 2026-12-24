@@ -35,6 +35,8 @@ public class HighlightRenderer : LoggableBehaviour
     private Material _squareDirectionMaterial;
     private LinePool _projectiles;
     private GridLineRenderer _gridLines;
+    private GridLineRenderer _dangerLines;
+    private GridLineRenderer _dangerLineOutlines;
 
     private readonly Dictionary<int, HighlightType> _highlights = new();
     private int? _selectedIndex;
@@ -43,7 +45,14 @@ public class HighlightRenderer : LoggableBehaviour
 
     private const float DirectionalArrowHeight = 0.02f;
     private const float GridLineHeight = 0.05f;
+    private const float DangerLineOutlineHeight = 0.048f;
+    private const float DangerLineOutlineExtraWidth = 0.032f;
     private const float ProjectileHeight = 0.05f;
+    private const float PreviewLineAlpha = 0.65f;
+    private const float PreviewLineWidthFactor = 0.65f;
+    private const float BlockedPreviewLineAlpha = 0.28f;
+    private const float BlockedPreviewLineWidthFactor = 0.42f;
+    private static readonly Color32 DirectionOutlineColor = new Color32(16, 16, 16, 255);
 
     public GridPalette Palette => _gridPalette;
 
@@ -80,8 +89,13 @@ public class HighlightRenderer : LoggableBehaviour
         }
         _projectiles ??= new LinePool(transform, _projectileMaterial);
         _projectiles.HideAll();
-        _gridLines ??= new GridLineRenderer(_gridRenderer, transform, _gridLineMaterial != null ? _gridLineMaterial : arrowMaterial, _gridLineWidth, GridLineHeight);
+        var lineMaterial = _gridLineMaterial != null ? _gridLineMaterial : arrowMaterial;
+        _gridLines ??= new GridLineRenderer(_gridRenderer, transform, lineMaterial, _gridLineWidth, GridLineHeight);
         _gridLines.Clear();
+        _dangerLineOutlines ??= new GridLineRenderer(_gridRenderer, transform, lineMaterial, _gridLineWidth, DangerLineOutlineHeight, 94);
+        _dangerLineOutlines.Clear();
+        _dangerLines ??= new GridLineRenderer(_gridRenderer, transform, lineMaterial, _gridLineWidth, GridLineHeight);
+        _dangerLines.Clear();
     }
 
     private void EnsureSquareDirections()
@@ -157,7 +171,7 @@ public class HighlightRenderer : LoggableBehaviour
             2, 1, 4, 2, 4, 5,
             1, 0, 3, 1, 3, 4
         };
-        var outline = _gridPalette.FacingOutline;
+        Color outline = DirectionOutlineColor;
         mesh.colors = new[] { outline, outline, outline, outline, outline, outline };
         mesh.RecalculateBounds();
         _hollowTriangleMesh = mesh;
@@ -183,7 +197,7 @@ public class HighlightRenderer : LoggableBehaviour
             0, 2, 5, 0, 5, 3,
             1, 0, 3, 1, 3, 4
         };
-        var outline = _gridPalette.FacingOutline;
+        Color outline = DirectionOutlineColor;
         mesh.colors = new[] { outline, outline, outline, outline, outline, outline };
         mesh.RecalculateBounds();
         _diagonalChevronMesh = mesh;
@@ -202,7 +216,7 @@ public class HighlightRenderer : LoggableBehaviour
             new Vector3(0.169f, 0.058f, 0.319f)
         };
         mesh.triangles = new[] { 0, 2, 1 };
-        var outline = _gridPalette.FacingOutline;
+        Color outline = DirectionOutlineColor;
         mesh.colors = new[] { outline, outline, outline };
         mesh.RecalculateBounds();
         _filledOutlineMesh = mesh;
@@ -259,6 +273,41 @@ public class HighlightRenderer : LoggableBehaviour
                 _positionCubes[i].SetDanger(_danger.Contains(i), _dangerFocused.Contains(i));
             }
         }
+    }
+
+    public void SetDangerLines(IEnumerable<PreviewLine> lines)
+    {
+        if (_dangerLines == null) return;
+        _dangerLineOutlines?.Clear();
+        _dangerLines.Clear();
+        if (lines == null) return;
+        foreach (var line in lines)
+        {
+            if (_dangerLineOutlines != null)
+            {
+                var outlineColor = Color.white;
+                var alphaFactor = line.Blocked ? BlockedPreviewLineAlpha : PreviewLineAlpha;
+                var widthFactor = line.Blocked ? BlockedPreviewLineWidthFactor : PreviewLineWidthFactor;
+                outlineColor.a = alphaFactor;
+                _dangerLineOutlines.Draw(line.From, line.To, outlineColor, _gridLineWidth * widthFactor + DangerLineOutlineExtraWidth);
+            }
+            DrawPreviewLine(_dangerLines, line);
+        }
+    }
+
+    public void PreviewLine(PreviewLine line)
+    {
+        if (_gridLines == null) return;
+        DrawPreviewLine(_gridLines, line);
+    }
+
+    private void DrawPreviewLine(GridLineRenderer renderer, PreviewLine line)
+    {
+        var color = _gridPalette.UIColorFor(HighlightType.EffectArea);
+        var alphaFactor = line.Blocked ? BlockedPreviewLineAlpha : PreviewLineAlpha;
+        var widthFactor = line.Blocked ? BlockedPreviewLineWidthFactor : PreviewLineWidthFactor;
+        color.a *= alphaFactor;
+        renderer.Draw(line.From, line.To, color, _gridLineWidth * widthFactor);
     }
 
     public void SetSelected(GridPosition? position)
@@ -398,10 +447,7 @@ public class HighlightRenderer : LoggableBehaviour
         }
         _squareDirectionsRoot.transform.position = _gridRenderer.CellCenter(center);
         _fillBlock ??= new MaterialPropertyBlock();
-        var ownerSide = side ?? _gridManager.GridState.Definition.SideOf(_gridManager.LocalSeat);
-        Color fillColor = _gridPalette.TeamColorForSide(ownerSide, _gridManager.ViewerSide);
-        fillColor.a = 1f;
-        _fillBlock.SetColor("_Color", fillColor);
+        _fillBlock.SetColor("_Color", Color.white);
         var filledIndex = filledDirection.HasValue ? (int)filledDirection.Value : -1;
         for (var dir = 0; dir < 8; dir++)
         {

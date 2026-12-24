@@ -22,10 +22,10 @@ public static partial class NewAbilityConfigs
     {
         Id = "SniperTurnStart",
         DisplayName = "Snipe",
-        Windup = 1,
+        Delay = 1,
         Trigger = new Trigger
         {
-            On = GameEvent.TurnStart
+            On = GameEvent.TurnEnd
         },
         EffectTarget = new ShapeTargeting
         {

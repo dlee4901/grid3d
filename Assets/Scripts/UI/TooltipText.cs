@@ -126,15 +126,15 @@ public static class TooltipText
         AddTriggerTag(ability, content, isSpell);
         AddTargetingTag(ability, content);
 
-        if (config.Windup > 0)
+        if (config.Delay > 0)
         {
             content.Links["tm:delay"] = new TooltipContent
             {
-                Title = $"Delay {config.Windup}",
+                Title = $"Delay {config.Delay}",
                 TitleIcon = TooltipTagKind.Delay,
                 Body = $"{Kind("Timing")}\nCounts down at start of your turn, triggering when reaching 0."
             };
-            content.Tags.Add(new TooltipTag(config.Windup.ToString(), "tm:delay", TooltipTagKind.Delay));
+            content.Tags.Add(new TooltipTag(config.Delay.ToString(), "tm:delay", TooltipTagKind.Delay));
         }
 
         foreach (var keyword in KeywordText.All)
@@ -647,11 +647,6 @@ public static class TooltipText
             && TryGetTerrainTerm(setTerrain.Terrain, out var terrainTerm))
         {
             RegisterTerraformBadge(content, terrainTerm);
-            return true;
-        }
-        if (effect is LeadEffect)
-        {
-            RegisterTermBadge(content, GameTerm.Lead);
             return true;
         }
         if (effect is BoulderEffect boulder)

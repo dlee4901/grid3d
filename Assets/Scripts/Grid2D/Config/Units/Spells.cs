@@ -178,6 +178,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "SpellLead",
         DisplayName = "Spotlight",
+        Description = "Grant lead to ally.",
         EffectTarget = new ShapeTargeting
         {
             Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
@@ -187,7 +188,7 @@ public static partial class NewAbilityConfigs
         {
             new LeadEffect
             {
-                Relation = Occupant.Occupied
+                Relation = Occupant.Ally
             }
         }
     };
@@ -237,7 +238,6 @@ public static partial class NewAbilityConfigs
         Id = "SpellRecall",
         DisplayName = "Recall",
         Description = "Move ally entity to hand.",
-        Windup = 1,
         EffectTarget = new ShapeTargeting
         {
             Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
@@ -312,7 +312,6 @@ public static partial class NewAbilityConfigs
         Id = "SpellReturn",
         DisplayName = "Return",
         Description = "Move entity to owner's hand.",
-        Windup = 1,
         EffectTarget = new ShapeTargeting
         {
             Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),

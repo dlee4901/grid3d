@@ -14,7 +14,7 @@ public sealed class SpreadDamageEffect : AbilityEffect
 
     public SpreadDamageEffect() => Relation = Occupant.Self;
 
-    public void CollectPreview(GridSource origin, HashSet<GridPosition> tiles, List<(GridPosition From, GridPosition To)> previewLines = null)
+    public void CollectPreview(GridSource origin, HashSet<GridPosition> tiles, List<PreviewLine> previewLines = null)
     {
         if (origin.Entity == null || StartShape == null) return;
         var state = origin.Grid;
@@ -28,7 +28,7 @@ public sealed class SpreadDamageEffect : AbilityEffect
             tiles.Add(pos);
             if (!CanSpread(state, pos, origin.Entity)) continue;
             if (!visited.Add(pos)) continue;
-            if (previewLines != null) previewLines.Add((origin.Position, pos));
+            if (previewLines != null) previewLines.Add(new PreviewLine(origin.Position, pos));
             queue.Enqueue(pos);
         }
         while (queue.Count > 0)
@@ -39,7 +39,7 @@ public sealed class SpreadDamageEffect : AbilityEffect
                 var next = new GridPosition(state, (current.Dim2.x + dx, current.Dim2.y + dy));
                 if (!next.IsValid() || !CanSpread(state, next, origin.Entity)) continue;
                 if (!visited.Add(next)) continue;
-                if (previewLines != null) previewLines.Add((current, next));
+                if (previewLines != null) previewLines.Add(new PreviewLine(current, next));
                 else tiles.Add(next);
                 queue.Enqueue(next);
             }

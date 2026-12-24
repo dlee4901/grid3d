@@ -25,7 +25,7 @@ public static partial class NewAbilityConfigs
         Id = "IceMageSummon",
         DisplayName = "Flash Freeze",
         Description = "Stun entities.",
-        Windup = 1,
+        Delay = 1,
         Trigger = new Trigger
         {
             On = GameEvent.Played
@@ -49,10 +49,10 @@ public static partial class NewAbilityConfigs
     {
         Id = "IceMageTurnEnd",
         DisplayName = "Frost Nova",
-        Windup = 1,
+        Delay = 1,
         Trigger = new Trigger
         {
-            On = GameEvent.TurnEnd
+            On = GameEvent.TurnStart
         },
         EffectTarget = new ShapeTargeting
         {

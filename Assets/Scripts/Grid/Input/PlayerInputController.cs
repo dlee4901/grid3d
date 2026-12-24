@@ -13,7 +13,7 @@ public class PlayerInputController : LoggableBehaviour
     public event System.Action<string> OnActiveAbilityChanged;
     public event System.Action TargetingChanged;
     public bool CanAct => _ctx.Dispatcher.Enabled && _ctx.Grid.CanPlayerAct(_ctx.Dispatcher.LocalSeat);
-    public bool CanConfirm => State is AbilityPreviewState { Castable: true } or SummonPreviewState { Summonable: true } or EndTurnPreviewState { Confirmable: true };
+    public bool CanConfirm => State is AbilityPreviewState { Castable: true } or SummonPreviewState { Summonable: true };
 
     private PlayerInputContext _ctx;
 
@@ -157,12 +157,10 @@ public class PlayerInputController : LoggableBehaviour
     {
         if (State is AbilityPreviewState ability) ability.Confirm();
         else if (State is SummonPreviewState summon) summon.Confirm();
-        else if (State is EndTurnPreviewState endTurn) endTurn.Confirm();
     }
 
     public void ToggleEndTurnPreview()
     {
-        if (_ctx.Grid.Definition.RosterMode && !_ctx.Grid.Definition.CardManaMode) return;
         if (State is EndTurnPreviewState)
         {
             ResetToIdle();
@@ -174,9 +172,9 @@ public class PlayerInputController : LoggableBehaviour
 
     public void EndTurn()
     {
-        if (_ctx.Grid.Definition.RosterMode && !_ctx.Grid.Definition.CardManaMode) return;
         if (!CanAct) return;
         var ok = _ctx.Dispatcher.Submit(seat => new EndTurnCommand(seat, _ctx.Turns.ElapsedMs(seat)));
+        if (ok && State is EndTurnPreviewState) ResetToIdle();
         Log($"EndTurnCommand ok={ok}");
     }
 

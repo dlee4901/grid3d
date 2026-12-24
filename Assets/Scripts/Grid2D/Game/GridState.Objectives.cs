@@ -8,7 +8,7 @@ public sealed partial class GridState
         var positions = new HashSet<GridPosition>();
         foreach (var entity in ResolutionOrder.Entities)
         {
-            CollectTelegraphedPositions(entity, includeTurnEnd, positions);
+            CollectTelegraphedPositions(entity, includeTurnEnd, includeMultiTurnDelays: false, positions);
         }
         return positions;
     }
@@ -16,43 +16,76 @@ public sealed partial class GridState
     public HashSet<GridPosition> GetTelegraphedPositionsFor(Entity entity, bool includeTurnEnd)
     {
         var positions = new HashSet<GridPosition>();
-        CollectTelegraphedPositions(entity, includeTurnEnd, positions);
+        CollectTelegraphedPositions(entity, includeTurnEnd, includeMultiTurnDelays: true, positions);
         return positions;
     }
 
-    private void CollectTelegraphedPositions(Entity entity, bool includeTurnEnd, HashSet<GridPosition> positions)
+    public List<PreviewLine> GetTelegraphedLinesFor(Entity entity, bool includeTurnEnd)
+    {
+        var lines = new List<PreviewLine>();
+        if (entity == null || !IsOnBoard(entity)) return lines;
+        if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) return lines;
+        var origin = new GridSource(this, entity.Position, entity);
+        foreach (var ability in abilities.List)
+        {
+            if (!IsTelegraphed(ability, includeTurnEnd, includeMultiTurnDelays: true)) continue;
+            if (ability.Steps is { Count: > 0 })
+            {
+                var ignoredRange = new HashSet<GridPosition>();
+                var ignoredEffects = new HashSet<GridPosition>();
+                EffectResolver.CollectStepPreview(origin, ability.Steps, 0, ignoredRange, ignoredEffects, lines);
+                continue;
+            }
+            if (ability.EffectTarget is SeekTargeting seek)
+            {
+                if (seek.Pick(origin) is { } picked) lines.Add(new PreviewLine(origin.Position, picked.Position));
+                continue;
+            }
+            if (ability.EffectTarget is ShapeTargeting shape && shape.DrawsProjectileLines)
+            {
+                var resolved = shape.Resolve(origin);
+                shape.AddPreviewLines(origin, resolved, lines);
+            }
+        }
+        return lines;
+    }
+
+    private static bool IsTelegraphed(Ability ability, bool includeTurnEnd, bool includeMultiTurnDelays)
+    {
+        if (ability.IsDelayed)
+        {
+            return includeMultiTurnDelays || ability.DelayRemaining == 1;
+        }
+        if (ability.Config.Delay > 0) return false;
+        if (ability.Trigger == null || ability.Locked) return false;
+        if (ability.Trigger.On == GameEvent.TurnStart) return true;
+        return includeTurnEnd && ability.Trigger.On == GameEvent.TurnEnd;
+    }
+
+    private void CollectTelegraphedPositions(Entity entity, bool includeTurnEnd, bool includeMultiTurnDelays, HashSet<GridPosition> positions)
     {
         if (entity == null || !IsOnBoard(entity)) return;
         if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) return;
         var origin = new GridSource(this, entity.Position, entity);
         foreach (var ability in abilities.List)
         {
-            var isWindup = ability.IsWindingUp;
-            var isActiveTurnStart = ability.Trigger != null
-                && ability.Trigger.On == GameEvent.TurnStart
-                && !ability.Locked
-                && ability.Cooldown == 0;
-            var isInactiveTurnStart = includeTurnEnd
-                && ability.Trigger != null
-                && ability.Trigger.On == GameEvent.TurnStart
-                && !ability.Locked
-                && ability.Cooldown > 0;
-            var isTurnEnd = includeTurnEnd
-                && ability.Trigger != null
-                && ability.Trigger.On == GameEvent.TurnEnd
-                && !ability.Locked
-                && ability.Cooldown == 0;
-            if (!isWindup && !isActiveTurnStart && !isInactiveTurnStart && !isTurnEnd) continue;
+            if (!IsTelegraphed(ability, includeTurnEnd, includeMultiTurnDelays)) continue;
             if (ability.Steps is { Count: > 0 })
             {
                 EffectResolver.CollectStepPositions(origin, ability.Steps, 0, positions);
                 continue;
             }
-            GridSteps steps;
-            if (ability.EffectTarget != null) steps = ability.EffectTarget.Resolve(origin);
-            else if (ability.Area != null) steps = ability.Area.GetGridSteps(origin);
-            else continue;
-            foreach (var pos in steps.GetPositions()) positions.Add(pos);
+            if (ability.EffectTarget != null)
+            {
+                var cast = new EffectContext(origin, ability, null, null);
+                var steps = ability.EffectTarget.Resolve(origin);
+                EffectResolver.CollectPositions(cast, ability.EffectTarget, steps, ability.Effects, positions);
+                continue;
+            }
+            if (ability.Area != null)
+            {
+                foreach (var pos in ability.Area.GetGridSteps(origin).GetPositions()) positions.Add(pos);
+            }
         }
     }
 
@@ -252,7 +285,7 @@ public sealed partial class GridState
             ? StatusComponent.IsMoveLocked(entity)
             : StatusComponent.IsAbilityLocked(entity);
         if (locked) return false;
-        if (!ability.IsCastable || ability.Locked || ability.Cooldown != 0) return false;
+        if (!ability.IsCastable || ability.Locked) return false;
         return ability.HasTarget(new GridSource(this, entity.Position, entity));
     }
 

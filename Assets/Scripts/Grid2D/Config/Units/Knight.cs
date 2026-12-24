@@ -23,7 +23,7 @@ public static partial class NewAbilityConfigs
     {
         Id = "KnightSummon",
         DisplayName = "Shield Bash",
-        Description = "Gain Shield.",
+        Description = "Gain shield.",
         Trigger = new Trigger
         {
             On = GameEvent.Played

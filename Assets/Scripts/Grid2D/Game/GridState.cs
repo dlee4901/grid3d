@@ -5,7 +5,7 @@ public enum GameOutcome { InProgress, Draw, Victory }
 
 public sealed partial class GridState
 {
-    public const int DefaultStartingTimeMs = 600_000;
+    public const int DefaultStartingTimeMs = 90_000;
     public GridDefinition Definition { get; }
     public int StartingTimeMs { get; }
     public int Turn { get; private set; } = 1;
@@ -39,6 +39,7 @@ public sealed partial class GridState
     private readonly List<int> _moveOnly = new();
     private readonly List<int> _usedAbilityThisTurn = new();
     private readonly List<int> _summonedThisTurn = new();
+    private readonly List<(int EntityUid, string AbilityId)> _resolvedDelayAbilities = new();
     private bool _turnUsedAbility;
     private int _nextUid;
     private readonly TeamData[] _loadedTeams;
@@ -106,6 +107,69 @@ public sealed partial class GridState
         }
         SeedStartingEntities();
         ResetTurnActions();
+    }
+
+    public GridState Clone()
+    {
+        return new GridState(this);
+    }
+
+    private GridState(GridState source)
+    {
+        Definition = source.Definition;
+        StartingTimeMs = source.StartingTimeMs;
+        Turn = source.Turn;
+        ActivePlayer = source.ActivePlayer;
+        SummonsRemaining = source.SummonsRemaining;
+        MovesRemaining = source.MovesRemaining;
+        Outcome = source.Outcome;
+        Winner = source.Winner;
+        _consecutivePasses = source._consecutivePasses;
+        _turnUsedAbility = source._turnUsedAbility;
+        _nextUid = source._nextUid;
+        Triggers = new TriggerSystem(this);
+        _entities = new Entity[source._entities.Length];
+        _terrain = (TerrainType[])source._terrain.Clone();
+        _treasureMarks = (bool[])source._treasureMarks.Clone();
+        _timeMs = (int[])source._timeMs.Clone();
+        _capturePoints = (int[])source._capturePoints.Clone();
+        _captureOwners = (int[])source._captureOwners.Clone();
+        _eliminated = (bool[])source._eliminated.Clone();
+        _loadedTeams = (TeamData[])source._loadedTeams.Clone();
+        _hands = new List<string>[PlayerSlots];
+        _reserves = new List<string>[PlayerSlots];
+        _freeRefreshUsed = (bool[])source._freeRefreshUsed.Clone();
+        _maxMana = (int[])source._maxMana.Clone();
+        _currentMana = (int[])source._currentMana.Clone();
+        _mulliganDone = (bool[])source._mulliganDone.Clone();
+
+        for (var p = 1; p <= Definition.PlayerCount; p++)
+        {
+            _hands[p] = new List<string>(source._hands[p]);
+            _reserves[p] = new List<string>(source._reserves[p]);
+        }
+
+        _acted.AddRange(source._acted);
+        _moveOnly.AddRange(source._moveOnly);
+        _usedAbilityThisTurn.AddRange(source._usedAbilityThisTurn);
+        _summonedThisTurn.AddRange(source._summonedThisTurn);
+        _resolvedDelayAbilities.AddRange(source._resolvedDelayAbilities);
+        _pendingDraws.AddRange(source._pendingDraws);
+
+        for (var i = 0; i < source._pendingSpells.Count; i++)
+        {
+            var spell = source._pendingSpells[i];
+            _pendingSpells.Add(new PendingSpell(spell.Player, spell.SpellId, spell.Position, spell.Facing, spell.RemainingTurns));
+        }
+
+        foreach (var entity in source.ResolutionOrder.Entities)
+        {
+            var copy = entity.Copy();
+            copy.Uid = entity.Uid;
+            copy.SetPosition(entity.Position);
+            _entities[entity.Position.Dim1] = copy;
+            ResolutionOrder.Add(copy);
+        }
     }
     private void SeedStartingEntities()
     {
@@ -516,6 +580,12 @@ public sealed partial class GridState
         foreach (var uid in _usedAbilityThisTurn) hash.Add(uid);
         hash.Add(_summonedThisTurn.Count);
         foreach (var uid in _summonedThisTurn) hash.Add(uid);
+        hash.Add(_resolvedDelayAbilities.Count);
+        foreach (var (uid, abilityId) in _resolvedDelayAbilities)
+        {
+            hash.Add(uid);
+            hash.Add(abilityId);
+        }
         hash.Add(_turnUsedAbility);
         hash.Add(_nextUid);
         for (var player = 1; player <= Definition.PlayerCount; player++)
@@ -612,9 +682,7 @@ public sealed partial class GridState
         {
             hash.Add(ability.Id);
             hash.Add(ability.Count);
-            hash.Add(ability.Cooldown);
-            hash.Add(ability.Delay);
-            hash.Add(ability.WindupRemaining);
+            hash.Add(ability.DelayRemaining);
             hash.Add(ability.Locked);
         }
     }

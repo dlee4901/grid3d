@@ -5,7 +5,8 @@ public enum UISdfShape
 {
     RoundedRect = 0,
     Diamond = 1,
-    RoundedFrame = 2
+    RoundedFrame = 2,
+    Heart = 3
 }
 
 [RequireComponent(typeof(CanvasRenderer))]

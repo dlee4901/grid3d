@@ -68,22 +68,32 @@ public class TargetingDisplay
     {
         if (string.IsNullOrEmpty(unitId) || !IdRegistry<EntityConfig>.TryGet(unitId, out var config)) return;
         var previewEntity = state.Definition.CreateEntity(config, seat, facing);
-        previewEntity.SetPosition(target);
         if (!previewEntity.TryGetComponent<AbilityComponent>(out var abilities)) return;
         var origin = new GridSource(state, target, previewEntity);
         var rangeTiles = new HashSet<GridPosition>();
         var effectTiles = new HashSet<GridPosition>();
-        var seekLines = new List<(GridPosition From, GridPosition To)>();
+        var previewLines = new List<PreviewLine>();
         foreach (var ability in abilities.List)
         {
             var isSpellCast = config.IsSpell && !config.TargetsDeck && ability.Trigger == null;
             var isPlayedTrigger = ability.Trigger != null && ability.Trigger.On == GameEvent.Played;
+            var isDelayedTurnTrigger = ability.Config.Delay > 0
+                && ability.Trigger != null
+                && (ability.Trigger.On == GameEvent.TurnEnd || ability.Trigger.On == GameEvent.TurnStart);
+            if (ability.Config.Delay > 0)
+            {
+                if (!isSpellCast && !isPlayedTrigger && !isDelayedTurnTrigger) continue;
+                var ignoredRange = new HashSet<GridPosition>();
+                var ignoredEffects = new HashSet<GridPosition>();
+                AddTriggeredEffectTiles(ability, origin, 0, ignoredRange, ignoredEffects, previewLines);
+                continue;
+            }
             if (!isSpellCast && !isPlayedTrigger) continue;
-            AddTriggeredEffectTiles(ability, origin, 0, rangeTiles, effectTiles, seekLines);
+            AddTriggeredEffectTiles(ability, origin, 0, rangeTiles, effectTiles, previewLines);
         }
         if (rangeTiles.Count > 0) highlights.Highlight(rangeTiles, HighlightType.EffectRange);
         if (effectTiles.Count > 0) highlights.Highlight(effectTiles, HighlightType.EffectArea);
-        foreach (var (from, to) in seekLines) highlights.Line(from, to, HighlightType.EffectArea);
+        foreach (var line in previewLines) highlights.PreviewLine(line);
     }
 
     private void ShowOnMoveEffectArea(TargetingSnapshot snapshot)
@@ -100,16 +110,16 @@ public class TargetingDisplay
         var gridOrigin = new GridSource(_manager.GridState, moved.Position, moved);
         var rangeTiles = new HashSet<GridPosition>();
         var effectTiles = new HashSet<GridPosition>();
-        var seekLines = new List<(GridPosition From, GridPosition To)>();
+        var previewLines = new List<PreviewLine>();
         foreach (var ability in abilities.List)
         {
             if (ability.Trigger == null || ability.Trigger.On != GameEvent.Moved) continue;
-            if (ability.Locked || ability.Cooldown > 0) continue;
-            AddTriggeredEffectTiles(ability, gridOrigin, traversed, rangeTiles, effectTiles, seekLines);
+            if (ability.Locked) continue;
+            AddTriggeredEffectTiles(ability, gridOrigin, traversed, rangeTiles, effectTiles, previewLines);
         }
         if (rangeTiles.Count > 0) _highlights.Highlight(rangeTiles, HighlightType.EffectRange);
         if (effectTiles.Count > 0) _highlights.Highlight(effectTiles, HighlightType.EffectArea);
-        foreach (var (from, to) in seekLines) _highlights.Line(from, to, HighlightType.EffectArea);
+        foreach (var line in previewLines) _highlights.PreviewLine(line);
     }
 
     private void ShowPreviewedTreeFalls()
@@ -138,7 +148,7 @@ public class TargetingDisplay
 
     private static void AddTriggeredEffectTiles(Ability ability, GridSource origin, int distance,
                                                 HashSet<GridPosition> rangeTiles, HashSet<GridPosition> effectTiles,
-                                                List<(GridPosition From, GridPosition To)> previewLines)
+                                                List<PreviewLine> previewLines)
     {
         if (ability.Steps is { Count: > 0 })
         {
@@ -153,12 +163,12 @@ public class TargetingDisplay
                 {
                     foreach (var pos in seek.GetRangeSteps(origin).GetPositions()) rangeTiles.Add(pos);
                 }
-                if (seek.Pick(origin) is { } picked) previewLines.Add((origin.Position, picked.Position));
+                if (seek.Pick(origin) is { } picked) previewLines.Add(new PreviewLine(origin.Position, picked.Position));
             }
             var resolved = ability.EffectTarget.Resolve(origin, distance);
             if (ability.EffectTarget is ShapeTargeting shape && shape.DrawsProjectileLines)
                 shape.AddPreviewLines(origin, resolved, previewLines);
-            foreach (var pos in resolved.GetPositions()) effectTiles.Add(pos);
+            ability.CollectEffectPositions(origin, resolved, effectTiles, distance);
             return;
         }
         if (ability.Area != null)
@@ -197,12 +207,12 @@ public class TargetingDisplay
             _manager.ClearPreview();
             var rangeTiles = new HashSet<GridPosition>();
             var effectTiles = new HashSet<GridPosition>();
-            var previewLines = new List<(GridPosition From, GridPosition To)>();
+            var previewLines = new List<PreviewLine>();
             AddTriggeredEffectTiles(snapshot.Ability, snapshot.Source, 0, rangeTiles, effectTiles, previewLines);
             foreach (var pos in snapshot.Selectable.GetPositions()) effectTiles.Add(pos);
             if (rangeTiles.Count > 0) _highlights.Highlight(rangeTiles, HighlightType.EffectRange);
             if (effectTiles.Count > 0) _highlights.Highlight(effectTiles, HighlightType.EffectArea);
-            foreach (var (from, to) in previewLines) _highlights.Line(from, to, HighlightType.EffectArea);
+            foreach (var line in previewLines) _highlights.PreviewLine(line);
             return;
         }
         _highlights.Highlight(snapshot.Selectable, HighlightType.PossibleTargets);
@@ -223,7 +233,7 @@ public class TargetingDisplay
         }
         if (snapshot.TargetCount != targeting.PickCount
             || !_manager.Preview(seat => AbilityCommand.From(seat, snapshot.Ability.Id, snapshot.Source.Position, snapshot.Targets,
-                                                             snapshot.Path, autoEndTurn: _manager.AutoEndTurn)))
+                                                             snapshot.Path, autoEndTurn: false)))
         {
             _manager.ClearPreview();
             return;

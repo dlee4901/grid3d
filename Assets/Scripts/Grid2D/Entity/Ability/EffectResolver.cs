@@ -38,6 +38,25 @@ internal static class EffectResolver
         return affected;
     }
 
+    internal static void CollectPositions(
+        in EffectContext cast,
+        EffectTargeting target,
+        GridSteps steps,
+        List<AbilityEffect> effects,
+        HashSet<GridPosition> positions)
+    {
+        if (steps == null) return;
+        if (target is ShapeTargeting shape && !shape.IsAreaDamage && shape.MaxHits > 0)
+        {
+            CollectProjectilePositions(cast, shape, steps, effects, positions);
+            return;
+        }
+        for (var group = 0; group < steps.GroupCount; group++)
+        {
+            foreach (var position in steps.GetPositions(group)) positions.Add(position);
+        }
+    }
+
     internal static void CollectStepPositions(GridSource origin, IReadOnlyList<EffectStep> steps, int eventDistance, HashSet<GridPosition> positions)
     {
         var evt = eventDistance > 0 ? new TriggerEvent(GameEvent.Moved, origin.Entity, distance: eventDistance) : null;
@@ -45,16 +64,73 @@ internal static class EffectResolver
         {
             if (step.Effects != null && step.Effects.Count > 0)
             {
-                for (var g = 0; g < gridSteps.GroupCount; g++)
-                    foreach (var pos in gridSteps.GetPositions(g)) positions.Add(pos);
+                CollectPositions(stepCtx, step.Target, gridSteps, step.Effects, positions);
             }
             return true;
         });
     }
 
+    private static void CollectProjectilePositions(
+        in EffectContext cast,
+        ShapeTargeting shape,
+        GridSteps steps,
+        List<AbilityEffect> effects,
+        HashSet<GridPosition> positions)
+    {
+        var state = cast.State;
+        for (var group = 0; group < steps.GroupCount; group++)
+        {
+            var buckets = DistanceBuckets(state, steps, group);
+            var hits = 0;
+            foreach (var bucket in buckets.Values)
+            {
+                var bucketSlots = OrderBucket(state, steps, group, bucket.Occupied, bucket.Empty);
+                var stopped = false;
+                foreach (var (position, slotTarget, distance, direction) in bucketSlots)
+                {
+                    if (hits >= shape.MaxHits)
+                    {
+                        stopped = true;
+                        break;
+                    }
+                    positions.Add(position);
+                    if (slotTarget != null
+                        && AnyEffectAffects(cast, position, slotTarget, distance, direction, effects)
+                        && shape.MatchesHit(cast.Source, slotTarget))
+                    {
+                        hits++;
+                        if (hits >= shape.MaxHits)
+                        {
+                            stopped = true;
+                            break;
+                        }
+                    }
+                }
+                if (stopped) break;
+            }
+        }
+    }
+
+    private static bool AnyEffectAffects(
+        in EffectContext cast,
+        GridPosition position,
+        Entity target,
+        int distance,
+        GridDirection? direction,
+        List<AbilityEffect> effects)
+    {
+        if (effects == null || effects.Count == 0) return true;
+        var ctx = cast.At(position, target, distance, direction);
+        for (var i = 0; i < effects.Count; i++)
+        {
+            if (effects[i].Affects(ctx)) return true;
+        }
+        return false;
+    }
+
     internal static void CollectStepPreview(GridSource origin, IReadOnlyList<EffectStep> steps, int eventDistance,
                                             HashSet<GridPosition> rangeTiles, HashSet<GridPosition> effectTiles,
-                                            List<(GridPosition From, GridPosition To)> previewLines)
+                                            List<PreviewLine> previewLines)
     {
         var evt = eventDistance > 0 ? new TriggerEvent(GameEvent.Moved, origin.Entity, distance: eventDistance) : null;
         WalkSteps(new EffectContext(origin, null, null, evt), steps, (step, stepCtx, gridSteps) =>
@@ -65,7 +141,7 @@ internal static class EffectResolver
                 {
                     foreach (var pos in seek.GetRangeSteps(stepCtx.Origin).GetPositions()) rangeTiles.Add(pos);
                 }
-                if (seek.Pick(stepCtx.Origin) is { } picked) previewLines.Add((stepCtx.Origin.Position, picked.Position));
+                if (seek.Pick(stepCtx.Origin) is { } picked) previewLines.Add(new PreviewLine(stepCtx.Origin.Position, picked.Position));
             }
             else if (step.Target is ShapeTargeting shape && shape.DrawsProjectileLines)
             {
@@ -73,7 +149,7 @@ internal static class EffectResolver
             }
             if (step.Effects != null && step.Effects.Count > 0)
             {
-                foreach (var pos in gridSteps.GetPositions()) effectTiles.Add(pos);
+                CollectPositions(stepCtx, step.Target, gridSteps, step.Effects, effectTiles);
             }
             return true;
         });

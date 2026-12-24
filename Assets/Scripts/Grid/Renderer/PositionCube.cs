@@ -29,6 +29,7 @@ public class PositionCube : LoggableBehaviour
     private static readonly int SideColorId = Shader.PropertyToID("_SideColor");
     private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
     private static readonly int EdgeEmissionId = Shader.PropertyToID("_EdgeEmission");
+    private static readonly int BracketColorId = Shader.PropertyToID("_BracketColor");
     private static readonly int[] FaceEmissionIds =
     {
         Shader.PropertyToID("_TopEmission"),
@@ -83,7 +84,6 @@ public class PositionCube : LoggableBehaviour
         if (_danger == danger && _dangerFocused == focused) return;
         _danger = danger;
         _dangerFocused = focused;
-        ApplyFaceColors();
         ApplyFaces();
     }
 
@@ -117,29 +117,25 @@ public class PositionCube : LoggableBehaviour
 
     private void ApplyFaceColors()
     {
-        var inDanger = _danger || _dangerFocused;
         if (_terrain == TerrainType.Chasm)
         {
-            _face.SetColor(TopColorId, inDanger ? _palette.TileFace : Color.black);
+            _face.SetColor(TopColorId, Color.black);
             _face.SetColor(SideColorId, Color.black);
             return;
         }
         var captureFace = _captureColor ?? _palette.CaptureFace;
         var topColor = _palette.TileFace;
-        if (!inDanger)
+        if (_terrain == TerrainType.Water)
         {
-            if (_terrain == TerrainType.Water)
-            {
-                topColor = _palette.WaterFace;
-            }
-            else if (_terrain == TerrainType.Capture)
-            {
-                topColor = captureFace;
-            }
-            else if (_spawnSquare)
-            {
-                topColor = _palette.CaptureFace;
-            }
+            topColor = _palette.WaterFace;
+        }
+        else if (_terrain == TerrainType.Capture)
+        {
+            topColor = captureFace;
+        }
+        else if (_spawnSquare)
+        {
+            topColor = _palette.CaptureFace;
         }
         var sideColor = _palette.TileFace;
         if (_terrain == TerrainType.Water)
@@ -156,17 +152,18 @@ public class PositionCube : LoggableBehaviour
 
     private void ApplyFaces()
     {
-        var top = _topEmission;
+        var bracketColor = Color.clear;
         if (_dangerFocused)
         {
-            top += _palette.DangerSelectedFace;
+            bracketColor = _palette.DangerSelectedFace;
         }
         else if (_danger)
         {
-            top += _palette.DangerFace;
+            bracketColor = _palette.DangerFace;
         }
-        _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Top], top);
+        _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Top], _topEmission);
         _overlay.SetColor(FaceEmissionIds[(int)CubeFace.Side], _sideEmission);
+        _overlay.SetColor(BracketColorId, bracketColor);
     }
 
     private void Apply()

@@ -10,6 +10,12 @@ Shader "Grid3D/Cube Edge Outline"
         [HDR] _TopEmission("Face Emission - Top", Color) = (0, 0, 0, 0)
         [HDR] _SideEmission("Face Emission - Sides", Color) = (0, 0, 0, 0)
         [HDR] _BottomEmission("Face Emission - Bottom", Color) = (0, 0, 0, 0)
+        [HDR] _BracketColor("Corner Bracket Color", Color) = (0, 0, 0, 0)
+        _BracketOutlineColor("Corner Bracket Outline Color", Color) = (1, 1, 1, 1)
+        _BracketOutlineWidth("Corner Bracket Outline Width (world units)", Float) = 0.015
+        _BracketInset("Corner Bracket Inset (world units)", Float) = 0.09
+        _BracketThickness("Corner Bracket Thickness (world units)", Float) = 0.045
+        _BracketLength("Corner Bracket Arm Length (world units)", Float) = 0.22
     }
 
     SubShader
@@ -49,6 +55,12 @@ Shader "Grid3D/Cube Edge Outline"
                 float4 _TopEmission;
                 float4 _SideEmission;
                 float4 _BottomEmission;
+                float4 _BracketColor;
+                float4 _BracketOutlineColor;
+                float _BracketOutlineWidth;
+                float _BracketInset;
+                float _BracketThickness;
+                float _BracketLength;
             CBUFFER_END
 
             struct Attributes
@@ -83,6 +95,12 @@ Shader "Grid3D/Cube Edge Outline"
                 return output;
             }
 
+            float sdBox2D(float2 p, float2 b)
+            {
+                float2 q = abs(p) - b;
+                return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -108,6 +126,23 @@ Shader "Grid3D/Cube Edge Outline"
                 float3 edgeLine = lerp(_OutlineColor.rgb * _OutlineColor.a, float3(0, 0, 0), lit) + emission;
                 float coverage = outline * max(_OutlineColor.a, lit);
                 half3 rgb = edgeLine * outline + faceEmission * (1.0 - outline);
+
+                float halfBracketT = _BracketThickness * 0.5;
+                float halfBracketL = _BracketLength * 0.5;
+                float2 corner = float2(distances.x, distances.z) - _BracketInset;
+                float bracketDist = min(
+                    sdBox2D(corner - float2(halfBracketT, halfBracketL), float2(halfBracketT, halfBracketL)),
+                    sdBox2D(corner - float2(halfBracketL, halfBracketT), float2(halfBracketL, halfBracketT)));
+                float bracketAA = max(fwidth(bracketDist) * _Smoothing, 1e-5);
+                float bracketMask = (1.0 - smoothstep(-bracketAA, bracketAA, bracketDist)) * isTop * (1.0 - outline);
+                float bracketOuterMask = (1.0 - smoothstep(-bracketAA, bracketAA, bracketDist - _BracketOutlineWidth)) * isTop * (1.0 - outline);
+                float bracketLit = saturate(max(_BracketColor.r, max(_BracketColor.g, _BracketColor.b)));
+                float bracketHasColor = saturate(_BracketColor.a) * step(0.001, bracketLit);
+                float bracketOutlineCoverage = saturate(bracketOuterMask - bracketMask) * _BracketOutlineColor.a * bracketHasColor;
+                float bracketFillCoverage = bracketMask * bracketHasColor;
+                coverage = max(coverage, max(bracketOutlineCoverage, bracketFillCoverage));
+                rgb = rgb * (1.0 - bracketOutlineCoverage) + _BracketOutlineColor.rgb * bracketOutlineCoverage;
+                rgb = rgb * (1.0 - bracketFillCoverage) + _BracketColor.rgb * bracketFillCoverage;
 
                 return half4(rgb, coverage);
             }

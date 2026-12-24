@@ -397,7 +397,7 @@ public class EntityView : StateView
     private void RenderAbility(SquarePortrait portrait, Entity holder, Ability shown, bool castable)
     {
         if (shown.HasCounter) portrait.SetCount(shown.CounterFor(holder));
-        portrait.SetCooldown(shown.Cooldown > 0 ? shown.Cooldown : null);
+        portrait.SetCooldown(shown.IsDelayed ? shown.DelayRemaining : null);
         var disabledTint = UIPalette.Active != null ? UIPalette.Active.DisabledTint : new Color(1f, 1f, 1f, 128f / 255f);
         portrait.SetImageColor(castable || !shown.IsCastable ? Color.white : disabledTint);
     }

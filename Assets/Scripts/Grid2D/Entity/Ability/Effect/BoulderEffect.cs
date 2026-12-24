@@ -24,22 +24,33 @@ public sealed class BoulderEffect : AbilityEffect
 
     public BoulderEffect() => Relation = Occupant.Any;
 
-    public void CollectPreview(GridSource origin, HashSet<GridPosition> tiles, List<(GridPosition From, GridPosition To)> previewLines = null)
+    public void CollectPreview(GridSource origin, HashSet<GridPosition> tiles, List<PreviewLine> previewLines = null)
     {
         if (origin.Entity == null) return;
         var (dx, dy) = GridUtil.OffsetOf(origin.Entity.Facing);
         var state = origin.Grid;
-        GridPosition? last = null;
+        GridPosition? stop = null;
+        GridPosition? maxEnd = null;
+        var blocked = false;
         for (var i = 1; i <= Range; i++)
         {
             var next = new GridPosition(state, (origin.Position.Dim2.x + dx * i, origin.Position.Dim2.y + dy * i));
             if (!next.IsValid()) break;
+            maxEnd = next;
+            if (blocked) continue;
             tiles.Add(next);
-            last = next;
-            if (state.TryGetEntity(next, out var hit) && hit.Uid != origin.Entity.Uid) break;
-            if (state.IsChasm(next)) break;
+            stop = next;
+            if ((state.TryGetEntity(next, out var hit) && hit.Uid != origin.Entity.Uid) || state.IsChasm(next))
+            {
+                blocked = true;
+            }
         }
-        if (last.HasValue && previewLines != null) previewLines.Add((origin.Position, last.Value));
+        if (previewLines == null) return;
+        if (stop.HasValue) previewLines.Add(new PreviewLine(origin.Position, stop.Value, blocked: false));
+        if (stop.HasValue && maxEnd.HasValue && !maxEnd.Value.Equals(stop.Value))
+        {
+            previewLines.Add(new PreviewLine(stop.Value, maxEnd.Value, blocked: true));
+        }
     }
 
     internal override void Apply(in EffectContext ctx)

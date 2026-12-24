@@ -24,7 +24,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "Move0",
         DisplayName = "Immobile",
-        Cooldown = 0,
         Description = "Cannot move.",
         Effects = new List<AbilityEffect>
         {
@@ -53,7 +52,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveOrthogonal1",
         DisplayName = "Step",
-        Cooldown = 0,
         Description = "Move 1 square.",
         Effects = new List<AbilityEffect>
         {
@@ -66,7 +64,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveOrthogonal2",
         DisplayName = "March",
-        Cooldown = 0,
         Description = "Move up to 2 orthogonal steps.",
         Effects = new List<AbilityEffect>
         {
@@ -79,7 +76,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveOrthogonal3",
         DisplayName = "Run",
-        Cooldown = 0,
         Description = "Move up to 3 orthogonal steps.",
         Effects = new List<AbilityEffect>
         {
@@ -92,7 +88,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveNimbleOrthogonal3",
         DisplayName = "Nimble Walk",
-        Cooldown = 0,
         Description = "Move up to 3 orthogonal steps, passing through allies and enemies.",
         Effects = new List<AbilityEffect>
         {
@@ -105,7 +100,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveOrthogonal4",
         DisplayName = "Sprint",
-        Cooldown = 0,
         Description = "Move up to 4 orthogonal steps.",
         Effects = new List<AbilityEffect>
         {
@@ -118,7 +112,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveAll3",
         DisplayName = "Run",
-        Cooldown = 0,
         Description = "Move up to 3 steps in any direction.",
         Effects = new List<AbilityEffect>
         {
@@ -131,7 +124,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveAll4",
         DisplayName = "Sprint",
-        Cooldown = 0,
         Description = "Move up to 4 steps in any direction.",
         Effects = new List<AbilityEffect>
         {
@@ -144,7 +136,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveFlyOrthogonal2",
         DisplayName = "Fly",
-        Cooldown = 0,
         Description = "Fly up to 2 orthogonal steps, moving through entities and ignoring terrain while moving.",
         Effects = new List<AbilityEffect>
         {
@@ -160,7 +151,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveFlyOrthogonal3",
         DisplayName = "Fly",
-        Cooldown = 0,
         Description = "Fly up to 3 orthogonal steps, moving through entities and ignoring terrain while moving.",
         Effects = new List<AbilityEffect>
         {
@@ -176,7 +166,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveOrthogonalUnlimited",
         DisplayName = "Slide",
-        Cooldown = 0,
         Description = "Move any distance in a straight orthogonal line.",
         Effects = new List<AbilityEffect>
         {
@@ -189,7 +178,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveTeleportOrthogonal3",
         DisplayName = "Blink",
-        Cooldown = 0,
         Description = "Teleport up to 3 orthogonal steps.",
         Effects = new List<AbilityEffect>
         {
@@ -205,7 +193,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveLinearPhaseOrthogonal3",
         DisplayName = "Dash",
-        Cooldown = 0,
         Description = "Move up to 3 orthogonal steps in a straight line, passing through entities.",
         Effects = new List<AbilityEffect>
         {
@@ -218,7 +205,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveLinear2",
         DisplayName = "Stride",
-        Cooldown = 0,
         Description = "Move up to 2 squares in a straight line.",
         Effects = new List<AbilityEffect>
         {
@@ -231,7 +217,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveDiagonal2",
         DisplayName = "Glide",
-        Cooldown = 0,
         Description = "Move up to 2 squares diagonally without changing facing.",
         Effects = new List<AbilityEffect>
         {
@@ -244,7 +229,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "MoveTeleportAll2",
         DisplayName = "Phase Step",
-        Cooldown = 0,
         Description = "Teleport up to 2 steps in any direction.",
         Effects = new List<AbilityEffect>
         {
@@ -395,7 +379,8 @@ public static partial class NewStatusConfigs
         Description = "Cannot use abilities this turn (delays do not tick down).",
         Counter = StatusCounter.None,
         Polarity = StatusPolarity.Debuff,
-        PreventsAbility = true
+        PreventsAbility = true,
+        ExpireAtTurnEnd = true
     };
 
     public static readonly StatusConfig Stun = new()
@@ -405,7 +390,8 @@ public static partial class NewStatusConfigs
         Description = "Cannot move or use abilities this turn (delays do not tick down).",
         Counter = StatusCounter.None,
         Polarity = StatusPolarity.Debuff,
-        PreventsAct = true
+        PreventsAct = true,
+        ExpireAtTurnEnd = true
     };
 
     public static readonly StatusConfig Root = new()
@@ -415,7 +401,8 @@ public static partial class NewStatusConfigs
         Description = "Cannot move this turn.",
         Counter = StatusCounter.None,
         Polarity = StatusPolarity.Debuff,
-        PreventsMove = true
+        PreventsMove = true,
+        ExpireAtTurnEnd = true
     };
 
     public static readonly StatusConfig Burn = new()
@@ -600,7 +587,7 @@ public static partial class NewTerrainConfigs
             {
                 TriggerLabel = "Enter",
                 TriggerDescription = "Triggers when an entity enters this square.",
-                Description = "Kills entities on square."
+                Description = "Entities moved onto this square die."
             },
             new TerrainAbility
             {

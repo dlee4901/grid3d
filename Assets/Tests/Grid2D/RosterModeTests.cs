@@ -179,16 +179,16 @@ public class RosterModeTests
     }
 
     [Test]
-    public void WindupAbility_TelegraphsWhileCountingDown_ThenTriggers()
+    public void DelayAbility_TelegraphsWhileCountingDown_ThenTriggers()
     {
-        if (!IdRegistry<AbilityConfig>.TryGet("TestWindupBeam", out _))
+        if (!IdRegistry<AbilityConfig>.TryGet("TestDelayBeam", out _))
         {
             IdRegistry<AbilityConfig>.Register(new AbilityConfig
             {
-                Id = "TestWindupBeam",
-                DisplayName = "Test Windup Beam",
+                Id = "TestDelayBeam",
+                DisplayName = "Test Delay Beam",
                 Description = "Deals {Damage} damage in a line ahead.",
-                Windup = 1,
+                Delay = 1,
                 Trigger = new Trigger
                 {
                     On = GameEvent.TurnEnd
@@ -221,29 +221,29 @@ public class RosterModeTests
                 }
             });
         }
-        if (!IdRegistry<EntityConfig>.TryGet("TestWindupCaster", out _))
+        if (!IdRegistry<EntityConfig>.TryGet("TestDelayCaster", out _))
         {
             IdRegistry<EntityConfig>.Register(new EntityConfig
             {
-                Id = "TestWindupCaster",
-                DisplayName = "Test Windup Caster",
+                Id = "TestDelayCaster",
+                DisplayName = "Test Delay Caster",
                 Cost = 3,
                 Health = 3,
                 Abilities = new List<string>
                 {
                     "MoveOrthogonal3",
-                    "TestWindupBeam"
+                    "TestDelayBeam"
                 }
             });
         }
-        var executor = StartRosterMatch(new[] { "TestWindupCaster", "Knight" }, new[] { "Paladin", "Rogue" });
+        var executor = StartRosterMatch(new[] { "TestDelayCaster", "Knight" }, new[] { "Paladin", "Rogue" });
 
-        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "TestWindupCaster", 18, GridDirectionFacing.North)));
+        Assert.IsTrue(executor.Apply(new SummonUnitCommand(1, "TestDelayCaster", 18, GridDirectionFacing.North)));
         var caster = executor.State.GetEntity(18);
         caster.TryGetComponent<AbilityComponent>(out var abilities);
-        var beam = abilities.Dictionary["TestWindupBeam"];
-        Assert.IsTrue(beam.IsWindingUp);
-        Assert.AreEqual(1, beam.WindupRemaining);
+        var beam = abilities.Dictionary["TestDelayBeam"];
+        Assert.IsTrue(beam.IsDelayed);
+        Assert.AreEqual(1, beam.DelayRemaining);
 
         var telegraphed = executor.State.GetTelegraphedPositions(includeTurnEnd: false);
         Assert.IsTrue(telegraphed.Contains(new GridPosition(executor.State, 26)));
@@ -256,7 +256,7 @@ public class RosterModeTests
         var paladin = executor.State.GetEntity(34);
         paladin.TryGetComponent<HealthComponent>(out var health);
         Assert.AreEqual(3, health.Current);
-        Assert.IsFalse(beam.IsWindingUp);
+        Assert.IsFalse(beam.IsDelayed);
     }
 
     [Test]

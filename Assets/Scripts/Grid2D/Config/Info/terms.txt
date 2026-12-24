@@ -1,6 +1,7 @@
 SPREAD <filters> - propogate effect to orthogonally adjacent squares that match filters
 KILL - set entity health to 0
 REVIVE - on death, summon a new copy of this entity
+LEAD - "Move entity to front of priority list."
 
 
 ###################

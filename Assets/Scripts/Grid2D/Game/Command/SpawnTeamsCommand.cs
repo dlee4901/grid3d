@@ -10,7 +10,6 @@ public sealed class SpawnTeamsCommand : Command
     internal override bool ApplyTo(GridState state)
     {
         state.SpawnTeams(_spawnPlaced);
-        state.ResolveForcedPasses();
         return true;
     }
 }

@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a7c91e45b2d4f8ab6c1d0e29f4a7b53, type: 3}
   m_Name: GridPalette
   m_EditorClassIdentifier: Assembly-CSharp::GridPalette
-  _shared: {fileID: 11400000, guid: 4f8a2d93e1c64b7582a9d0e3c7f1b564, type: 2}
+  _global: {fileID: 11400000, guid: 4f8a2d93e1c64b7582a9d0e3c7f1b564, type: 2}
   _tileFace: {r: 0.627451, g: 0.627451, b: 0.627451, a: 1}
   _tileEdge: {r: 0.2509804, g: 0.2509804, b: 0.2509804, a: 1}
   _captureFace: {r: 0.627451, g: 0.627451, b: 0.4392157, a: 1}
-  _dangerFace: {r: 0.35, g: 0.05, b: 0.025, a: 1}
-  _dangerSelectedFace: {r: 1.1, g: 0.15, b: 0.075, a: 1}
+  _dangerFace: {r: 0.9, g: 0.16, b: 0.12, a: 1}
+  _dangerSelectedFace: {r: 2.2, g: 0.28, b: 0.12, a: 1}
   _positionSelected:
     Color: {r: 2.9960787, g: 2.9960787, b: 2.9960787, a: 1}
   _selectable:

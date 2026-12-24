@@ -25,7 +25,7 @@ public static partial class NewAbilityConfigs
         Id = "GraveyardSummon",
         DisplayName = "Rise",
         Description = "Set health to 0.",
-        Windup = 2,
+        Delay = 2,
         Trigger = new Trigger
         {
             On = GameEvent.Summoned

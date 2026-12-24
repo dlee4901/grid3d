@@ -15,11 +15,4 @@ public class CastabilityTests
         var state = TestGame.Start(TestContent.Locked, TestContent.Cheap).State;
         Assert.IsFalse(state.CanCast(state.GetEntity(TestGame.Player1Position), TestGame.FirstAbilityAt(state, TestGame.Player1Position), 1));
     }
-
-    [Test]
-    public void AbilityInWarmup_IsNotCastable()
-    {
-        var state = TestGame.Start(TestContent.Cheap, TestContent.WarmingUp).State;
-        Assert.IsFalse(state.CanCast(state.GetEntity(TestGame.Player2Position), TestGame.FirstAbilityAt(state, TestGame.Player2Position), 2));
-    }
 }

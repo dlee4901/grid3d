@@ -31,10 +31,11 @@ public partial class EntityRenderer : LoggableBehaviour
         public float Height;
         public GridPosition Cell;
         public bool PreviewOnly;
-        public bool PreviewMoved;
-        public List<GridPosition> PreviewPath;
+        public bool PreviewSnapped;
+        public GridPosition PrePreviewCell;
+        public Vector3 PrePreviewPosition;
+        public Quaternion PrePreviewRotation;
         public readonly Queue<Waypoint> Waypoints = new();
-        public float MoveStartTime;
         public bool Flying;
         public bool Passing;
         public FlightPhase Flight;
@@ -45,7 +46,6 @@ public partial class EntityRenderer : LoggableBehaviour
         public EntityModel.HitDirection ForcedHitDirection;
         public Quaternion? CastFacing;
         public float CastFacingUntil;
-        public Quaternion? Aim;
         public float TurnVelocity;
         public Vector3 Guide;
         public Vector3 MoveVelocity;
@@ -64,12 +64,11 @@ public partial class EntityRenderer : LoggableBehaviour
     [SerializeField] private float _referenceDistance = 10f;
     [SerializeField] private float _minScale = 0.6f;
     [SerializeField] private bool _showHealthCounters = true;
-    [SerializeField] private bool _useHealthPips = true;
+    [SerializeField] private bool _useHealthPips;
     [SerializeField] private float _pulseStrength = 0.35f;
     [SerializeField] private float _pulseFrequency = 1f;
     [SerializeField] private float _secondsPerCell = 0.1f;
     [SerializeField] private float _moveSmoothTime = 0.08f;
-    [SerializeField] private float _previewMoveDelay = 1f;
     [SerializeField] private float _flyHeight = 1.5f;
     [SerializeField] private float _flyAscentSeconds = 0.3f;
     [SerializeField] private float _flyDescentSeconds = 0.3f;
@@ -118,13 +117,10 @@ public partial class EntityRenderer : LoggableBehaviour
     private Camera _camera;
     private int _hiddenUid = -1;
     private bool _previewMode;
-    private bool _showTriggerCooldowns;
     private int _dropsQueued;
     private string _viewsMapId;
     private string _landedMapId;
-    private GameObject _destinationShadow;
-    private string _destinationShadowEntityId;
-    private Material _shadowMaterial;
+    private bool _stateChanged;
 
     private const float SettleDistance = 0.01f;
 
@@ -158,20 +154,6 @@ public partial class EntityRenderer : LoggableBehaviour
         foreach (var view in _views.Values) view.Counter.SetUsePips(_useHealthPips);
     }
 
-    public bool ShowTriggerCooldowns
-    {
-        get => _showTriggerCooldowns;
-        set
-        {
-            if (_showTriggerCooldowns == value) return;
-            _showTriggerCooldowns = value;
-            foreach (var view in _views.Values)
-            {
-                view.Counter.SetTurnStartCooldown(_showTriggerCooldowns ? EntityOverlayRenderer.TriggerCooldown(view.Entity) : null);
-                ApplyCounterVisibility(view);
-            }
-        }
-    }
 
     public bool PreviewMode
     {
@@ -223,10 +205,16 @@ public partial class EntityRenderer : LoggableBehaviour
             _minScale);
         _castVfx = new EntityCastVfxPlayer(_gridManager, _gridRenderer, transform);
         RefreshEntities();
+        _gridManager.StateChanged += OnStateChanged;
         _gridManager.DisplayChanged += RefreshEntities;
         _gridManager.Restarted += ClearViews;
         _gridManager.CommandApplied += OnCommandApplied;
         RenderPipelineManager.beginCameraRendering += ProjectCounters;
+    }
+
+    private void OnStateChanged()
+    {
+        _stateChanged = true;
     }
 
     private void OnDestroy()
@@ -234,14 +222,13 @@ public partial class EntityRenderer : LoggableBehaviour
         RenderPipelineManager.beginCameraRendering -= ProjectCounters;
         if (_gridManager != null)
         {
+            _gridManager.StateChanged -= OnStateChanged;
             _gridManager.DisplayChanged -= RefreshEntities;
             _gridManager.Restarted -= ClearViews;
             _gridManager.CommandApplied -= OnCommandApplied;
         }
         ClearDying();
         _castVfx?.ClearActiveVfx();
-        ClearDestinationShadow();
-        if (_shadowMaterial != null) Destroy(_shadowMaterial);
         _overlay?.Dispose();
     }
 
@@ -276,7 +263,6 @@ public partial class EntityRenderer : LoggableBehaviour
     {
         var step = Time.deltaTime / _secondsPerCell;
         var flyStep = Time.deltaTime / _flySecondsPerCell;
-        var caster = PreviewCaster();
         foreach (var view in _views.Values)
         {
             if (view.DropHeight > 0f)
@@ -293,7 +279,7 @@ public partial class EntityRenderer : LoggableBehaviour
             }
             if (view.Visual != null)
             {
-                var pose = PoseOf(view, caster);
+                var pose = PoseOf(view);
                 var phaseSeconds = FlightPhaseSeconds(pose);
                 view.Visual.SetPose(pose, _secondsPerCell, phaseSeconds);
             }
@@ -306,51 +292,11 @@ public partial class EntityRenderer : LoggableBehaviour
                 view.CastFacing = null;
             }
             Turn(view);
-            _overlay.SyncMarkers(view.Markers, view.Entity, view.Model.transform, view.Guide, view.PreviewMoved);
+            _overlay.SyncMarkers(view.Markers, view.Entity, view.Model.transform, view.Guide);
         }
         UpdateChasmFalls(step);
         UpdateTreeFalls();
         CleanupDying();
-    }
-
-    private bool IsPureMovePreview()
-    {
-        if (_gridManager.PreviewCommand is not AbilityCommand cast) return false;
-        if (!IdRegistry<AbilityConfig>.TryGet(cast.AbilityId, out var config)) return false;
-        return config.IsPureMove;
-    }
-
-    private bool IsShadowedPreviewCaster(int uid, out GridPosition realPosition)
-    {
-        realPosition = default;
-        if (!_gridManager.IsPreviewing) return false;
-        if (IsPureMovePreview()) return false;
-        if (_gridManager.PreviewCommand is not AbilityCommand cast) return false;
-        var realCaster = _gridManager.GridState.GetEntity(cast.SourcePosition);
-        if (realCaster == null || realCaster.Uid != uid) return false;
-        realPosition = realCaster.Position;
-        return true;
-    }
-
-    private (int Uid, EntityModel.Pose Pose) PreviewCaster()
-    {
-        if (_gridManager.Player?.State is not AbilityPreviewState) return (-1, EntityModel.Pose.Idle);
-        if (_gridManager.PreviewCommand is not AbilityCommand cast) return (-1, EntityModel.Pose.Idle);
-        var caster = _gridManager.GridState.GetEntity(cast.SourcePosition);
-        if (caster == null) return (-1, EntityModel.Pose.Idle);
-        return (caster.Uid, PreviewPose(caster.Uid));
-    }
-
-    private EntityModel.Pose PreviewPose(int casterUid)
-    {
-        if (!IsPureMovePreview()) return EntityModel.Pose.Casting;
-        var moves = Displayed.Moves;
-        for (var i = 0; i < moves.Count; i++)
-        {
-            var move = moves[i];
-            if (move.Uid == casterUid && !move.Forced) return EntityModel.Pose.Moving;
-        }
-        return EntityModel.Pose.Casting;
     }
 
     private float Pulse() => _pulseStrength * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * _pulseFrequency * 2f * Mathf.PI));
@@ -359,6 +305,7 @@ public partial class EntityRenderer : LoggableBehaviour
     {
         _hiddenUid = -1;
         _dropsQueued = 0;
+        _stateChanged = false;
         _landed.Clear();
         _landedMapId = _viewsMapId;
         foreach (var view in _views.Values)
@@ -374,35 +321,50 @@ public partial class EntityRenderer : LoggableBehaviour
         _views.Clear();
         ClearDying();
         _castVfx?.ClearActiveVfx();
-        ClearDestinationShadow();
     }
 
     public void RefreshEntities()
     {
+        var stateChanged = _stateChanged;
+        _stateChanged = false;
         _shownUids.Clear();
-        _castVfx.UpdateAim(PreviewPose);
-        Entity shadowEntity = null;
         foreach (var entity in Displayed.ResolutionOrder.Entities)
         {
             var position = entity.Position;
-            var renderCell = position;
-            if (IsShadowedPreviewCaster(entity.Uid, out var realPosition) && !realPosition.Equals(position))
-            {
-                renderCell = realPosition;
-                shadowEntity = entity;
-            }
             if (_views.TryGetValue(entity.Uid, out var view) && view.EntityId != entity.Id)
             {
                 DestroyView(entity.Uid, view);
                 view = null;
             }
             if (view == null && !TryCreateView(entity, out view)) continue;
-            if (!_gridManager.IsPreviewing) view.PreviewOnly = false;
             view.Entity = entity;
             view.Shown = entity.Uid != _hiddenUid;
             view.Model.SetActive(view.Shown && view.DropHeight <= 0f);
-            view.Aim = entity.Uid == _castVfx.AimUid ? _castVfx.AimRotation : null;
-            MoveTo(view, renderCell);
+            if (_gridManager.IsPreviewing)
+            {
+                if (!view.PreviewOnly && !view.PreviewSnapped)
+                {
+                    CapturePrePreview(view, entity.Uid);
+                }
+                SnapTo(view, position, RotationOf(entity.Facing));
+            }
+            else
+            {
+                view.PreviewOnly = false;
+                if (view.PreviewSnapped)
+                {
+                    view.PreviewSnapped = false;
+                    if (stateChanged)
+                    {
+                        RestorePrePreview(view);
+                    }
+                    else
+                    {
+                        SnapTo(view, position, RotationOf(entity.Facing));
+                    }
+                }
+                MoveTo(view, position);
+            }
             if (entity.TryGetComponent<HealthComponent>(out var health))
             {
                 if (!_gridManager.IsPreviewing)
@@ -418,7 +380,7 @@ public partial class EntityRenderer : LoggableBehaviour
                 view.Counter.SetPrevious(RealHealth(entity.Uid, health.Current));
                 view.Counter.SetDead(false);
                 view.Counter.SetStatuses(entity);
-                view.Counter.SetTurnStartCooldown(_showTriggerCooldowns ? EntityOverlayRenderer.TriggerCooldown(entity) : null);
+                view.Counter.SetDelay(EntityOverlayRenderer.ActiveDelay(entity));
             }
             ApplyCounterVisibility(view);
             UpdateMarkers(view);
@@ -444,12 +406,28 @@ public partial class EntityRenderer : LoggableBehaviour
             if (_gridManager.IsPreviewing)
             {
                 var real = _gridManager.GridState.GetEntityByUid(uid);
-                view.Shown = real != null;
-                view.Model.SetActive(view.Shown);
+                if (real != null)
+                {
+                    if (!view.PreviewSnapped)
+                    {
+                        CapturePrePreview(view, uid);
+                    }
+                    view.Entity = real;
+                }
+                view.Model.SetActive(false);
+                EntityOverlayRenderer.HideMarkers(view.Markers);
+                var occupied = real != null && Displayed.GetEntity(real.Position) != null;
+                view.Shown = real != null && !occupied;
                 if (view.Shown) ShowDeath(view, real);
                 ApplyCounterVisibility(view);
                 continue;
             }
+            if (view.PreviewSnapped)
+            {
+                view.PreviewSnapped = false;
+                RestorePrePreview(view);
+            }
+            view.Model.SetActive(true);
             Destroy(view.Counter.gameObject);
             EntityOverlayRenderer.DestroyMarkers(view.Markers);
             _views.Remove(uid);
@@ -459,7 +437,6 @@ public partial class EntityRenderer : LoggableBehaviour
             if (deathSeconds > 0f) _dying.Add((view.Model, Time.time + deathSeconds + _deathHoldSeconds));
             else Destroy(view.Model);
         }
-        UpdateDestinationShadow(shadowEntity);
     }
 
     private void ApplyCounterVisibility(EntityView view)
@@ -469,8 +446,7 @@ public partial class EntityRenderer : LoggableBehaviour
             view.Entity,
             _previewMode,
             view.Shown,
-            _showHealthCounters,
-            _showTriggerCooldowns);
+            _showHealthCounters);
     }
 
     private void UpdateMarkers(EntityView view)
@@ -483,80 +459,7 @@ public partial class EntityRenderer : LoggableBehaviour
             view.Guide,
             _previewMode,
             view.Shown,
-            view.DropHeight,
-            view.PreviewMoved);
-    }
-
-    private void UpdateDestinationShadow(Entity projected)
-    {
-        if (projected == null)
-        {
-            if (_destinationShadow != null) _destinationShadow.SetActive(false);
-            return;
-        }
-        if (_destinationShadow == null || _destinationShadowEntityId != projected.Id)
-        {
-            ClearDestinationShadow();
-            _destinationShadow = CreateDestinationShadow(projected.Id);
-            _destinationShadowEntityId = _destinationShadow != null ? projected.Id : null;
-        }
-        if (_destinationShadow == null) return;
-        var shadowTransform = _destinationShadow.transform;
-        shadowTransform.position = CellPosition(projected.Position, projected);
-        shadowTransform.rotation = RotationOf(projected.Facing);
-        _destinationShadow.SetActive(true);
-    }
-
-    private GameObject CreateDestinationShadow(string entityId)
-    {
-        if (!IdRegistry<EntityAssets>.TryGet(entityId, out var assets) || assets.Model3D == null) return null;
-        var shadow = Instantiate(assets.Model3D, transform);
-        shadow.name = $"{entityId}_PreviewShadow";
-        if (shadow.TryGetComponent<EntityModel>(out var entityModel)) Destroy(entityModel);
-        var material = GetOrCreateShadowMaterial();
-        var renderers = shadow.GetComponentsInChildren<Renderer>(true);
-        for (var i = 0; i < renderers.Length; i++)
-        {
-            var renderer = renderers[i];
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            if (material == null) continue;
-            var slots = renderer.sharedMaterials.Length;
-            var materials = new Material[slots];
-            for (var j = 0; j < slots; j++) materials[j] = material;
-            renderer.sharedMaterials = materials;
-        }
-        return shadow;
-    }
-
-    private Material GetOrCreateShadowMaterial()
-    {
-        if (_shadowMaterial != null) return _shadowMaterial;
-        var shader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null) shader = Shader.Find("Sprites/Default");
-        if (shader == null) return null;
-        var material = new Material(shader);
-        material.name = "PreviewDestinationShadow";
-        material.SetFloat("_Surface", 1f);
-        material.SetFloat("_Blend", 0f);
-        material.SetFloat("_ZWrite", 0f);
-        material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-        material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        material.renderQueue = (int)RenderQueue.Transparent;
-        var color = (Color)_gridRenderer.Palette.PreviewShadow;
-        material.SetColor("_BaseColor", color);
-        material.color = color;
-        _shadowMaterial = material;
-        return _shadowMaterial;
-    }
-
-    private void ClearDestinationShadow()
-    {
-        if (_destinationShadow != null) Destroy(_destinationShadow);
-        _destinationShadow = null;
-        _destinationShadowEntityId = null;
+            view.DropHeight);
     }
 
     private void CleanupDying()
@@ -591,14 +494,13 @@ public partial class EntityRenderer : LoggableBehaviour
     private void ShowDeath(EntityView view, Entity real)
     {
         view.Entity = real;
-        MoveTo(view, real.Position);
+        SnapTo(view, real.Position, RotationOf(real.Facing), _gridManager.GridState);
         if (!real.TryGetComponent<HealthComponent>(out var health)) return;
         view.Counter.SetHealthCount(0);
         view.Counter.SetPrevious(health.Current);
         view.Counter.SetDead(true);
         view.Counter.SetStatuses(null);
-        view.Counter.SetTurnStartCooldown(null);
-        EntityOverlayRenderer.HideMarkers(view.Markers);
+        view.Counter.SetDelay(null);
     }
 
     private int RealHealth(int uid, int fallback)

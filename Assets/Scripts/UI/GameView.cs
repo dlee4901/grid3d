@@ -53,13 +53,23 @@ public class GameView : StateView
         return "Player " + seat;
     }
 
-    private int _shownActivePlayer;
+    private const int LowTimeThresholdSeconds = 30;
+    private static readonly Color32 LowTimeColor = new Color32(235, 72, 72, 255);
+    private static readonly Color32 FallbackTimerPanelFill = new Color32(22, 26, 33, 244);
+
     private bool _showDanger;
     private bool _showTurnEndTelegraphs;
     private bool _cardHudApplied;
+    private RectTransform _sharedTimerContainer;
+    private Image _sharedTimerIcon;
+    private TMP_Text _sharedTimerText;
+    private int _shownSharedTimerSeconds = int.MinValue;
+    private HashSet<GridPosition> _cachedThreatAll;
+    private readonly Dictionary<int, HashSet<GridPosition>> _cachedThreatByUnit = new();
 
     protected override void Start()
     {
+        _gridManager.DisplayChanged += ClearDangerCache;
         base.Start();
         if (_endTurn != null) _endTurn.OnClickCompleted += OnEndTurnClicked;
         if (_endTurnPreview != null) _endTurnPreview.OnClickCompleted += _gridManager.Player.ToggleEndTurnPreview;
@@ -69,12 +79,17 @@ public class GameView : StateView
         if (_toggleDanger != null) _toggleDanger.OnClickCompleted += ToggleDanger;
         if (_toggleTurnEnd != null) _toggleTurnEnd.OnClickCompleted += ToggleTurnEnd;
         if (_togglePerspective != null) _togglePerspective.OnClickCompleted += TogglePerspective;
-        _gridManager.StateChanged += RefreshDanger;
         if (_cameraCenter != null) _cameraCenter.OnClickCompleted += _cameraRig.ResetView;
         if (_cameraRotate != null) _cameraRotate.OnClickCompleted += _cameraRig.Rotate;
         if (_undo != null) _undo.OnClickCompleted += OnUndoClicked;
         if (_back != null) _back.OnClickCompleted += GoBack;
         ShowToggles();
+    }
+
+    protected override void OnGameStarted()
+    {
+        ClearDangerCache();
+        base.OnGameStarted();
     }
 
     protected override void OnDestroy()
@@ -92,7 +107,7 @@ public class GameView : StateView
         if (_toggleDanger != null) _toggleDanger.OnClickCompleted -= ToggleDanger;
         if (_toggleTurnEnd != null) _toggleTurnEnd.OnClickCompleted -= ToggleTurnEnd;
         if (_togglePerspective != null) _togglePerspective.OnClickCompleted -= TogglePerspective;
-        if (_gridManager != null) _gridManager.StateChanged -= RefreshDanger;
+        if (_gridManager != null) _gridManager.DisplayChanged -= ClearDangerCache;
         if (_cameraCenter != null && _cameraRig != null) _cameraCenter.OnClickCompleted -= _cameraRig.ResetView;
         if (_cameraRotate != null && _cameraRig != null) _cameraRotate.OnClickCompleted -= _cameraRig.Rotate;
         if (_undo != null) _undo.OnClickCompleted -= OnUndoClicked;
@@ -111,8 +126,6 @@ public class GameView : StateView
         var turns = _gridManager.Turns;
         var players = state.Definition.PlayerCount;
 
-        _shownActivePlayer = real.ActivePlayer;
-
         for (var i = 0; i < _playerTimerViews.Length; i++) _playerTimerViews[i].gameObject.SetActive(i < players);
         for (var p = 1; p <= players; p++)
         {
@@ -120,8 +133,6 @@ public class GameView : StateView
             var view = ViewFor(p);
             if (view == null) continue;
             view.SetLabel(PlayerLabel(p));
-            view.SetTeamColor(_uiPalette.TeamColorForSide(state.Definition.SideOf(p), _gridManager.ViewerSide));
-            view.SetTimeMs(turns.RemainingMs(p));
             var captureTarget = !state.Definition.CardManaMode && state.Definition.HasCaptureTiles ? state.Definition.CaptureWinPoints : 0;
             view.SetCaptureHold(state.GetCapturePoints(p), captureTarget);
             view.HideActionPoints();
@@ -132,14 +143,16 @@ public class GameView : StateView
             view.SetActiveVisual(isActive && turns.TimersEnabled && !real.IsMulliganPhase);
         }
 
-        var isConfirmPreview = _gridManager.Player.State is AbilityPreviewState or SummonPreviewState or EndTurnPreviewState;
-        var canManuallyEndTurn = !real.Definition.RosterMode || real.Definition.CardManaMode;
+        UpdateSharedTurnTimer(real, turns, force: true);
+
+        var isConfirmPreview = _gridManager.Player.State is AbilityPreviewState or SummonPreviewState;
+        var isEndTurnPreview = _gridManager.Player.State is EndTurnPreviewState;
         if (_endTurnText != null) _endTurnText.text = EndTurnLabel(real);
         if (_endTurn != null)
         {
             var showButton = real.IsGameOver || _gridManager.StopReason != null
-                             || (real.ActivePlayer == _gridManager.LocalSeat && !real.IsMulliganPhase && (canManuallyEndTurn || isConfirmPreview));
-            var canClick = showButton && (isConfirmPreview || !_gridManager.IsPreviewing);
+                             || (real.ActivePlayer == _gridManager.LocalSeat && !real.IsMulliganPhase);
+            var canClick = showButton && (isConfirmPreview || isEndTurnPreview || !_gridManager.IsPreviewing);
             if (real.Definition.CardManaMode)
             {
                 _endTurn.gameObject.SetActive(true);
@@ -148,13 +161,13 @@ public class GameView : StateView
             }
             else
             {
-                _endTurn.enabled = isConfirmPreview || !_gridManager.IsPreviewing;
+                _endTurn.enabled = isConfirmPreview || isEndTurnPreview || !_gridManager.IsPreviewing;
                 _endTurn.gameObject.SetActive(showButton);
             }
         }
         if (_endTurnPreview != null)
         {
-            var showEndTurnPreview = canManuallyEndTurn && !real.IsMulliganPhase && !real.IsGameOver && _gridManager.StopReason == null
+            var showEndTurnPreview = !real.IsMulliganPhase && !real.IsGameOver && _gridManager.StopReason == null
                                      && real.ActivePlayer == _gridManager.LocalSeat;
             if (real.Definition.CardManaMode)
             {
@@ -213,6 +226,8 @@ public class GameView : StateView
         gamePanel.pivot = new Vector2(1f, 0.5f);
         gamePanel.anchoredPosition = new Vector2(-16f, 36f);
         gamePanel.sizeDelta = new Vector2(312f, 288f);
+
+        EnsureSharedTurnTimer(gamePanel);
 
         var container = gamePanel.Find("Container") as RectTransform;
         if (container == null) return;
@@ -311,11 +326,86 @@ public class GameView : StateView
         return null;
     }
 
+    private void EnsureSharedTurnTimer(RectTransform gamePanel)
+    {
+        if (_sharedTimerContainer != null) return;
+        var panelObj = new GameObject("SharedTurnTimerPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(HorizontalLayoutGroup));
+        _sharedTimerContainer = (RectTransform)panelObj.transform;
+        _sharedTimerContainer.SetParent(gamePanel, false);
+        _sharedTimerContainer.anchorMin = new Vector2(0.5f, 1f);
+        _sharedTimerContainer.anchorMax = new Vector2(0.5f, 1f);
+        _sharedTimerContainer.pivot = new Vector2(0.5f, 0f);
+        _sharedTimerContainer.anchoredPosition = new Vector2(0f, 10f);
+        _sharedTimerContainer.sizeDelta = new Vector2(148f, 44f);
+
+        var panelBg = panelObj.GetComponent<Image>();
+        panelBg.raycastTarget = false;
+        var sourceFill = gamePanel.Find("Fill");
+        var sourceImage = sourceFill != null ? sourceFill.GetComponent<Image>() : null;
+        if (sourceImage != null)
+        {
+            panelBg.sprite = sourceImage.sprite;
+            panelBg.type = sourceImage.type;
+            panelBg.pixelsPerUnitMultiplier = sourceImage.pixelsPerUnitMultiplier;
+            panelBg.color = sourceImage.color;
+        }
+        else
+        {
+            panelBg.color = FallbackTimerPanelFill;
+        }
+
+        var layout = panelObj.GetComponent<HorizontalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = false;
+        layout.childControlHeight = false;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
+
+        var iconObj = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        var iconRect = (RectTransform)iconObj.transform;
+        iconRect.SetParent(_sharedTimerContainer, false);
+        iconRect.sizeDelta = new Vector2(20f, 20f);
+        _sharedTimerIcon = iconObj.GetComponent<Image>();
+        _sharedTimerIcon.sprite = TermIconSprites.ClockSprite;
+        _sharedTimerIcon.preserveAspect = true;
+        _sharedTimerIcon.raycastTarget = false;
+
+        var textObj = new GameObject("Time", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        var textRect = (RectTransform)textObj.transform;
+        textRect.SetParent(_sharedTimerContainer, false);
+        textRect.sizeDelta = new Vector2(82f, 30f);
+        _sharedTimerText = textObj.GetComponent<TextMeshProUGUI>();
+        if (_endTurnText != null && _endTurnText.font != null) _sharedTimerText.font = _endTurnText.font;
+        _sharedTimerText.fontSize = 24f;
+        _sharedTimerText.alignment = TextAlignmentOptions.MidlineLeft;
+        _sharedTimerText.textWrappingMode = TextWrappingModes.NoWrap;
+        _sharedTimerText.raycastTarget = false;
+    }
+
+    private void UpdateSharedTurnTimer(GridState real, TurnController turns, bool force)
+    {
+        if (_sharedTimerContainer == null || _sharedTimerText == null) return;
+        var active = turns.TimersEnabled && !real.IsMulliganPhase && !real.IsGameOver;
+        var ms = turns.ActiveRemainingMs;
+        var seconds = ms / 1000;
+        if (force || seconds != _shownSharedTimerSeconds)
+        {
+            _shownSharedTimerSeconds = seconds;
+            _sharedTimerText.text = TimerClock.Format(ms);
+        }
+        Color color;
+        if (!active) color = _uiPalette.InactiveText;
+        else if (seconds <= LowTimeThresholdSeconds) color = LowTimeColor;
+        else color = _uiPalette.ActiveText;
+        _sharedTimerText.color = color;
+        if (_sharedTimerIcon != null) _sharedTimerIcon.color = color;
+    }
+
     private void Update()
     {
         if (!_gridManager.IsGameStarted) return;
-        var view = ViewFor(_shownActivePlayer);
-        if (view != null) view.SetTimeMs(_gridManager.Turns.RemainingMs(_shownActivePlayer));
+        UpdateSharedTurnTimer(_gridManager.GridState, _gridManager.Turns, force: false);
         if (Keyboard.current != null)
         {
             if (Keyboard.current.spaceKey.wasPressedThisFrame && _endTurn != null && _endTurn.isActiveAndEnabled)
@@ -345,9 +435,9 @@ public class GameView : StateView
 
     private string EndTurnLabel(GridState state)
     {
-        if (_gridManager.Player.State is AbilityPreviewState or SummonPreviewState or EndTurnPreviewState)
+        if (_gridManager.Player.State is AbilityPreviewState or SummonPreviewState)
             return _gridManager.Player.CanConfirm ? "CONFIRM" : "PREVIEW";
-        if (_gridManager.IsPreviewing) return "PREVIEW";
+        if (_gridManager.IsPreviewing && _gridManager.Player.State is not EndTurnPreviewState) return "PREVIEW";
         if (state.Outcome == GameOutcome.Draw) return "DRAW";
         if (state.Outcome == GameOutcome.Victory)
         {
@@ -364,7 +454,7 @@ public class GameView : StateView
         var player = _gridManager.Player;
         if (player.CanConfirm) player.Confirm();
         else if (player.State is AbilityPreviewState or SummonPreviewState) player.Cancel();
-        else if (!_gridManager.GridState.Definition.RosterMode || _gridManager.GridState.Definition.CardManaMode) player.EndTurn();
+        else player.EndTurn();
     }
 
     private PlayerTimerView ViewFor(int seat)
@@ -386,46 +476,74 @@ public class GameView : StateView
 
     private void OnSelectionChanged(GridSource? source) => RefreshDanger();
 
+    private void ClearDangerCache()
+    {
+        _cachedThreatAll = null;
+        _cachedThreatByUnit.Clear();
+    }
+
     private void RefreshDanger()
     {
         if (!_gridManager.IsGameStarted) return;
         var state = _gridManager.DisplayedState;
-        var telegraphState = _gridManager.Player.State is SummonPreviewState ? _gridManager.GridState : state;
         var overlay = new HashSet<GridPosition>();
         if (_showDanger)
         {
-            foreach (var pos in ThreatMap.For(state, _gridManager.LocalSeat, _showTurnEndTelegraphs)) overlay.Add(pos);
+            if (_cachedThreatAll == null)
+            {
+                _cachedThreatAll = ThreatMap.For(state, _gridManager.LocalSeat);
+            }
+            foreach (var pos in _cachedThreatAll) overlay.Add(pos);
         }
-        foreach (var pos in telegraphState.GetTelegraphedPositions(_showTurnEndTelegraphs)) overlay.Add(pos);
+        foreach (var pos in state.GetTelegraphedPositions(_showTurnEndTelegraphs)) overlay.Add(pos);
 
         HashSet<GridPosition> focused = null;
+        List<PreviewLine> dangerLines = null;
         if (_gridManager.Player.CurrentSelection is { Entity: { } selected })
         {
             focused = new HashSet<GridPosition>();
-            if (_showDanger)
+            var selectedInState = FindEntity(state, selected);
+            if (_showDanger
+                && selectedInState != null
+                && selectedInState.TryGetComponent<ControlComponent>(out var control)
+                && control.PlayerController != 0
+                && control.Side != state.Definition.SideOf(_gridManager.LocalSeat))
             {
-                var selectedInState = FindEntity(state, selected);
-                if (selectedInState != null
-                    && selectedInState.TryGetComponent<ControlComponent>(out var control)
-                    && control.PlayerController != 0
-                    && control.Side != state.Definition.SideOf(_gridManager.LocalSeat))
+                if (!_cachedThreatByUnit.TryGetValue(selectedInState.Uid, out var unitThreat))
                 {
-                    foreach (var pos in ThreatMap.ForUnit(state, selectedInState, _showTurnEndTelegraphs)) focused.Add(pos);
+                    unitThreat = ThreatMap.ForUnit(state, selectedInState);
+                    _cachedThreatByUnit[selectedInState.Uid] = unitThreat;
                 }
+                foreach (var pos in unitThreat) focused.Add(pos);
             }
-            var selectedInTelegraph = FindEntity(telegraphState, selected);
-            if (selectedInTelegraph != null)
+            if (selectedInState != null)
             {
-                foreach (var pos in telegraphState.GetTelegraphedPositionsFor(selectedInTelegraph, _showTurnEndTelegraphs))
+                foreach (var pos in state.GetTelegraphedPositionsFor(selectedInState, _showTurnEndTelegraphs))
                 {
                     focused.Add(pos);
                 }
+                dangerLines = state.GetTelegraphedLinesFor(selectedInState, _showTurnEndTelegraphs);
+            }
+        }
+        else if (_gridManager.Player.State is SummonPreviewState summonPreview)
+        {
+            var previewEntity = state.GetEntity(summonPreview.Target);
+            if (previewEntity != null)
+            {
+                focused = new HashSet<GridPosition>();
+                foreach (var pos in state.GetTelegraphedPositionsFor(previewEntity, _showTurnEndTelegraphs))
+                {
+                    overlay.Add(pos);
+                    focused.Add(pos);
+                }
+                dangerLines = state.GetTelegraphedLinesFor(previewEntity, _showTurnEndTelegraphs);
             }
         }
 
         _gridManager.Renderer.Highlights.SetDanger(
             overlay.Count > 0 ? overlay : null,
             focused is { Count: > 0 } ? focused : null);
+        _gridManager.Renderer.Highlights.SetDangerLines(dangerLines);
     }
 
     private static Entity FindEntity(GridState state, Entity target)
@@ -440,15 +558,9 @@ public class GameView : StateView
 
     private void ToggleTurnEnd()
     {
-        if (_gridManager.IsGameStarted && _gridManager.GridState.Definition.RosterMode)
-        {
-            _showTurnEndTelegraphs = !_showTurnEndTelegraphs;
-            _entityRenderer.ShowTriggerCooldowns = _showTurnEndTelegraphs;
-            RefreshDanger();
-            ShowToggles();
-            return;
-        }
-        _gridManager.ToggleAutoEndTurn();
+        _showTurnEndTelegraphs = !_showTurnEndTelegraphs;
+        ClearDangerCache();
+        RefreshDanger();
         ShowToggles();
     }
 
@@ -468,10 +580,7 @@ public class GameView : StateView
     {
         Tint(_healthBorder, _entityRenderer.ShowHealthCounters);
         Tint(_dangerBorder, _showDanger);
-        var turnEndOn = _gridManager != null && _gridManager.IsGameStarted && _gridManager.GridState.Definition.RosterMode
-            ? _showTurnEndTelegraphs
-            : _gridManager != null && _gridManager.AutoEndTurn;
-        Tint(_turnEndBorder, turnEndOn);
+        Tint(_turnEndBorder, _showTurnEndTelegraphs);
         Tint(_perspectiveBorder, !_cameraRig.TopDown);
     }
 

@@ -4,7 +4,7 @@ public static class ThreatMap
 {
     private const int MaxCasts = 4;
 
-    public static HashSet<GridPosition> For(GridState state, int threatenedPlayer, bool includeOnCooldown = false)
+    public static HashSet<GridPosition> For(GridState state, int threatenedPlayer)
     {
         var threat = new HashSet<GridPosition>();
         foreach (var unit in state.ResolutionOrder.Entities)
@@ -12,17 +12,17 @@ public static class ThreatMap
             if (!unit.TryGetComponent<ControlComponent>(out var control)) continue;
             if (control.PlayerController == 0 || control.Side == state.Definition.SideOf(threatenedPlayer)) continue;
             if (!unit.TryGetComponent<AbilityComponent>(out var abilities)) continue;
-            new Search(state, unit, abilities.List, threat, includeOnCooldown).Run();
+            new Search(state, unit, abilities.List, threat).Run();
         }
         return threat;
     }
 
-    public static HashSet<GridPosition> ForUnit(GridState state, Entity unit, bool includeOnCooldown = false)
+    public static HashSet<GridPosition> ForUnit(GridState state, Entity unit)
     {
         var threat = new HashSet<GridPosition>();
         if (state == null || unit == null || !state.IsOnBoard(unit)) return threat;
         if (!unit.TryGetComponent<AbilityComponent>(out var abilities)) return threat;
-        new Search(state, unit, abilities.List, threat, includeOnCooldown).Run();
+        new Search(state, unit, abilities.List, threat).Run();
         return threat;
     }
 
@@ -32,16 +32,14 @@ public static class ThreatMap
         private readonly Entity _unit;
         private readonly IReadOnlyList<Ability> _abilities;
         private readonly HashSet<GridPosition> _threat;
-        private readonly bool _includeOnCooldown;
         private readonly HashSet<(int, int)> _visited = new();
 
-        public Search(GridState state, Entity unit, IReadOnlyList<Ability> abilities, HashSet<GridPosition> threat, bool includeOnCooldown)
+        public Search(GridState state, Entity unit, IReadOnlyList<Ability> abilities, HashSet<GridPosition> threat)
         {
             _state = state;
             _unit = unit;
             _abilities = abilities;
             _threat = threat;
-            _includeOnCooldown = includeOnCooldown;
         }
 
         public void Run()
@@ -51,7 +49,7 @@ public static class ThreatMap
             var ready = 0;
             for (var i = 0; i < _abilities.Count; i++)
             {
-                if (!_abilities[i].Locked && (_includeOnCooldown || _abilities[i].Cooldown == 0))
+                if (!_abilities[i].Locked)
                 {
                     ready |= 1 << i;
                 }
@@ -66,7 +64,7 @@ public static class ThreatMap
             {
                 var ability = _abilities[i];
                 if (ability.Trigger == null || ability.Locked || !Threatens(ability)) continue;
-                if (ability.Trigger.On == GameEvent.Moved && (_includeOnCooldown || ability.Cooldown == 0))
+                if (ability.Trigger.On == GameEvent.Moved)
                 {
                     onMove.Add(ability);
                 }
@@ -80,26 +78,45 @@ public static class ThreatMap
             for (var i = 0; i < _abilities.Count; i++)
             {
                 var move = _abilities[i];
-                if (!move.IsCastable || move.Locked || (!_includeOnCooldown && move.Cooldown > 0) || move.Targeting == null || !IsMove(move))
+                if (!move.IsCastable || move.Locked || move.Targeting == null || !IsMove(move))
                 {
                     continue;
                 }
                 var teleport = IsTeleportMove(move);
                 var moveFlying = unitFlying || IsFlyingMove(move);
                 var selectable = move.Targeting.GetSelectableSteps(origin);
+                Dictionary<int, List<GridPosition>> stepCache = null;
+                if (!teleport && _state.Definition.RosterMode && !IsLinearMove(move))
+                {
+                    stepCache = new Dictionary<int, List<GridPosition>>();
+                }
                 foreach (var target in AllPositions(selectable))
                 {
                     if (!_state.IsTraversable(target, moveFlying)) continue;
                     var distance = selectable.GetShortestDistance(target);
-                    foreach (var facing in ArrivalFacings(selectable, target, teleport))
+                    foreach (var facing in ArrivalFacings(move, selectable, target, teleport, moveFlying, stepCache))
                     {
-                        AddTriggersAt(target, facing, distance, onMove);
+                        AddTriggersAt(target, facing, distance, teleport, moveFlying, onMove);
                     }
                 }
             }
         }
 
-        private IEnumerable<GridDirectionFacing> ArrivalFacings(GridSteps selectable, GridPosition target, bool teleport)
+        private static readonly (int Dx, int Dy, GridDirectionFacing Facing)[] OrthogonalArrivals =
+        {
+            (0, 1, GridDirectionFacing.North),
+            (1, 0, GridDirectionFacing.East),
+            (0, -1, GridDirectionFacing.South),
+            (-1, 0, GridDirectionFacing.West)
+        };
+
+        private IEnumerable<GridDirectionFacing> ArrivalFacings(
+            Ability move,
+            GridSteps selectable,
+            GridPosition target,
+            bool teleport,
+            bool moveFlying,
+            Dictionary<int, List<GridPosition>> stepCache)
         {
             if (teleport || !_state.Definition.RosterMode)
             {
@@ -107,15 +124,130 @@ public static class ThreatMap
                 yield break;
             }
             var yielded = 0;
+            if (!IsLinearMove(move))
+            {
+                var budget = MovePath.Budget(selectable);
+                var checkWaterExit = IsGroundMove(move) && !moveFlying && !_state.IgnoresWater(_unit);
+                var reachableWithoutTarget = ReachableWithoutTarget(move, selectable, target, budget - 1, checkWaterExit, stepCache);
+                for (var i = 0; i < OrthogonalArrivals.Length; i++)
+                {
+                    var arrival = OrthogonalArrivals[i];
+                    var prev = target.Add((-arrival.Dx, -arrival.Dy));
+                    if (!prev.IsValid()) continue;
+                    var fromOrigin = prev.Equals(_unit.Position);
+                    var fromReachable = !fromOrigin && reachableWithoutTarget.Contains(prev.Dim1);
+                    if (!fromOrigin && !fromReachable) continue;
+                    if (!CanStepBetween(move, selectable, prev, target, stepCache)) continue;
+                    if (fromReachable && checkWaterExit && _state.IsWater(prev) && !_state.IsWater(target)) continue;
+                    var bit = 1 << (int)arrival.Facing;
+                    if ((yielded & bit) != 0) continue;
+                    yielded |= bit;
+                    yield return arrival.Facing;
+                }
+                if (yielded > 0) yield break;
+            }
             foreach (var step in selectable.GetStepsAtPosition(target))
             {
-                if (!TryFacing(step.Direction, out var facing)) continue;
+                var dir = step.StepDirection ?? step.Direction;
+                if (!TryFacing(dir, out var facing)) continue;
                 var bit = 1 << (int)facing;
                 if ((yielded & bit) != 0) continue;
                 yielded |= bit;
                 yield return facing;
             }
             if (yielded == 0) yield return _unit.Facing;
+        }
+
+        private HashSet<int> ReachableWithoutTarget(
+            Ability move,
+            GridSteps selectable,
+            GridPosition target,
+            int maxSteps,
+            bool checkWaterExit,
+            Dictionary<int, List<GridPosition>> stepCache)
+        {
+            var reachable = new HashSet<int>();
+            if (maxSteps <= 0) return reachable;
+            var depth = new Dictionary<int, int>
+            {
+                [_unit.Position.Dim1] = 0
+            };
+            var queue = new Queue<GridPosition>();
+            queue.Enqueue(_unit.Position);
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                var d = depth[current.Dim1];
+                if (d >= maxSteps) continue;
+                var waterExitBlocked = d > 0 && checkWaterExit && _state.IsWater(current);
+                var neighbors = StepNeighbors(move, selectable, current, stepCache);
+                for (var i = 0; i < neighbors.Count; i++)
+                {
+                    var next = neighbors[i];
+                    if (next.Equals(target) || depth.ContainsKey(next.Dim1)) continue;
+                    if (waterExitBlocked && !_state.IsWater(next)) continue;
+                    depth[next.Dim1] = d + 1;
+                    reachable.Add(next.Dim1);
+                    queue.Enqueue(next);
+                }
+            }
+            return reachable;
+        }
+
+        private bool CanStepBetween(
+            Ability move,
+            GridSteps selectable,
+            GridPosition from,
+            GridPosition to,
+            Dictionary<int, List<GridPosition>> stepCache)
+        {
+            var neighbors = StepNeighbors(move, selectable, from, stepCache);
+            for (var i = 0; i < neighbors.Count; i++)
+            {
+                if (neighbors[i].Equals(to)) return true;
+            }
+            return false;
+        }
+
+        private List<GridPosition> StepNeighbors(
+            Ability move,
+            GridSteps selectable,
+            GridPosition from,
+            Dictionary<int, List<GridPosition>> stepCache)
+        {
+            if (stepCache != null && stepCache.TryGetValue(from.Dim1, out var cached)) return cached;
+            var neighbors = new List<GridPosition>();
+            var adjacent = move.Targeting.GetSelectableSteps(new GridSource(_state, from, _unit));
+            foreach (var next in adjacent.GetPositions())
+            {
+                if (adjacent.GetShortestDistance(next) != 1) continue;
+                if (!selectable.Contains(next) || next.Equals(_unit.Position)) continue;
+                neighbors.Add(next);
+            }
+            if (stepCache != null) stepCache[from.Dim1] = neighbors;
+            return neighbors;
+        }
+
+        private static bool IsLinearMove(Ability move)
+        {
+            var traversals = move.Targeting?.SelectableArea?.Traversals;
+            if (traversals == null || traversals.Count == 0) return false;
+            for (var i = 0; i < traversals.Count; i++)
+            {
+                if (!traversals[i].Linear) return false;
+            }
+            return true;
+        }
+
+        private static bool IsGroundMove(Ability move)
+        {
+            var traversals = move.Targeting?.SelectableArea?.Traversals;
+            if (traversals == null) return false;
+            for (var i = 0; i < traversals.Count; i++)
+            {
+                if (traversals[i].GroundMove) return true;
+            }
+            return false;
         }
 
         private static bool TryFacing(GridDirection direction, out GridDirectionFacing facing)
@@ -140,19 +272,22 @@ public static class ThreatMap
             }
         }
 
-        private void AddTriggersAt(GridPosition position, GridDirectionFacing facing, int distance, List<Ability> triggers)
+        private void AddTriggersAt(
+            GridPosition position,
+            GridDirectionFacing facing,
+            int distance,
+            bool teleport,
+            bool moveFlying,
+            List<Ability> triggers)
         {
-            var originalFacing = _unit.Facing;
-            _unit.SetFacing(facing);
-            try
-            {
-                var origin = new GridSource(_state, position, _unit);
-                for (var i = 0; i < triggers.Count; i++) AddTriggerThreat(triggers[i], origin, distance);
-            }
-            finally
-            {
-                _unit.SetFacing(originalFacing);
-            }
+            var sim = _state.Clone();
+            var simUnit = sim.GetEntityByUid(_unit.Uid);
+            if (simUnit == null) return;
+            if (!sim.ChangeEntityPosition(simUnit.Position, position, teleport: teleport, flying: moveFlying)) return;
+            if (!sim.IsOnBoard(simUnit)) return;
+            simUnit.SetFacing(facing);
+            var origin = new GridSource(sim, simUnit.Position, simUnit);
+            for (var i = 0; i < triggers.Count; i++) AddTriggerThreat(triggers[i], origin, distance);
         }
 
         private void AddTriggerThreat(Ability ability, GridSource origin, int distance)
@@ -174,7 +309,10 @@ public static class ThreatMap
             }
             if (ability.EffectTarget != null)
             {
-                _threat.UnionWith(AllPositions(ability.EffectTarget.Resolve(origin, distance)));
+                var evt = distance > 0 ? new TriggerEvent(GameEvent.Moved, origin.Entity, distance: distance) : null;
+                var cast = new EffectContext(origin, ability, null, evt);
+                var steps = ability.EffectTarget.Resolve(origin, distance);
+                EffectResolver.CollectPositions(cast, ability.EffectTarget, steps, ability.Effects, _threat);
                 return;
             }
             if (ability.Area != null)
@@ -198,7 +336,7 @@ public static class ThreatMap
                 var ability = _abilities[i];
                 if ((ready & (1 << i)) == 0 || ability.Targeting == null) continue;
                 var continues = casts == 0 && (ability.Keywords & Keyword.Opener) != 0;
-                var nextReady = ability.Config.Cooldown == 0 ? ready : ready & ~(1 << i);
+                var nextReady = ready & ~(1 << i);
                 var selectable = ability.Targeting.GetSelectableSteps(source);
                 foreach (var target in AllPositions(selectable))
                 {
