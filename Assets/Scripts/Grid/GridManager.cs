@@ -34,14 +34,7 @@ public class GridManager : LoggableBehaviour
     public TurnController Turns { get; private set; }
     public Camera MainCamera => _mainCamera;
     public GridRenderer Renderer => _renderer;
-    public GridDirectionFacing PlacementFacing(int seat)
-    {
-        if (_renderer != null && _renderer.CameraRig != null)
-        {
-            return _renderer.CameraRig.ForwardFacing;
-        }
-        return GridState.Definition.FacingOf(seat);
-    }
+    public GridDirectionFacing PlacementFacing(int seat) => GridState.Definition.FacingOf(seat);
     public int LocalSeat => _seatMode == SeatMode.Hotseat
         ? (GridState.IsMulliganPhase ? GridState.NextMulliganPlayer : GridState.ActivePlayer)
         : _fixedSeat;

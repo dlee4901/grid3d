@@ -128,7 +128,7 @@ public class TooltipStack : MonoBehaviour
         card.RootRect.pivot = new Vector2(0f, 1f);
         card.BindUnit(unitId, state, teamColor);
         card.FitSlotToFullHeight();
-        card.SetVisualState(playable: false, selected: false, mulliganReplace: false, hidden: false);
+        card.SetVisualState(playable: false, mulliganReplace: false, hidden: false);
         PlaceCard(card.RootRect, anchor, side);
 
         _open.Add(new StackEntry
@@ -222,8 +222,46 @@ public class TooltipStack : MonoBehaviour
     private void OnLinkPressed(StackEntry parent, TooltipContent content, Rect anchor)
     {
         if (content == null) return;
+        if (MatchesRootSource(content))
+        {
+            CloseFrom(0);
+            return;
+        }
+        for (var i = 0; i < _open.Count; i++)
+        {
+            if (MatchesContent(_open[i], content))
+            {
+                CloseFrom(i + 1);
+                return;
+            }
+        }
         CloseFrom(_open.IndexOf(parent) + 1);
         Open(content, anchor, parent.Side);
+    }
+
+    private bool MatchesRootSource(TooltipContent content)
+    {
+        if (_rootSource == null || string.IsNullOrEmpty(content.EntityCardUnitId)) return false;
+        var rootCard = _rootSource.GetComponentInParent<CardItemView>();
+        return rootCard != null && rootCard.UnitId == content.EntityCardUnitId;
+    }
+
+    private static bool MatchesContent(StackEntry entry, TooltipContent content)
+    {
+        if (!string.IsNullOrEmpty(content.EntityCardUnitId))
+        {
+            if (entry.Card != null && entry.Card.UnitId == content.EntityCardUnitId) return true;
+            if (entry.Tooltip != null
+                && entry.Tooltip.Content != null
+                && entry.Tooltip.Content.EntityCardUnitId == content.EntityCardUnitId)
+            {
+                return true;
+            }
+            return false;
+        }
+        if (entry.Tooltip == null || entry.Tooltip.Content == null) return false;
+        return entry.Tooltip.Content.Title == content.Title
+            && entry.Tooltip.Content.Body == content.Body;
     }
 
     private void Update()

@@ -17,14 +17,29 @@ public static class ThreatMap
         return threat;
     }
 
-    public static HashSet<GridPosition> ForUnit(GridState state, Entity unit)
+    public static HashSet<GridPosition> ForAllies(GridState state, int player)
+    {
+        var threat = new HashSet<GridPosition>();
+        foreach (var unit in state.ResolutionOrder.Entities)
+        {
+            if (!unit.TryGetComponent<ControlComponent>(out var control)) continue;
+            if (control.PlayerController == 0 || control.Side != state.Definition.SideOf(player)) continue;
+            if (!unit.TryGetComponent<AbilityComponent>(out var abilities)) continue;
+            new Search(state, unit, abilities.List, threat).Run();
+        }
+        return threat;
+    }
+
+    public static HashSet<GridPosition> ForUnit(GridState state, Entity unit, HashSet<string> excludedAbilityIds = null)
     {
         var threat = new HashSet<GridPosition>();
         if (state == null || unit == null || !state.IsOnBoard(unit)) return threat;
         if (!unit.TryGetComponent<AbilityComponent>(out var abilities)) return threat;
-        new Search(state, unit, abilities.List, threat).Run();
+        new Search(state, unit, abilities.List, threat, excludedAbilityIds).Run();
         return threat;
     }
+
+    public static bool IsThreatAbility(Ability ability) => Search.IsThreatAbility(ability);
 
     private sealed class Search
     {
@@ -32,14 +47,33 @@ public static class ThreatMap
         private readonly Entity _unit;
         private readonly IReadOnlyList<Ability> _abilities;
         private readonly HashSet<GridPosition> _threat;
+        private readonly HashSet<string> _excludedAbilityIds;
         private readonly HashSet<(int, int)> _visited = new();
 
-        public Search(GridState state, Entity unit, IReadOnlyList<Ability> abilities, HashSet<GridPosition> threat)
+        public Search(
+            GridState state,
+            Entity unit,
+            IReadOnlyList<Ability> abilities,
+            HashSet<GridPosition> threat,
+            HashSet<string> excludedAbilityIds = null)
         {
             _state = state;
             _unit = unit;
             _abilities = abilities;
             _threat = threat;
+            _excludedAbilityIds = excludedAbilityIds;
+        }
+
+        private bool IsExcluded(Ability ability)
+        {
+            return _excludedAbilityIds != null && _excludedAbilityIds.Contains(ability.Id);
+        }
+
+        public static bool IsThreatAbility(Ability ability)
+        {
+            if (ability == null || ability.Locked) return false;
+            if (ability.Trigger is { On: GameEvent.Moved }) return Threatens(ability);
+            return ability.Targeting != null && !IsMove(ability) && Threatens(ability);
         }
 
         public void Run()
@@ -49,7 +83,7 @@ public static class ThreatMap
             var ready = 0;
             for (var i = 0; i < _abilities.Count; i++)
             {
-                if (!_abilities[i].Locked)
+                if (!_abilities[i].Locked && !IsExcluded(_abilities[i]))
                 {
                     ready |= 1 << i;
                 }
@@ -63,7 +97,7 @@ public static class ThreatMap
             for (var i = 0; i < _abilities.Count; i++)
             {
                 var ability = _abilities[i];
-                if (ability.Trigger == null || ability.Locked || !Threatens(ability)) continue;
+                if (ability.Trigger == null || ability.Locked || IsExcluded(ability) || !Threatens(ability)) continue;
                 if (ability.Trigger.On == GameEvent.Moved)
                 {
                     onMove.Add(ability);
@@ -386,10 +420,37 @@ public static class ThreatMap
             if (effects == null) return false;
             foreach (var effect in effects)
             {
-                if (effect is BoulderEffect or SpreadDamageEffect) return true;
-                if (effect is not MoveEffect && (effect.Relation & Occupant.Enemy) != 0) return true;
+                if (IsNegativeEffect(effect)) return true;
             }
             return false;
+        }
+
+        private static bool IsNegativeEffect(AbilityEffect effect)
+        {
+            if (effect is BoulderEffect or SpreadDamageEffect) return true;
+            if ((effect.Relation & Occupant.Enemy) == 0) return false;
+            if (effect is StatusEffect statusEffect)
+            {
+                if (statusEffect.OnCaster) return false;
+                if (!IdRegistry<StatusConfig>.TryGet(statusEffect.Status, out var config)) return false;
+                if (config.Polarity == StatusPolarity.Debuff) return true;
+                return statusEffect.Amount.TryGetRange(out var min, out _) && min < 0;
+            }
+            return effect is DamageEffect
+                or PiercingDamageEffect
+                or ChainDamageEffect
+                or DetonateBombEffect
+                or DashCutEffect
+                or ChargeEffect
+                or PushEffect
+                or DisplaceEffect
+                or SwapEffect
+                or TreeFallEffect
+                or KillEffect
+                or ControlEffect
+                or ReturnToHandEffect
+                or AbsorbStatusesEffect
+                or LoseGameEffect;
         }
 
         private static IEnumerable<GridPosition> AllPositions(GridSteps steps)

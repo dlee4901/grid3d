@@ -3,24 +3,37 @@ using System.Collections.Generic;
 
 public sealed partial class GridState
 {
-    public HashSet<GridPosition> GetTelegraphedPositions(bool includeTurnEnd)
+    public HashSet<GridPosition> GetImminentTelegraphedPositions()
     {
         var positions = new HashSet<GridPosition>();
         foreach (var entity in ResolutionOrder.Entities)
         {
-            CollectTelegraphedPositions(entity, includeTurnEnd, includeMultiTurnDelays: false, positions);
+            CollectTelegraphedPositions(entity, includeImminent: true, includeFuture: false, positions, out _);
         }
         return positions;
     }
 
-    public HashSet<GridPosition> GetTelegraphedPositionsFor(Entity entity, bool includeTurnEnd)
+    public HashSet<GridPosition> GetFutureDelayTelegraphedPositions()
     {
         var positions = new HashSet<GridPosition>();
-        CollectTelegraphedPositions(entity, includeTurnEnd, includeMultiTurnDelays: true, positions);
+        foreach (var entity in ResolutionOrder.Entities)
+        {
+            CollectTelegraphedPositions(entity, includeImminent: false, includeFuture: true, positions, out _);
+        }
         return positions;
     }
 
-    public List<PreviewLine> GetTelegraphedLinesFor(Entity entity, bool includeTurnEnd)
+    public HashSet<GridPosition> GetDelayTelegraphedPositionsFor(
+        Entity entity,
+        out int? delayRemaining,
+        HashSet<string> excludedAbilityIds = null)
+    {
+        var positions = new HashSet<GridPosition>();
+        CollectTelegraphedPositions(entity, includeImminent: true, includeFuture: true, positions, out delayRemaining, excludedAbilityIds);
+        return positions;
+    }
+
+    public List<PreviewLine> GetDelayTelegraphedLinesFor(Entity entity, HashSet<string> excludedAbilityIds = null)
     {
         var lines = new List<PreviewLine>();
         if (entity == null || !IsOnBoard(entity)) return lines;
@@ -28,7 +41,8 @@ public sealed partial class GridState
         var origin = new GridSource(this, entity.Position, entity);
         foreach (var ability in abilities.List)
         {
-            if (!IsTelegraphed(ability, includeTurnEnd, includeMultiTurnDelays: true)) continue;
+            if (excludedAbilityIds != null && excludedAbilityIds.Contains(ability.Id)) continue;
+            if (!IsTelegraphed(ability, includeImminent: true, includeFuture: true)) continue;
             if (ability.Steps is { Count: > 0 })
             {
                 var ignoredRange = new HashSet<GridPosition>();
@@ -50,26 +64,48 @@ public sealed partial class GridState
         return lines;
     }
 
-    private static bool IsTelegraphed(Ability ability, bool includeTurnEnd, bool includeMultiTurnDelays)
+    public static bool IsDelayTelegraphedAbility(Ability ability)
+    {
+        return ability != null && IsTelegraphed(ability, includeImminent: true, includeFuture: true);
+    }
+
+    public static bool IsImminentDelayTelegraphedAbility(Ability ability)
+    {
+        return ability != null && IsTelegraphed(ability, includeImminent: true, includeFuture: false);
+    }
+
+    private static bool IsTelegraphed(Ability ability, bool includeImminent, bool includeFuture)
     {
         if (ability.IsDelayed)
         {
-            return includeMultiTurnDelays || ability.DelayRemaining == 1;
+            return ability.DelayRemaining == 1 ? includeImminent : includeFuture;
         }
-        if (ability.Config.Delay > 0) return false;
         if (ability.Trigger == null || ability.Locked) return false;
-        if (ability.Trigger.On == GameEvent.TurnStart) return true;
-        return includeTurnEnd && ability.Trigger.On == GameEvent.TurnEnd;
+        if (ability.Config.Delay > 0)
+        {
+            return includeFuture && ability.Trigger.On is GameEvent.TurnStart or GameEvent.TurnEnd;
+        }
+        return includeImminent && ability.Trigger.On == GameEvent.TurnStart;
     }
 
-    private void CollectTelegraphedPositions(Entity entity, bool includeTurnEnd, bool includeMultiTurnDelays, HashSet<GridPosition> positions)
+    private void CollectTelegraphedPositions(
+        Entity entity,
+        bool includeImminent,
+        bool includeFuture,
+        HashSet<GridPosition> positions,
+        out int? delayRemaining,
+        HashSet<string> excludedAbilityIds = null)
     {
+        delayRemaining = null;
         if (entity == null || !IsOnBoard(entity)) return;
         if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) return;
         var origin = new GridSource(this, entity.Position, entity);
         foreach (var ability in abilities.List)
         {
-            if (!IsTelegraphed(ability, includeTurnEnd, includeMultiTurnDelays)) continue;
+            if (excludedAbilityIds != null && excludedAbilityIds.Contains(ability.Id)) continue;
+            if (!IsTelegraphed(ability, includeImminent, includeFuture)) continue;
+            var turns = ability.IsDelayed ? ability.DelayRemaining : ability.Config.Delay > 0 ? 0 : 1;
+            if (!delayRemaining.HasValue || turns < delayRemaining.Value) delayRemaining = turns;
             if (ability.Steps is { Count: > 0 })
             {
                 EffectResolver.CollectStepPositions(origin, ability.Steps, 0, positions);

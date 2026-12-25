@@ -23,7 +23,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "EarthMageSummon",
         DisplayName = "Stone Wall",
-        Delay = 1,
         Trigger = new Trigger
         {
             On = GameEvent.Played

@@ -269,8 +269,9 @@ public class ThreatMapTests
         knight.TryGetComponent<HealthComponent>(out var knightHealth);
         var healthAfterFirstShot = knightHealth.Current;
 
-        Assert.IsFalse(state.GetTelegraphedPositions(includeTurnEnd: false).Contains(new GridPosition(state, 15)));
-        Assert.IsFalse(state.GetTelegraphedPositionsFor(sniper, includeTurnEnd: false).Contains(new GridPosition(state, 15)));
+        Assert.IsFalse(state.GetImminentTelegraphedPositions().Contains(new GridPosition(state, 15)));
+        Assert.IsTrue(state.GetDelayTelegraphedPositionsFor(sniper, out var idleDelay).Contains(new GridPosition(state, 15)));
+        Assert.AreEqual(0, idleDelay);
 
         Assert.IsTrue(executor.Apply(new AbilityCommand(1, "MoveOrthogonal2", 43, new[] { 36 })));
         Assert.IsFalse(snipe.IsDelayed);
@@ -282,17 +283,18 @@ public class ThreatMapTests
         Assert.IsTrue(snipe.IsDelayed);
         Assert.AreEqual(1, snipe.DelayRemaining);
 
-        var telegraphed = state.GetTelegraphedPositionsFor(sniper, includeTurnEnd: false);
+        var telegraphed = state.GetDelayTelegraphedPositionsFor(sniper, out var sniperDelay);
+        Assert.AreEqual(1, sniperDelay);
         Assert.IsTrue(telegraphed.Contains(new GridPosition(state, 22)));
         Assert.IsTrue(telegraphed.Contains(new GridPosition(state, 15)));
         Assert.IsTrue(telegraphed.Contains(new GridPosition(state, 8)));
         Assert.IsFalse(telegraphed.Contains(new GridPosition(state, 1)));
 
-        var globalTelegraphed = state.GetTelegraphedPositions(includeTurnEnd: false);
+        var globalTelegraphed = state.GetImminentTelegraphedPositions();
         Assert.IsTrue(globalTelegraphed.Contains(new GridPosition(state, 8)));
         Assert.IsFalse(globalTelegraphed.Contains(new GridPosition(state, 1)));
 
-        var lines = state.GetTelegraphedLinesFor(sniper, includeTurnEnd: false);
+        var lines = state.GetDelayTelegraphedLinesFor(sniper);
         Assert.AreEqual(2, lines.Count);
         Assert.AreEqual(29, lines[0].From.Dim1);
         Assert.AreEqual(8, lines[0].To.Dim1);
@@ -387,13 +389,15 @@ public class ThreatMapTests
         Assert.AreEqual(2, shot.DelayRemaining);
 
         var targetTile = new GridPosition(state, 17);
-        Assert.IsFalse(state.GetTelegraphedPositions(includeTurnEnd: false).Contains(targetTile));
-        Assert.IsTrue(state.GetTelegraphedPositionsFor(unit, includeTurnEnd: false).Contains(targetTile));
+        Assert.IsFalse(state.GetImminentTelegraphedPositions().Contains(targetTile));
+        Assert.IsTrue(state.GetDelayTelegraphedPositionsFor(unit, out var delayAt2).Contains(targetTile));
+        Assert.AreEqual(2, delayAt2);
 
         Assert.IsFalse(shot.TickDelay());
         Assert.AreEqual(1, shot.DelayRemaining);
-        Assert.IsTrue(state.GetTelegraphedPositions(includeTurnEnd: false).Contains(targetTile));
-        Assert.IsTrue(state.GetTelegraphedPositionsFor(unit, includeTurnEnd: false).Contains(targetTile));
+        Assert.IsTrue(state.GetImminentTelegraphedPositions().Contains(targetTile));
+        Assert.IsTrue(state.GetDelayTelegraphedPositionsFor(unit, out var delayAt1).Contains(targetTile));
+        Assert.AreEqual(1, delayAt1);
     }
 
     private static void RegisterNewContent()

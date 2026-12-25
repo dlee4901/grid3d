@@ -135,29 +135,47 @@ public sealed class EntityOverlayRenderer
         Entity entity,
         bool previewMode,
         bool shown,
-        bool showHealthCounters)
+        bool showEntityInfo,
+        bool isSelected)
     {
         var hasHealth = entity.TryGetComponent<HealthComponent>(out _);
-        var hasDelay = ActiveDelay(entity).HasValue;
-        counter.gameObject.SetActive(
-            !previewMode
-            && shown
-            && hasHealth
-            && (showHealthCounters || counter.ForceVisible || counter.Change != 0 || hasDelay));
+        var showInfo = showEntityInfo || isSelected || counter.ForceVisible || counter.Change != 0 || counter.Dead;
+        counter.gameObject.SetActive(!previewMode && shown && hasHealth && showInfo);
     }
 
     public static int? ActiveDelay(Entity entity)
     {
         if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return null;
         int? lowest = null;
+        var hasCyclingDelay = false;
+        var hasPendingDelay = false;
         for (var i = 0; i < abilities.List.Count; i++)
         {
             var ability = abilities.List[i];
-            if (!ability.IsDelayed) continue;
-            var delay = ability.DelayRemaining;
-            if (!lowest.HasValue || delay < lowest.Value) lowest = delay;
+            if (ability.IsDelayed)
+            {
+                var delay = ability.DelayRemaining;
+                if (!lowest.HasValue || delay < lowest.Value) lowest = delay;
+                continue;
+            }
+            if (ability.Config.Delay > 0
+                && !ability.Locked
+                && ability.Trigger is { On: GameEvent.TurnStart or GameEvent.TurnEnd })
+            {
+                if (ability.HasStartedDelay)
+                {
+                    hasCyclingDelay = true;
+                }
+                else
+                {
+                    hasPendingDelay = true;
+                }
+            }
         }
-        return lowest;
+        if (lowest.HasValue) return lowest.Value;
+        if (hasCyclingDelay) return 0;
+        if (hasPendingDelay) return -1;
+        return null;
     }
 
     public void UpdateMarkers(
@@ -214,7 +232,7 @@ public sealed class EntityOverlayRenderer
     public void SyncMarkers(EntityMarkers markers, Entity entity, Transform modelTransform, Vector3 guide)
     {
         var position = modelTransform.position;
-        position.y = guide.y;
+        position.y = entity != null ? _gridRenderer.SurfaceLevel(entity.Position) : guide.y;
         if (markers.FacingMarker != null && markers.FacingMarker.activeSelf)
         {
             markers.FacingMarker.transform.position = position;

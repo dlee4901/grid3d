@@ -219,6 +219,11 @@ public class PlayerInputController : LoggableBehaviour
     }
 
     private bool _previewingAbilityRange;
+    private string _previewingAbilityId;
+
+    public string PreviewingAbilityId => _previewingAbilityRange ? _previewingAbilityId : null;
+    public IReadOnlyCollection<string> DisplayedAbilityIds => _ctx?.Display?.DisplayedAbilityIds;
+    public event System.Action AbilityRangePreviewChanged;
 
     public void BeginAbilityRangePreview(Ability ability, GridSource source)
     {
@@ -227,14 +232,110 @@ public class PlayerInputController : LoggableBehaviour
         var selectable = AbilityInputState.AreaOf(ability, source, empty);
         var valid = ability.IsCastable ? AbilityInputState.ValidPicks(ability, source, empty, selectable) : selectable;
         _previewingAbilityRange = true;
-        _ctx.Display.Show(new TargetingSnapshot(source, ability, selectable, valid, empty));
+        _previewingAbilityId = ability.Id;
+        _ctx.Display.ShowAbilityRangePreview(new TargetingSnapshot(source, ability, selectable, valid, empty));
+        AbilityRangePreviewChanged?.Invoke();
+    }
+
+    public bool ToggleAbilityRangePreview(Ability ability, GridSource source)
+    {
+        if (ability == null) return false;
+        if (_previewingAbilityRange && _previewingAbilityId == ability.Id)
+        {
+            EndAbilityRangePreview();
+            return false;
+        }
+        if (!_previewingAbilityRange && State is AbilityInputState activeAbility && activeAbility.AbilityId == ability.Id)
+        {
+            TransitionTo(new PositionSelectedState(_ctx, activeAbility.Source));
+            return false;
+        }
+        if (!_previewingAbilityRange && _ctx?.Display != null)
+        {
+            if (IsDisplayedAbility(ability.Id))
+            {
+                _ctx.Display.SetTriggeredAbilityHidden(ability.Id, true);
+                State?.OnEnter();
+                AbilityRangePreviewChanged?.Invoke();
+                return false;
+            }
+            if (_ctx.Display.IsTriggeredAbilityHidden(ability.Id))
+            {
+                _ctx.Display.SetTriggeredAbilityHidden(ability.Id, false);
+                State?.OnEnter();
+                AbilityRangePreviewChanged?.Invoke();
+                return true;
+            }
+        }
+        if (State is PositionSelectedState && CanAct && source.Entity != null && _ctx.Grid.CanCast(source.Entity, ability, _ctx.Dispatcher.LocalSeat))
+        {
+            OnAbilityActivate(ability, source);
+            return true;
+        }
+        BeginAbilityRangePreview(ability, source);
+        return true;
+    }
+
+    private bool IsDisplayedAbility(string abilityId)
+    {
+        var displayed = _ctx?.Display?.DisplayedAbilityIds;
+        if (displayed == null) return false;
+        foreach (var id in displayed)
+        {
+            if (id == abilityId) return true;
+        }
+        return false;
     }
 
     public void EndAbilityRangePreview()
     {
         if (!_previewingAbilityRange) return;
         _previewingAbilityRange = false;
+        _previewingAbilityId = null;
         State?.OnEnter();
+        AbilityRangePreviewChanged?.Invoke();
+    }
+
+    public void ClearAbilityRangePreviewFlag()
+    {
+        if (!_previewingAbilityRange && _previewingAbilityId == null) return;
+        _previewingAbilityRange = false;
+        _previewingAbilityId = null;
+        AbilityRangePreviewChanged?.Invoke();
+    }
+
+    public void RefreshSummonAbilityRangePreview(string unitId, GridPosition target, GridDirectionFacing facing)
+    {
+        if (!_previewingAbilityRange || string.IsNullOrEmpty(_previewingAbilityId)) return;
+        if (_ctx?.Manager == null || _ctx.Display == null) return;
+        var displayed = _ctx.Manager.DisplayedState ?? _ctx.Grid;
+        if (displayed == null) return;
+
+        Entity entity = displayed.GetEntity(target);
+        GridSource source;
+        if (entity != null && entity.Id == unitId)
+        {
+            source = new GridSource(displayed, target, entity);
+        }
+        else if (IdRegistry<EntityConfig>.TryGet(unitId, out var config))
+        {
+            entity = _ctx.Grid.Definition.CreateEntity(config, _ctx.Dispatcher.LocalSeat, facing);
+            source = new GridSource(_ctx.Grid, target, entity);
+        }
+        else
+        {
+            return;
+        }
+
+        if (!entity.TryGetComponent<AbilityComponent>(out var abilities)) return;
+        for (var i = 0; i < abilities.List.Count; i++)
+        {
+            if (abilities.List[i].Id == _previewingAbilityId)
+            {
+                BeginAbilityRangePreview(abilities.List[i], source);
+                return;
+            }
+        }
     }
 
     public void ResetToIdle() => TransitionTo(new IdleState(_ctx));
@@ -242,16 +343,30 @@ public class PlayerInputController : LoggableBehaviour
     public void TransitionTo(PlayerInputState next)
     {
         if (ReferenceEquals(State, next)) return;
-        _previewingAbilityRange = false;
+        var sameSummonPreview = State is SummonPreviewState prevSummon
+            && next is SummonPreviewState nextSummon
+            && prevSummon.UnitId == nextSummon.UnitId;
+        var hadRangePreview = _previewingAbilityRange;
+        if (!sameSummonPreview)
+        {
+            _previewingAbilityRange = false;
+            _previewingAbilityId = null;
+            _ctx?.Display?.ClearHiddenTriggeredAbilities();
+        }
         InspectedRosterUnitId = null;
         InspectedRosterSeat = 0;
         Log($"State: {State?.GetType().Name} → {next.GetType().Name}");
         State?.OnExit();
         State = next;
         State.OnEnter();
+        if (sameSummonPreview && _previewingAbilityRange && State is SummonPreviewState activeSummon)
+        {
+            RefreshSummonAbilityRangePreview(activeSummon.UnitId, activeSummon.Target, activeSummon.Facing);
+        }
         UpdateActiveAbility();
         UpdateActiveSummonUnit();
         UpdateSelection();
+        if (hadRangePreview && !sameSummonPreview) AbilityRangePreviewChanged?.Invoke();
         TargetingChanged?.Invoke();
     }
 

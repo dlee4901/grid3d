@@ -133,7 +133,8 @@ public class MultiplayerMenu : LoggableBehaviour
         CloseKeywordTooltip();
         if (_cardPreview != null && _cardPreview.Button != null)
         {
-            _cardPreview.Button.OnClickCompleted -= OnCardPreviewClicked;
+            _cardPreview.Button.OnClickCompleted -= CloseKeywordTooltip;
+            _cardPreview.Button.OnHoldTriggered -= OnCardPreviewHeld;
         }
     }
 
@@ -762,7 +763,8 @@ public class MultiplayerMenu : LoggableBehaviour
         _cardPreview.RootRect.anchorMax = new Vector2(0f, 1f);
         _cardPreview.RootRect.pivot = new Vector2(0f, 1f);
         _cardPreview.RootRect.anchoredPosition = Vector2.zero;
-        _cardPreview.Button.OnClickCompleted += OnCardPreviewClicked;
+        _cardPreview.Button.OnClickCompleted += CloseKeywordTooltip;
+        _cardPreview.Button.OnHoldTriggered += OnCardPreviewHeld;
         _cardPreviewHost.SetActive(false);
     }
 
@@ -780,7 +782,7 @@ public class MultiplayerMenu : LoggableBehaviour
         var state = _gridManager != null && _gridManager.IsGameStarted ? _gridManager.GridState : null;
         _cardPreview.BindUnit(_previewUnitId, state, Color.white);
         _cardPreview.FitSlotToFullHeight();
-        _cardPreview.SetVisualState(playable: false, selected: false, mulliganReplace: false, hidden: false);
+        _cardPreview.SetVisualState(playable: false, mulliganReplace: false, hidden: false);
         _cardPreview.SetSpinningPortrait(true);
         var hostRect = (RectTransform)_cardPreviewHost.transform;
         hostRect.sizeDelta = new Vector2(CardItemView.CardWidth, _cardPreview.FullHeight);
@@ -845,14 +847,10 @@ public class MultiplayerMenu : LoggableBehaviour
         hostRect.position = new Vector3(leftX, topY, hostRect.position.z);
     }
 
-    private void OnCardPreviewClicked()
+    private void OnCardPreviewHeld()
     {
         if (_cardPreview == null || !TryGetPointerPosition(out var pointerPos)) return;
-        if (!_cardPreview.TryGetKeywordAt(pointerPos, out var content, out var bounds))
-        {
-            CloseKeywordTooltip();
-            return;
-        }
+        if (!_cardPreview.TryGetKeywordAt(pointerPos, out var content, out var bounds)) return;
         if (_tooltipStack == null) _tooltipStack = FindAnyObjectByType<TooltipStack>(FindObjectsInactive.Include);
         if (_tooltipStack == null) return;
         var side = IsRightAlignedSlot(_previewSeat) ? TooltipSide.Left : TooltipSide.Right;

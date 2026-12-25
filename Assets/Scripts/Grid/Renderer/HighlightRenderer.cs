@@ -40,8 +40,9 @@ public class HighlightRenderer : LoggableBehaviour
 
     private readonly Dictionary<int, HighlightType> _highlights = new();
     private int? _selectedIndex;
-    private readonly HashSet<int> _danger = new();
-    private readonly HashSet<int> _dangerFocused = new();
+    private readonly Dictionary<int, DangerHighlight> _danger = new();
+    private readonly Dictionary<int, ThreatHighlight> _threat = new();
+    private readonly Dictionary<int, ThreatHighlight> _allyThreat = new();
 
     private const float DirectionalArrowHeight = 0.02f;
     private const float GridLineHeight = 0.05f;
@@ -65,7 +66,8 @@ public class HighlightRenderer : LoggableBehaviour
         DestroyArrows();
         _highlights.Clear();
         _danger.Clear();
-        _dangerFocused.Clear();
+        _threat.Clear();
+        _allyThreat.Clear();
         _selectedIndex = null;
         _positionCubes = positionCubes;
         var state = _gridManager.GridState;
@@ -254,28 +256,60 @@ public class HighlightRenderer : LoggableBehaviour
         HideSquareDirections();
     }
 
-    public void SetDanger(IEnumerable<GridPosition> positions, IEnumerable<GridPosition> focused = null)
+    public void SetDanger(
+        IEnumerable<GridPosition> threats = null,
+        IEnumerable<GridPosition> futureDelays = null,
+        IEnumerable<GridPosition> imminentDelays = null,
+        IEnumerable<GridPosition> focusedThreats = null,
+        IEnumerable<GridPosition> focusedAllyThreats = null,
+        IEnumerable<GridPosition> focusedFutureDelays = null,
+        IEnumerable<GridPosition> focusedImminentDelays = null,
+        IEnumerable<GridPosition> allyThreats = null)
     {
         _danger.Clear();
-        _dangerFocused.Clear();
-        if (positions != null)
-        {
-            foreach (var position in positions) _danger.Add(position.Dim1);
-        }
-        if (focused != null)
-        {
-            foreach (var position in focused) _dangerFocused.Add(position.Dim1);
-        }
+        _threat.Clear();
+        _allyThreat.Clear();
+        MarkThreat(threats, ThreatHighlight.Global);
+        MarkThreat(focusedThreats, ThreatHighlight.Focused);
+        MarkAllyThreat(allyThreats, ThreatHighlight.Global);
+        MarkAllyThreat(focusedAllyThreats, ThreatHighlight.Focused);
+        MarkDanger(futureDelays, DangerHighlight.DelayFuture);
+        MarkDanger(imminentDelays, DangerHighlight.DelayImminent);
+        MarkDanger(focusedFutureDelays, DangerHighlight.DelayFutureFocused);
+        MarkDanger(focusedImminentDelays, DangerHighlight.DelayImminentFocused);
         for (var i = 0; i < _positionCubes.Length; i++)
         {
             if (_positionCubes[i] != null)
             {
-                _positionCubes[i].SetDanger(_danger.Contains(i), _dangerFocused.Contains(i));
+                var mark = _danger.TryGetValue(i, out var value) ? value : DangerHighlight.None;
+                var threat = _threat.TryGetValue(i, out var threatValue) ? threatValue : ThreatHighlight.None;
+                var allyThreat = _allyThreat.TryGetValue(i, out var allyThreatValue) ? allyThreatValue : ThreatHighlight.None;
+                _positionCubes[i].SetDanger(mark);
+                _positionCubes[i].SetThreat(threat);
+                _positionCubes[i].SetAllyThreat(allyThreat);
             }
         }
     }
 
-    public void SetDangerLines(IEnumerable<PreviewLine> lines)
+    private void MarkDanger(IEnumerable<GridPosition> positions, DangerHighlight mark)
+    {
+        if (positions == null) return;
+        foreach (var position in positions) _danger[position.Dim1] = mark;
+    }
+
+    private void MarkThreat(IEnumerable<GridPosition> positions, ThreatHighlight mark)
+    {
+        if (positions == null) return;
+        foreach (var position in positions) _threat[position.Dim1] = mark;
+    }
+
+    private void MarkAllyThreat(IEnumerable<GridPosition> positions, ThreatHighlight mark)
+    {
+        if (positions == null) return;
+        foreach (var position in positions) _allyThreat[position.Dim1] = mark;
+    }
+
+    public void SetDangerLines(IEnumerable<PreviewLine> lines, Color? lineColor = null)
     {
         if (_dangerLines == null) return;
         _dangerLineOutlines?.Clear();
@@ -291,7 +325,7 @@ public class HighlightRenderer : LoggableBehaviour
                 outlineColor.a = alphaFactor;
                 _dangerLineOutlines.Draw(line.From, line.To, outlineColor, _gridLineWidth * widthFactor + DangerLineOutlineExtraWidth);
             }
-            DrawPreviewLine(_dangerLines, line);
+            DrawPreviewLine(_dangerLines, line, lineColor);
         }
     }
 
@@ -301,9 +335,9 @@ public class HighlightRenderer : LoggableBehaviour
         DrawPreviewLine(_gridLines, line);
     }
 
-    private void DrawPreviewLine(GridLineRenderer renderer, PreviewLine line)
+    private void DrawPreviewLine(GridLineRenderer renderer, PreviewLine line, Color? lineColor = null)
     {
-        var color = _gridPalette.UIColorFor(HighlightType.EffectArea);
+        var color = lineColor ?? _gridPalette.UIColorFor(HighlightType.EffectArea);
         var alphaFactor = line.Blocked ? BlockedPreviewLineAlpha : PreviewLineAlpha;
         var widthFactor = line.Blocked ? BlockedPreviewLineWidthFactor : PreviewLineWidthFactor;
         color.a *= alphaFactor;
@@ -445,7 +479,9 @@ public class HighlightRenderer : LoggableBehaviour
             HideSquareDirections();
             return;
         }
-        _squareDirectionsRoot.transform.position = _gridRenderer.CellCenter(center);
+        var rootPos = _gridRenderer.CellCenter(center);
+        rootPos.y = _gridRenderer.SurfaceLevel(center);
+        _squareDirectionsRoot.transform.position = rootPos;
         _fillBlock ??= new MaterialPropertyBlock();
         _fillBlock.SetColor("_Color", Color.white);
         var filledIndex = filledDirection.HasValue ? (int)filledDirection.Value : -1;

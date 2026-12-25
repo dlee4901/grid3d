@@ -147,7 +147,7 @@ public class TeamBuilder : LoggableBehaviour
         _teamId = null;
         _startNewTeam = newTeam;
         GameView.ReturnScene = SceneManager.GetActiveScene().name;
-        SceneManager.LoadScene(SceneNames.TeamBuilder);
+        SceneManager.LoadScene(SceneNames.Cards);
     }
 
     private void Start()
@@ -193,7 +193,11 @@ public class TeamBuilder : LoggableBehaviour
     {
         CloseKeywordTooltip();
         if (_catalogToggleButton != null) _catalogToggleButton.OnClickCompleted -= ToggleCatalogMinimized;
-        if (_cardPreview != null && _cardPreview.Button != null) _cardPreview.Button.OnClickCompleted -= OnCardPreviewClicked;
+        if (_cardPreview != null && _cardPreview.Button != null)
+        {
+            _cardPreview.Button.OnClickCompleted -= CloseKeywordTooltip;
+            _cardPreview.Button.OnHoldTriggered -= OnCardPreviewHeld;
+        }
         if (_loadedId != null && _units.Count == 0) JsonHandler.Delete(SavedTeamStore.FileId(_map.Id, _loadedId));
         if (_gridManager == null || _gridManager.Input == null) return;
         _gridManager.Input.OnPositionPressed -= PressBoard;
@@ -354,17 +358,19 @@ public class TeamBuilder : LoggableBehaviour
     private void OnCatalogCardClicked(CatalogEntry entry)
     {
         if (entry == null) return;
-        if (TryGetPointerPosition(out var pointerPos) && entry.Card.TryGetKeywordAt(pointerPos, out var content, out var bounds))
-        {
-            OpenKeywordTooltip(content, entry.Card.VisualRect, bounds, TooltipSide.Above);
-            return;
-        }
         if (_tooltipStack != null && _tooltipStack.IsOpenFor(this))
         {
             CloseKeywordTooltip();
             return;
         }
         AddCardToDeck(entry.Config);
+    }
+
+    private void OnCatalogCardHeld(CatalogEntry entry)
+    {
+        if (entry == null || !TryGetPointerPosition(out var pointerPos)) return;
+        if (!entry.Card.TryGetKeywordAt(pointerPos, out var content, out var bounds)) return;
+        OpenKeywordTooltip(content, entry.Card.VisualRect, bounds, TooltipSide.Above);
     }
 
     private void AddCardToDeck(EntityConfig config)
@@ -1559,18 +1565,15 @@ public class TeamBuilder : LoggableBehaviour
         _cardPreview.RootRect.anchorMax = new Vector2(0f, 1f);
         _cardPreview.RootRect.pivot = new Vector2(0f, 1f);
         _cardPreview.RootRect.anchoredPosition = Vector2.zero;
-        _cardPreview.Button.OnClickCompleted += OnCardPreviewClicked;
+        _cardPreview.Button.OnClickCompleted += CloseKeywordTooltip;
+        _cardPreview.Button.OnHoldTriggered += OnCardPreviewHeld;
         _cardPreviewHost.SetActive(false);
     }
 
-    private void OnCardPreviewClicked()
+    private void OnCardPreviewHeld()
     {
         if (_cardPreview == null || !TryGetPointerPosition(out var pointerPos)) return;
-        if (!_cardPreview.TryGetKeywordAt(pointerPos, out var content, out var bounds))
-        {
-            CloseKeywordTooltip();
-            return;
-        }
+        if (!_cardPreview.TryGetKeywordAt(pointerPos, out var content, out var bounds)) return;
         OpenKeywordTooltip(content, _cardPreview.VisualRect, bounds, TooltipSide.Right);
     }
 
@@ -1609,7 +1612,7 @@ public class TeamBuilder : LoggableBehaviour
             var card = CardItemView.Create(_catalogRowsContainer, _font, _unitCardPrefab, CardItemView.DefaultPortraitSize);
             card.BindUnit(config.Id, _gridManager.GridState, teamColor);
             card.FitSlotToFullHeight();
-            card.SetVisualState(playable: false, selected: false, mulliganReplace: false, hidden: false);
+            card.SetVisualState(playable: false, mulliganReplace: false, hidden: false);
 
             var entry = new CatalogEntry
             {
@@ -1617,6 +1620,7 @@ public class TeamBuilder : LoggableBehaviour
                 Card = card
             };
             card.Button.OnClickCompleted += () => OnCatalogCardClicked(entry);
+            card.Button.OnHoldTriggered += () => OnCatalogCardHeld(entry);
             _catalogEntries.Add(entry);
         }
 
@@ -1703,7 +1707,7 @@ public class TeamBuilder : LoggableBehaviour
             var count = CountOf(entry.Config.Id);
             var remaining = Mathf.Max(0, maxCopies - count);
             var unavailable = !entry.Config.IsSummon && (remaining <= 0 || deckFull);
-            entry.Card.SetVisualState(playable: !unavailable, selected: false, mulliganReplace: unavailable, hidden: false);
+            entry.Card.SetVisualState(playable: false, mulliganReplace: unavailable, hidden: false);
         }
 
         RebuildDeckListRows();
@@ -1987,7 +1991,7 @@ public class TeamBuilder : LoggableBehaviour
         _cardPreviewHost.SetActive(true);
         _cardPreview.BindUnit(_previewUnitId, _gridManager.GridState, CurrentTeamColor());
         _cardPreview.FitSlotToFullHeight();
-        _cardPreview.SetVisualState(playable: false, selected: false, mulliganReplace: false, hidden: false);
+        _cardPreview.SetVisualState(playable: false, mulliganReplace: false, hidden: false);
         _cardPreview.SetSpinningPortrait(true);
         var hostRect = (RectTransform)_cardPreviewHost.transform;
         hostRect.sizeDelta = new Vector2(CardItemView.CardWidth, _cardPreview.FullHeight);

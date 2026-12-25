@@ -78,6 +78,7 @@ public class CardHandView : StateView
     private SquarePortrait _portraitPrefab;
     private float _portraitSize;
     private TooltipStack _tooltipStack;
+    private GameView _gameView;
 
     private bool _viewingOpponent;
     private bool _deckOpen;
@@ -162,6 +163,7 @@ public class CardHandView : StateView
     {
         _gridManager.Player.TargetingChanged += OnTargetingChanged;
         _gridManager.Player.SelectionChanged += OnSelectionChanged;
+        _gridManager.Player.AbilityRangePreviewChanged += OnAbilityRangePreviewChanged;
         _gridManager.Input.OnCancelClicked += OnCancelClicked;
         _gridManager.StateChanged += OnStateChanged;
         base.OnGameStarted();
@@ -183,6 +185,11 @@ public class CardHandView : StateView
         if (_deckBackdropButton != null) _deckBackdropButton.OnClickCompleted -= CloseDeckOverlay;
         if (_deckCloseButton != null) _deckCloseButton.OnClickCompleted -= CloseDeckOverlay;
         if (_mulliganConfirmButton != null) _mulliganConfirmButton.OnClickCompleted -= OnConfirmMulliganClicked;
+        if (_entityPreviewCard != null && _entityPreviewCard.Button != null)
+        {
+            _entityPreviewCard.Button.OnClickCompleted -= OnEntityPreviewClicked;
+            _entityPreviewCard.Button.OnHoldTriggered -= OnEntityPreviewHeld;
+        }
         if (_gridManager != null)
         {
             _gridManager.StateChanged -= OnStateChanged;
@@ -194,6 +201,7 @@ public class CardHandView : StateView
             {
                 _gridManager.Player.TargetingChanged -= OnTargetingChanged;
                 _gridManager.Player.SelectionChanged -= OnSelectionChanged;
+                _gridManager.Player.AbilityRangePreviewChanged -= OnAbilityRangePreviewChanged;
             }
         }
     }
@@ -230,6 +238,12 @@ public class CardHandView : StateView
             _previewingSlotIndex = -1;
         }
         RenderShown();
+    }
+
+    private void OnAbilityRangePreviewChanged()
+    {
+        if (_entityPreviewCard == null || _gridManager == null || _gridManager.Player == null) return;
+        _entityPreviewCard.SetActiveMiniGrids(_gridManager.Player.DisplayedAbilityIds);
     }
 
     private void OnTargetingChanged()
@@ -354,24 +368,14 @@ public class CardHandView : StateView
     private bool IsPointerInsideTooltipSource(Vector2 pointerPos)
     {
         if (_tooltipStack.ContainsPoint(pointerPos)) return true;
-        if (_trayInMulliganLayout)
+        for (var i = 0; i < _cards.Count; i++)
         {
-            for (var i = 0; i < _cards.Count; i++)
+            if (_cards[i] != null
+                && _cards[i].gameObject.activeInHierarchy
+                && RectTransformUtility.RectangleContainsScreenPoint(_cards[i].VisualRect, pointerPos, null))
             {
-                if (_cards[i] != null
-                    && _cards[i].gameObject.activeInHierarchy
-                    && RectTransformUtility.RectangleContainsScreenPoint(_cards[i].VisualRect, pointerPos, null))
-                {
-                    return true;
-                }
+                return true;
             }
-        }
-        if (_expandedCardIndex >= 0
-            && _expandedCardIndex < _cards.Count
-            && _cards[_expandedCardIndex].gameObject.activeInHierarchy
-            && RectTransformUtility.RectangleContainsScreenPoint(_cards[_expandedCardIndex].VisualRect, pointerPos, null))
-        {
-            return true;
         }
         if (_entityPreviewHost != null
             && _entityPreviewHost.activeInHierarchy
@@ -590,6 +594,7 @@ public class CardHandView : StateView
             _entityPreviewCard.RootRect.pivot = new Vector2(0f, 1f);
             _entityPreviewCard.RootRect.anchoredPosition = Vector2.zero;
             _entityPreviewCard.Button.OnClickCompleted += OnEntityPreviewClicked;
+            _entityPreviewCard.Button.OnHoldTriggered += OnEntityPreviewHeld;
         }
 
         if (hasEntity)
@@ -610,7 +615,13 @@ public class CardHandView : StateView
             _entityPreviewCard.BindUnit(summonUnitId, shown, teamColor);
             _entityPreviewCard.FitSlotToFullHeight();
         }
-        _entityPreviewCard.SetVisualState(playable: false, selected: false, mulliganReplace: false, hidden: false);
+        _entityPreviewCard.SetVisualState(playable: false, mulliganReplace: false, hidden: false);
+        var gameView = ResolveGameView();
+        _entityPreviewCard.SetAbilityAccents(gameView != null ? gameView.GetActivePreviewAbilityColors() : null);
+        var displayedAbilityIds = _gridManager != null && _gridManager.Player != null
+            ? _gridManager.Player.DisplayedAbilityIds
+            : null;
+        _entityPreviewCard.SetActiveMiniGrids(displayedAbilityIds);
         var hostRect = (RectTransform)_entityPreviewHost.transform;
         hostRect.sizeDelta = new Vector2(CardItemView.CardWidth, _entityPreviewCard.FullHeight);
         var hostElem = _entityPreviewHost.GetComponent<LayoutElement>();
@@ -622,17 +633,98 @@ public class CardHandView : StateView
         if (_entityPreviewStack != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_entityPreviewStack);
     }
 
-    private void OnEntityPreviewClicked()
+    private GameView ResolveGameView()
+    {
+        if (_gameView == null) _gameView = FindAnyObjectByType<GameView>(FindObjectsInactive.Include);
+        return _gameView;
+    }
+
+    private void OnEntityPreviewHeld()
     {
         if (_entityPreviewCard == null || !TryGetPointerPosition(out var pointerPos)) return;
-        if (!_entityPreviewCard.TryGetKeywordAt(pointerPos, out var content, out var bounds))
-        {
-            CloseKeywordTooltip();
-            return;
-        }
+        if (!_entityPreviewCard.TryGetKeywordAt(pointerPos, out var content, out var bounds)) return;
         if (_tooltipStack == null) _tooltipStack = FindAnyObjectByType<TooltipStack>(FindObjectsInactive.Include);
         if (_tooltipStack == null) return;
         _tooltipStack.OpenRoot(this, content, _entityPreviewCard.VisualRect, bounds, TooltipSide.Right);
+    }
+
+    private void OnEntityPreviewClicked()
+    {
+        if (_entityPreviewCard == null || !TryGetPointerPosition(out var pointerPos)) return;
+        CloseKeywordTooltip();
+        if (_entityPreviewCard.TryGetAbilityGridAt(pointerPos, out var abilityId))
+        {
+            ToggleEntityPreviewAbilityRange(abilityId);
+            return;
+        }
+        if (_entityPreviewCard.TryGetAbilitySectionAt(pointerPos, out var sectionAbilityId)
+            && TryResolveEntityPreviewAbility(sectionAbilityId, out var sectionAbility, out _)
+            && (ThreatMap.IsThreatAbility(sectionAbility) || GridState.IsDelayTelegraphedAbility(sectionAbility)))
+        {
+            var gameView = ResolveGameView();
+            if (gameView != null)
+            {
+                gameView.TogglePreviewAbility(sectionAbilityId);
+                _entityPreviewCard.SetAbilityAccents(gameView.GetActivePreviewAbilityColors());
+            }
+        }
+    }
+
+    private bool TryResolveEntityPreviewAbility(string abilityId, out Ability matched, out GridSource source)
+    {
+        matched = null;
+        source = default;
+        if (string.IsNullOrEmpty(abilityId) || _gridManager == null || _gridManager.Player == null) return false;
+        var displayed = _gridManager.DisplayedState ?? _gridManager.GridState;
+        if (displayed == null) return false;
+
+        Entity entity = null;
+        if (_gridManager.Player.State is SummonPreviewState summonPreview)
+        {
+            var placed = displayed.GetEntity(summonPreview.Target);
+            if (placed != null && placed.Id == summonPreview.UnitId)
+            {
+                entity = placed;
+                source = new GridSource(displayed, summonPreview.Target, placed);
+            }
+            else if (IdRegistry<EntityConfig>.TryGet(summonPreview.UnitId, out var config))
+            {
+                var baseState = _gridManager.GridState;
+                entity = baseState.Definition.CreateEntity(config, _gridManager.LocalSeat, summonPreview.Facing);
+                source = new GridSource(baseState, summonPreview.Target, entity);
+            }
+        }
+        else if (_gridManager.Player.CurrentSelection is { } selection)
+        {
+            if (selection.Entity != null)
+            {
+                entity = displayed.GetEntityByUid(selection.Entity.Uid);
+            }
+            var resolvedOnDisplayed = entity != null;
+            if (entity == null)
+            {
+                entity = displayed.GetEntity(selection.Position) ?? selection.Entity;
+            }
+            var pos = resolvedOnDisplayed ? entity.Position : selection.Position;
+            source = new GridSource(displayed, pos, entity);
+        }
+
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return false;
+        for (var i = 0; i < abilities.List.Count; i++)
+        {
+            if (abilities.List[i].Id == abilityId)
+            {
+                matched = abilities.List[i];
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void ToggleEntityPreviewAbilityRange(string abilityId)
+    {
+        if (!TryResolveEntityPreviewAbility(abilityId, out var matched, out var source)) return;
+        _gridManager.Player.ToggleAbilityRangePreview(matched, source);
     }
 
     private void RenderDeckOverlay(GridState shown, int viewedSeat, bool isLocalOwner, IReadOnlyList<string> deck, Color teamColor)
@@ -680,23 +772,20 @@ public class CardHandView : StateView
             var card = CardItemView.Create(currentRow, _font, _portraitPrefab, _portraitSize);
             card.BindUnit(deck[i], shown, teamColor);
             card.FitSlotToFullHeight();
-            card.SetVisualState(playable: false, selected: false, mulliganReplace: false, hidden: false);
+            card.SetVisualState(playable: false, mulliganReplace: false, hidden: false);
             var captured = card;
-            card.Button.OnClickCompleted += () => OnDeckCardClicked(captured);
+            card.Button.OnClickCompleted += CloseKeywordTooltip;
+            card.Button.OnHoldTriggered += () => OnDeckCardHeld(captured);
             _deckCards.Add(card);
         }
 
         LayoutRebuilder.ForceRebuildLayoutImmediate(_deckRowsContainer);
     }
 
-    private void OnDeckCardClicked(CardItemView card)
+    private void OnDeckCardHeld(CardItemView card)
     {
         if (card == null || !TryGetPointerPosition(out var pointerPos)) return;
-        if (!card.TryGetKeywordAt(pointerPos, out var content, out var bounds))
-        {
-            CloseKeywordTooltip();
-            return;
-        }
+        if (!card.TryGetKeywordAt(pointerPos, out var content, out var bounds)) return;
         if (_tooltipStack == null) _tooltipStack = FindAnyObjectByType<TooltipStack>(FindObjectsInactive.Include);
         if (_tooltipStack == null) return;
         _tooltipStack.OpenRoot(this, content, card.VisualRect, bounds, TooltipSide.Above);
@@ -704,7 +793,6 @@ public class CardHandView : StateView
 
     private void RenderCards(GridState shown, IReadOnlyList<string> hand, Color teamColor, int currentMana, bool isLocalOwner, bool inMulliganStage)
     {
-        var activeUnitId = isLocalOwner ? _gridManager.Player.ActiveSummonUnitId : null;
         string previewedUnitId = null;
         if (_gridManager.IsPreviewing && _gridManager.PreviewCommand is SummonUnitCommand summon && summon.IssuingPlayer == _gridManager.LocalSeat && isLocalOwner)
         {
@@ -719,10 +807,10 @@ public class CardHandView : StateView
             var card = CardItemView.Create(_trayRect, _font, _portraitPrefab, _portraitSize);
             card.Button.OnPressStarted += () => OnCardPressStarted(slotIndex);
             card.Button.OnClickCompleted += () => OnCardClicked(slotIndex);
+            card.Button.OnHoldTriggered += () => OnCardHeld(slotIndex);
             _cards.Add(card);
         }
 
-        var selectedIndex = ResolveSelectedCardIndex(hand, activeUnitId, inMulliganStage);
         var previewHideIndex = ResolvePreviewHideIndex(hand, previewedUnitId);
         var canSelectMulligan = inMulliganStage && isLocalOwner && shown.CanMulligan(_gridManager.LocalSeat);
         var canSummonNow = !inMulliganStage && isLocalOwner && _gridManager.Player.CanAct && shown.CanSummonAny(_gridManager.LocalSeat);
@@ -751,13 +839,12 @@ public class CardHandView : StateView
 
             var cost = IdRegistry<EntityConfig>.TryGet(unitId, out var config) ? config.Cost : 0;
             var playable = canSummonNow && cost <= currentMana;
-            var isSelected = !inMulliganStage && i == selectedIndex;
             var isMulliganMarked = canSelectMulligan && _mulliganSelected.Contains(i);
 
             var hideForPreview = i == previewHideIndex;
             var hideForDrag = _dragging && _dragMoved && _heldIndex == i;
 
-            _cards[i].SetVisualState(playable, isSelected, isMulliganMarked, hideForPreview || hideForDrag);
+            _cards[i].SetVisualState(playable, isMulliganMarked, hideForPreview || hideForDrag);
         }
 
         if (inMulliganStage && _mulliganStage != null)
@@ -992,6 +1079,17 @@ public class CardHandView : StateView
         CreateGhost(unitId, _gridManager.LocalSeat);
     }
 
+    private void OnCardHeld(int slotIndex)
+    {
+        if (_deckOpen || _dragMoved) return;
+        if (slotIndex < 0 || slotIndex >= _shownUnitIds.Count) return;
+        if (_dragging)
+        {
+            EndDrag(clearHighlights: false);
+        }
+        TryOpenKeywordTooltip(slotIndex);
+    }
+
     private void OnCardClicked(int slotIndex)
     {
         if (_dragMoved || _deckOpen || _suppressClickFrame == Time.frameCount) return;
@@ -1002,7 +1100,6 @@ public class CardHandView : StateView
 
         if (state.IsMulliganPhase)
         {
-            if (TryOpenKeywordTooltip(slotIndex)) return;
             if (_tooltipStack != null && _tooltipStack.IsOpenFor(this))
             {
                 CloseKeywordTooltip();
@@ -1017,12 +1114,6 @@ public class CardHandView : StateView
         }
 
         var activeUnitId = !_viewingOpponent && _gridManager.Player != null ? _gridManager.Player.ActiveSummonUnitId : null;
-        var isSelected = _expandedCardIndex == slotIndex || (activeUnitId != null && _shownUnitIds[slotIndex] == activeUnitId);
-        if (isSelected && TryOpenKeywordTooltip(slotIndex))
-        {
-            return;
-        }
-
         if (_tooltipStack != null && _tooltipStack.IsOpenFor(this))
         {
             CloseKeywordTooltip();
@@ -1230,7 +1321,7 @@ public class CardHandView : StateView
         highlights.Clear();
         var origin = new GridSource(state, position);
         var summonable = PositionTargeting.Summon(seat, _heldUnitId).GetSelectableSteps(origin).GetPositions();
-        if (summonable.Count > 0) highlights.Highlight(summonable, HighlightType.AvailableTargets);
+        if (summonable.Count > 0) highlights.Highlight(summonable, HighlightType.PossibleTargets);
         var preferred = _gridManager.PlacementFacing(seat);
         var facing = GridUtil.DefaultFacing(position, preferred);
         TargetingDisplay.ShowSummonEffectArea(highlights, state, seat, unitId, position, facing);

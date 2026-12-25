@@ -245,7 +245,7 @@ public class RosterModeTests
         Assert.IsTrue(beam.IsDelayed);
         Assert.AreEqual(1, beam.DelayRemaining);
 
-        var telegraphed = executor.State.GetTelegraphedPositions(includeTurnEnd: false);
+        var telegraphed = executor.State.GetImminentTelegraphedPositions();
         Assert.IsTrue(telegraphed.Contains(new GridPosition(executor.State, 26)));
         Assert.IsTrue(telegraphed.Contains(new GridPosition(executor.State, 34)));
         Assert.IsTrue(telegraphed.Contains(new GridPosition(executor.State, 42)));
@@ -314,7 +314,7 @@ public class RosterModeTests
         var pirate = executor.State.GetEntity(piratePos);
         Assert.NotNull(pirate);
 
-        var telegraphs = executor.State.GetTelegraphedPositionsFor(pirate, includeTurnEnd: false);
+        var telegraphs = executor.State.GetDelayTelegraphedPositionsFor(pirate, out _);
         Assert.IsTrue(telegraphs.Contains(aheadPos));
 
         var preview = executor.Preview(SummonUnitCommand.From(2, "Devil", aheadPos, GridDirectionFacing.South));

@@ -100,7 +100,12 @@ public class SummonPreviewState : PlayerInputState
             Ctx.Controller.TransitionTo(new SummonPreviewState(Ctx, UnitId, clicked.Position, Facing));
             return;
         }
-        Back();
+        if (clicked.Entity != null)
+        {
+            Ctx.Controller.TransitionTo(SelectPosition(clicked));
+            return;
+        }
+        Ctx.Controller.TransitionTo(new IdleState(Ctx));
     }
 
     public override void OnReleasedOffGrid()
@@ -117,7 +122,7 @@ public class SummonPreviewState : PlayerInputState
     {
         if (unitId == UnitId)
         {
-            Back();
+            Ctx.Controller.TransitionTo(new IdleState(Ctx));
             return;
         }
         base.OnSummonUnitSelected(unitId);
@@ -144,6 +149,7 @@ public class SummonPreviewState : PlayerInputState
         if (!GridUtil.IsValidFacing(Target, snapped) || snapped == _aimFacing) return;
         _aimFacing = snapped;
         Ctx.Display.ShowSummonPreview(UnitId, Target, _aimFacing, _summonable);
+        Ctx.Controller.RefreshSummonAbilityRangePreview(UnitId, Target, _aimFacing);
     }
 
     private void FinishAim()
@@ -162,5 +168,4 @@ public class SummonPreviewState : PlayerInputState
         return dz >= 0f ? GridDirectionFacing.North : GridDirectionFacing.South;
     }
 
-    private void Back() => Ctx.Controller.TransitionTo(new SummonSelectedState(Ctx, UnitId));
 }

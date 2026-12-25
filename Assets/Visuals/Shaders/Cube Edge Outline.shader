@@ -15,7 +15,14 @@ Shader "Grid3D/Cube Edge Outline"
         _BracketOutlineWidth("Corner Bracket Outline Width (world units)", Float) = 0.015
         _BracketInset("Corner Bracket Inset (world units)", Float) = 0.09
         _BracketThickness("Corner Bracket Thickness (world units)", Float) = 0.045
-        _BracketLength("Corner Bracket Arm Length (world units)", Float) = 0.22
+        _BracketLength("Corner Bracket Arm Length (world units)", Float) = 0.16
+        [HDR] _StripeColor("Diagonal Stripe Color", Color) = (0, 0, 0, 0)
+        _StripeOutlineColor("Diagonal Stripe Outline Color", Color) = (0, 0, 0, 0)
+        [HDR] _AllyStripeColor("Ally Diagonal Stripe Color", Color) = (0, 0, 0, 0)
+        _AllyStripeOutlineColor("Ally Diagonal Stripe Outline Color", Color) = (1, 1, 1, 0)
+        _StripeDensity("Diagonal Stripe Density", Float) = 3
+        _StripeWidth("Diagonal Stripe Width", Range(0, 1)) = 0.28
+        _StripeOutlineWidth("Diagonal Stripe Outline Width", Range(0, 0.25)) = 0.035
     }
 
     SubShader
@@ -61,6 +68,13 @@ Shader "Grid3D/Cube Edge Outline"
                 float _BracketInset;
                 float _BracketThickness;
                 float _BracketLength;
+                float4 _StripeColor;
+                float4 _StripeOutlineColor;
+                float4 _AllyStripeColor;
+                float4 _AllyStripeOutlineColor;
+                float _StripeDensity;
+                float _StripeWidth;
+                float _StripeOutlineWidth;
             CBUFFER_END
 
             struct Attributes
@@ -126,6 +140,38 @@ Shader "Grid3D/Cube Edge Outline"
                 float3 edgeLine = lerp(_OutlineColor.rgb * _OutlineColor.a, float3(0, 0, 0), lit) + emission;
                 float coverage = outline * max(_OutlineColor.a, lit);
                 half3 rgb = edgeLine * outline + faceEmission * (1.0 - outline);
+
+                float halfStripeWidth = _StripeWidth * 0.5;
+                float stripeOuterHalf = halfStripeWidth + _StripeOutlineWidth;
+                float innerBound = _Inset + _Thickness + 0.025;
+                float innerArea = smoothstep(innerBound - aa, innerBound + aa, distanceToEdge);
+                float topInner = isTop * innerArea * (1.0 - outline);
+
+                float stripeCoord = (input.positionOS.x + input.positionOS.z + 1.0) * _StripeDensity;
+                float stripePhase = abs(frac(stripeCoord) - 0.5);
+                float stripeAA = max(fwidth(stripeCoord) * _Smoothing, 1e-5);
+                float stripeFillMask = (1.0 - smoothstep(halfStripeWidth - stripeAA, halfStripeWidth + stripeAA, stripePhase)) * topInner;
+                float stripeOuterMask = (1.0 - smoothstep(stripeOuterHalf - stripeAA, stripeOuterHalf + stripeAA, stripePhase)) * topInner;
+                float stripeHasColor = step(0.001, _StripeColor.a);
+                float stripeOutlineAlpha = saturate(stripeOuterMask - stripeFillMask) * saturate(_StripeOutlineColor.a) * stripeHasColor;
+                float stripeFillAlpha = stripeFillMask * saturate(_StripeColor.a);
+                coverage = coverage + stripeOutlineAlpha * (1.0 - coverage);
+                rgb = rgb * (1.0 - stripeOutlineAlpha) + _StripeOutlineColor.rgb * stripeOutlineAlpha;
+                coverage = coverage + stripeFillAlpha * (1.0 - coverage);
+                rgb = rgb * (1.0 - stripeFillAlpha) + _StripeColor.rgb * stripeFillAlpha;
+
+                float allyCoord = (input.positionOS.x - input.positionOS.z + 1.0) * _StripeDensity;
+                float allyPhase = abs(frac(allyCoord) - 0.5);
+                float allyAA = max(fwidth(allyCoord) * _Smoothing, 1e-5);
+                float allyFillMask = (1.0 - smoothstep(halfStripeWidth - allyAA, halfStripeWidth + allyAA, allyPhase)) * topInner;
+                float allyOuterMask = (1.0 - smoothstep(stripeOuterHalf - allyAA, stripeOuterHalf + allyAA, allyPhase)) * topInner;
+                float allyHasColor = step(0.001, _AllyStripeColor.a);
+                float allyOutlineAlpha = saturate(allyOuterMask - allyFillMask) * saturate(_AllyStripeOutlineColor.a) * allyHasColor;
+                float allyFillAlpha = allyFillMask * saturate(_AllyStripeColor.a);
+                coverage = coverage + allyOutlineAlpha * (1.0 - coverage);
+                rgb = rgb * (1.0 - allyOutlineAlpha) + _AllyStripeOutlineColor.rgb * allyOutlineAlpha;
+                coverage = coverage + allyFillAlpha * (1.0 - coverage);
+                rgb = rgb * (1.0 - allyFillAlpha) + _AllyStripeColor.rgb * allyFillAlpha;
 
                 float halfBracketT = _BracketThickness * 0.5;
                 float halfBracketL = _BracketLength * 0.5;

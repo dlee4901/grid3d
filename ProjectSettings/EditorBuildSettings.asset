@@ -21,7 +21,7 @@ EditorBuildSettings:
     path: Assets/Scenes/GameScene.unity
     guid: 8f4c2a19d7e34b659102c8e7a5d3b421
   - enabled: 1
-    path: Assets/Scenes/TeamBuilderScene.unity
+    path: Assets/Scenes/CardScene.unity
     guid: 8f4c2a19d7e34b659102c8e7a5d3b422
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}

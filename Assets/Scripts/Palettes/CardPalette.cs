@@ -17,24 +17,21 @@ public class CardPalette : ScriptableObject
     [SerializeField] private float _cardAspectRatio = 1.5f;
     [SerializeField] private float _borderThickness = 4f;
     [SerializeField] private int _outerCornerRadius = 8;
-    [SerializeField] private int _innerCornerRadius = 8;
     [SerializeField] private float _portraitSize = 112f;
     [SerializeField] private float _restingPeekHeight = 131f;
     [SerializeField] private float _expandedSlideExtra = 12f;
     [SerializeField] private float _mulliganAlpha = 0.52f;
     [SerializeField] private float _headerOutlineThickness = 2f;
-    [SerializeField] private float _portraitInset = 2f;
-    [SerializeField] private float _livePortraitInset = 3f;
+    [SerializeField] private bool _showPortraitFrame;
 
     [Header("Card Frame & Surfaces")]
     [SerializeField] private Color32 _cardBodyFill = new Color32(32, 36, 44, 255);
     [SerializeField] private Color32 _headerFill = new Color32(26, 29, 35, 255);
     [SerializeField] private float _sectionDividerThickness = 2f;
-    [SerializeField] private Color32 _portraitRecessFill = new Color32(19, 22, 27, 255);
+    [SerializeField, Range(0f, 1f)] private float _sectionAccentFillBlend = 0.125f;
     [SerializeField] private Color32 _portraitFrameBorder = new Color32(47, 53, 66, 255);
     [SerializeField] private Color32 _cardNeutralBorder = new Color32(58, 65, 78, 255);
-    [SerializeField] private Color32 _cardPlayableBorder = new Color32(106, 190, 255, 255);
-    [SerializeField] private Color32 _cardSelectedBorder = new Color32(255, 208, 72, 255);
+    [SerializeField] private Color32 _cardPlayableBorder = new Color32(255, 255, 255, 255);
     [SerializeField] private Color32 _mulliganGreyOverlay = new Color32(18, 21, 27, 150);
 
     [Header("Header & Mana")]
@@ -42,11 +39,11 @@ public class CardPalette : ScriptableObject
     [SerializeField] private Color32 _bodyTextColor = new Color32(226, 231, 240, 255);
     [SerializeField] private Color32 _manaFill = new Color32(24, 106, 214, 255);
     [SerializeField] private Color32 _manaBorder = new Color32(106, 190, 255, 255);
-    [SerializeField] private float _manaDiamondSlotSize = 48f;
-    [SerializeField] private float _manaDiamondInnerSize = 30f;
+    [SerializeField] private float _manaDiamondSlotSize = 54f;
+    [SerializeField] private float _manaDiamondInnerSize = 34f;
     [SerializeField] private Color32 _healthFill = new Color32(238, 76, 42, 255);
     [SerializeField] private Color32 _healthBorder = new Color32(255, 134, 142, 255);
-    [SerializeField] private float _healthBadgeSize = 34f;
+    [SerializeField] private float _healthBadgeSize = 40f;
 
     [Header("Fonts (Optional Per-Section Overrides)")]
     [SerializeField] private TMP_FontAsset _titleFont;
@@ -56,7 +53,10 @@ public class CardPalette : ScriptableObject
     [SerializeField] private TMP_FontAsset _pillFont;
 
     [Header("Font Sizes")]
-    [SerializeField] private float _headerFontSize = 18f;
+    [SerializeField] private float _headerFontSize = 22f;
+    [SerializeField] private float _headerLineSpacing = -35f;
+    [SerializeField] private float _manaFontSize = 28f;
+    [SerializeField] private float _healthFontSize = 22f;
     [SerializeField] private float _pillFontSize = 16f;
     [SerializeField] private float _statBadgeFontSize = 16f;
     [SerializeField] private float _bodyFontSize = 18f;
@@ -99,6 +99,10 @@ public class CardPalette : ScriptableObject
     [SerializeField] private float _miniGridMultiArrowScale = 0.92f;
     [SerializeField] private float _miniGridSingleArrowScale = 0.86f;
     [SerializeField] private bool _miniGridAlignTop = true;
+    [SerializeField] private Color32 _miniGridBracketColor = new Color32(255, 255, 255, 255);
+    [SerializeField] private float _miniGridBracketThickness = 2f;
+    [SerializeField] private float _miniGridBracketLength = 8f;
+    [SerializeField] private float _miniGridBracketOutset = 4f;
 
     [Header("Tabs & Stat Badges")]
     [SerializeField] private Color32 _tabFill = new Color32(34, 41, 52, 255);
@@ -124,23 +128,20 @@ public class CardPalette : ScriptableObject
     public float CardHeight => CardWidth * CardAspectRatio;
     public float BorderThickness => Mathf.Max(0f, _borderThickness);
     public int OuterCornerRadius => Mathf.Max(0, _outerCornerRadius);
-    public int InnerCornerRadius => Mathf.Max(0, _innerCornerRadius);
     public float PortraitSize => Mathf.Max(1f, _portraitSize);
     public float RestingPeekHeight => Mathf.Max(1f, _restingPeekHeight);
     public float ExpandedSlideExtra => _expandedSlideExtra;
     public float MulliganAlpha => Mathf.Clamp01(_mulliganAlpha);
     public float HeaderOutlineThickness => Mathf.Max(2f, _headerOutlineThickness);
-    public float PortraitInset => Mathf.Max(0f, _portraitInset);
-    public float LivePortraitInset => Mathf.Max(0f, _livePortraitInset);
+    public bool ShowPortraitFrame => _showPortraitFrame;
 
     public Color32 CardBodyFill => _cardBodyFill;
     public Color32 HeaderFill => _headerFill;
     public float SectionDividerThickness => Mathf.Max(1f, _sectionDividerThickness);
-    public Color32 PortraitRecessFill => _portraitRecessFill;
+    public float SectionAccentFillBlend => Mathf.Clamp01(_sectionAccentFillBlend);
     public Color32 PortraitFrameBorder => _portraitFrameBorder;
     public Color32 CardNeutralBorder => _cardNeutralBorder;
     public Color32 CardPlayableBorder => _cardPlayableBorder;
-    public Color32 CardSelectedBorder => _global != null ? (Color32)_global.Selection : _cardSelectedBorder;
     public Color32 MulliganGreyOverlay => _mulliganGreyOverlay;
 
     public Color32 TitleColor => _titleColor;
@@ -160,6 +161,9 @@ public class CardPalette : ScriptableObject
     public TMP_FontAsset PillFont => _pillFont;
 
     public float HeaderFontSize => Mathf.Max(1f, _headerFontSize);
+    public float HeaderLineSpacing => _headerLineSpacing;
+    public float ManaFontSize => Mathf.Max(1f, _manaFontSize);
+    public float HealthFontSize => Mathf.Max(1f, _healthFontSize);
     public float PillFontSize => Mathf.Max(1f, _pillFontSize);
     public float StatBadgeFontSize => Mathf.Max(1f, _statBadgeFontSize);
     public float BodyFontSize => Mathf.Max(1f, _bodyFontSize);
@@ -201,6 +205,10 @@ public class CardPalette : ScriptableObject
     public float MiniGridMultiArrowScale => Mathf.Clamp01(_miniGridMultiArrowScale);
     public float MiniGridSingleArrowScale => Mathf.Clamp01(_miniGridSingleArrowScale);
     public bool MiniGridAlignTop => _miniGridAlignTop;
+    public Color32 MiniGridBracketColor => _miniGridBracketColor;
+    public float MiniGridBracketThickness => Mathf.Max(1f, _miniGridBracketThickness);
+    public float MiniGridBracketLength => Mathf.Max(1f, _miniGridBracketLength);
+    public float MiniGridBracketOutset => Mathf.Max(0f, _miniGridBracketOutset);
 
     public Color32 TabFill => _tabFill;
     public Color32 TabText => _tabText;

@@ -269,7 +269,31 @@ public static class TargetingShape
             {
                 panels.Add(new AbilityShapePanel("Area", true, false, combined));
             }
+            return;
         }
+
+        AbilityShapePanel fallback = null;
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var panel = BuildEffectTargetPanel(steps[i].Target);
+            if (panel == null) continue;
+            var hasNonOrigin = false;
+            for (var c = 0; c < panel.Cells.Count; c++)
+            {
+                if (panel.Cells[c].X != 0 || panel.Cells[c].Y != 0)
+                {
+                    hasNonOrigin = true;
+                    break;
+                }
+            }
+            if (hasNonOrigin)
+            {
+                panels.Add(panel);
+                return;
+            }
+            fallback ??= panel;
+        }
+        if (fallback != null) panels.Add(fallback);
     }
 
     private static AbilityShapePanel BuildEffectTargetPanel(EffectTargeting target)

@@ -40,6 +40,18 @@ public class GridRenderer : LoggableBehaviour
         => _grid.CellToWorld(new Vector3Int(position.Dim2.x, position.Dim2.y, 0))
            + new Vector3(0.5f, _gridGroundLevel + heightOffset, 0.5f);
 
+    public float SurfaceLevel(GridPosition position)
+    {
+        if (_gridManager != null
+            && _gridManager.IsGameStarted
+            && _gridManager.DisplayedState.TryGetTerrain(position, out var terrain)
+            && terrain == TerrainType.Water)
+        {
+            return _gridGroundLevel - _waterDepth;
+        }
+        return _gridGroundLevel;
+    }
+
     private void Start()
     {
         _gridManager.GameStarted += OnGameStarted;

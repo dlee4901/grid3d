@@ -5,8 +5,11 @@ public class TargetingDisplay
 {
     private readonly GridManager _manager;
     private readonly HighlightRenderer _highlights;
+    private readonly HashSet<string> _displayedAbilityIds = new();
+    private readonly HashSet<string> _hiddenTriggeredAbilityIds = new();
 
     public bool Enabled { get; set; } = true;
+    public IReadOnlyCollection<string> DisplayedAbilityIds => _displayedAbilityIds;
 
     public TargetingDisplay(GridManager manager, HighlightRenderer highlights)
     {
@@ -14,8 +17,32 @@ public class TargetingDisplay
         _highlights = highlights;
     }
 
+    public bool IsTriggeredAbilityHidden(string abilityId)
+    {
+        return !string.IsNullOrEmpty(abilityId) && _hiddenTriggeredAbilityIds.Contains(abilityId);
+    }
+
+    public void SetTriggeredAbilityHidden(string abilityId, bool hidden)
+    {
+        if (string.IsNullOrEmpty(abilityId)) return;
+        if (hidden)
+        {
+            _hiddenTriggeredAbilityIds.Add(abilityId);
+        }
+        else
+        {
+            _hiddenTriggeredAbilityIds.Remove(abilityId);
+        }
+    }
+
+    public void ClearHiddenTriggeredAbilities()
+    {
+        _hiddenTriggeredAbilityIds.Clear();
+    }
+
     public void ShowSources(GridPosition? selected, HashSet<GridPosition> available)
     {
+        _displayedAbilityIds.Clear();
         _manager.ClearPreview();
         _highlights.Clear();
         if (!Enabled)
@@ -29,6 +56,7 @@ public class TargetingDisplay
 
     public void ShowSummon(HashSet<GridPosition> summonable)
     {
+        _displayedAbilityIds.Clear();
         _manager.ClearPreview();
         _highlights.Clear();
         _highlights.SetSelected(null);
@@ -39,15 +67,24 @@ public class TargetingDisplay
     public void ShowSummonPreview(string unitId, GridPosition target, GridDirectionFacing facing, HashSet<GridPosition> summonable)
     {
         if (!Enabled) return;
+        _displayedAbilityIds.Clear();
         _highlights.SetSelected(null);
         _highlights.Clear();
-        if (summonable != null) _highlights.Highlight(summonable, HighlightType.AvailableTargets);
+        if (summonable != null) _highlights.Highlight(summonable, HighlightType.PossibleTargets);
         if (!_manager.Preview(seat => SummonUnitCommand.From(seat, unitId, target, facing)))
         {
             _manager.ClearPreview();
             return;
         }
-        ShowSummonEffectArea(_highlights, _manager.GridState, _manager.LocalSeat, unitId, target, facing);
+        ShowSummonEffectArea(
+            _highlights,
+            _manager.GridState,
+            _manager.LocalSeat,
+            unitId,
+            target,
+            facing,
+            _hiddenTriggeredAbilityIds,
+            _displayedAbilityIds);
         ShowPreviewedTreeFalls();
         _highlights.Highlight(new HashSet<GridPosition> { target }, HighlightType.ConfirmTarget);
         if (IdRegistry<EntityConfig>.TryGet(unitId, out var config) && !config.IsSpell && config.HasFacing)
@@ -64,7 +101,9 @@ public class TargetingDisplay
         int seat,
         string unitId,
         GridPosition target,
-        GridDirectionFacing facing)
+        GridDirectionFacing facing,
+        HashSet<string> excludedAbilityIds = null,
+        HashSet<string> displayedAbilityIds = null)
     {
         if (string.IsNullOrEmpty(unitId) || !IdRegistry<EntityConfig>.TryGet(unitId, out var config)) return;
         var previewEntity = state.Definition.CreateEntity(config, seat, facing);
@@ -75,6 +114,7 @@ public class TargetingDisplay
         var previewLines = new List<PreviewLine>();
         foreach (var ability in abilities.List)
         {
+            if (excludedAbilityIds != null && excludedAbilityIds.Contains(ability.Id)) continue;
             var isSpellCast = config.IsSpell && !config.TargetsDeck && ability.Trigger == null;
             var isPlayedTrigger = ability.Trigger != null && ability.Trigger.On == GameEvent.Played;
             var isDelayedTurnTrigger = ability.Config.Delay > 0
@@ -89,7 +129,17 @@ public class TargetingDisplay
                 continue;
             }
             if (!isSpellCast && !isPlayedTrigger) continue;
-            AddTriggeredEffectTiles(ability, origin, 0, rangeTiles, effectTiles, previewLines);
+            var abilityRange = new HashSet<GridPosition>();
+            var abilityEffects = new HashSet<GridPosition>();
+            var abilityLines = new List<PreviewLine>();
+            AddTriggeredEffectTiles(ability, origin, 0, abilityRange, abilityEffects, abilityLines);
+            if (abilityRange.Count > 0 || abilityEffects.Count > 0 || abilityLines.Count > 0)
+            {
+                displayedAbilityIds?.Add(ability.Id);
+                rangeTiles.UnionWith(abilityRange);
+                effectTiles.UnionWith(abilityEffects);
+                previewLines.AddRange(abilityLines);
+            }
         }
         if (rangeTiles.Count > 0) highlights.Highlight(rangeTiles, HighlightType.EffectRange);
         if (effectTiles.Count > 0) highlights.Highlight(effectTiles, HighlightType.EffectArea);
@@ -115,7 +165,18 @@ public class TargetingDisplay
         {
             if (ability.Trigger == null || ability.Trigger.On != GameEvent.Moved) continue;
             if (ability.Locked) continue;
-            AddTriggeredEffectTiles(ability, gridOrigin, traversed, rangeTiles, effectTiles, previewLines);
+            if (_hiddenTriggeredAbilityIds.Contains(ability.Id)) continue;
+            var abilityRange = new HashSet<GridPosition>();
+            var abilityEffects = new HashSet<GridPosition>();
+            var abilityLines = new List<PreviewLine>();
+            AddTriggeredEffectTiles(ability, gridOrigin, traversed, abilityRange, abilityEffects, abilityLines);
+            if (abilityRange.Count > 0 || abilityEffects.Count > 0 || abilityLines.Count > 0)
+            {
+                _displayedAbilityIds.Add(ability.Id);
+                rangeTiles.UnionWith(abilityRange);
+                effectTiles.UnionWith(abilityEffects);
+                previewLines.AddRange(abilityLines);
+            }
         }
         if (rangeTiles.Count > 0) _highlights.Highlight(rangeTiles, HighlightType.EffectRange);
         if (effectTiles.Count > 0) _highlights.Highlight(effectTiles, HighlightType.EffectArea);
@@ -196,9 +257,35 @@ public class TargetingDisplay
         }
     }
 
+    public void ShowAbilityRangePreview(TargetingSnapshot snapshot)
+    {
+        if (!Enabled) return;
+        _displayedAbilityIds.Clear();
+        _displayedAbilityIds.Add(snapshot.Ability.Id);
+        var targeting = snapshot.Ability.Targeting;
+        _highlights.SetSelected(snapshot.Source.Position);
+        _highlights.Clear();
+        if (targeting == null)
+        {
+            var rangeTiles = new HashSet<GridPosition>();
+            var effectTiles = new HashSet<GridPosition>();
+            var previewLines = new List<PreviewLine>();
+            AddTriggeredEffectTiles(snapshot.Ability, snapshot.Source, 0, rangeTiles, effectTiles, previewLines);
+            foreach (var pos in snapshot.Selectable.GetPositions()) effectTiles.Add(pos);
+            if (rangeTiles.Count > 0) _highlights.Highlight(rangeTiles, HighlightType.EffectRange);
+            if (effectTiles.Count > 0) _highlights.Highlight(effectTiles, HighlightType.EffectArea);
+            foreach (var line in previewLines) _highlights.PreviewLine(line);
+            return;
+        }
+        _highlights.Highlight(snapshot.Selectable, HighlightType.PossibleTargets);
+        _highlights.Highlight(snapshot.Valid, HighlightType.AvailableTargets);
+    }
+
     public void Show(TargetingSnapshot snapshot)
     {
         if (!Enabled) return;
+        _displayedAbilityIds.Clear();
+        _displayedAbilityIds.Add(snapshot.Ability.Id);
         var targeting = snapshot.Ability.Targeting;
         _highlights.SetSelected(snapshot.Source.Position);
         _highlights.Clear();

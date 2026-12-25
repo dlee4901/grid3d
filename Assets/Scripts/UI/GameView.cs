@@ -9,13 +9,13 @@ public class GameView : StateView
 {
     [SerializeField] private EntityRenderer _entityRenderer;
     [SerializeField] private CameraRig _cameraRig;
-    [SerializeField] private InteractableUI _toggleHealth;
+    [SerializeField] private InteractableUI _toggleInfo;
     [SerializeField] private InteractableUI _toggleDanger;
-    [SerializeField] private InteractableUI _toggleTurnEnd;
+    [SerializeField] private InteractableUI _toggleDelay;
     [SerializeField] private InteractableUI _togglePerspective;
-    [SerializeField] private Image _healthBorder;
+    [SerializeField] private Image _infoBorder;
     [SerializeField] private Image _dangerBorder;
-    [SerializeField] private Image _turnEndBorder;
+    [SerializeField] private Image _delayBorder;
     [SerializeField] private Image _perspectiveBorder;
     [SerializeField] private InteractableUI _cameraCenter;
     [SerializeField] private InteractableUI _cameraRotate;
@@ -31,7 +31,6 @@ public class GameView : StateView
     [SerializeField] private string _backScene = SceneNames.MainMenu;
 
     public static string ReturnScene { get; set; }
-    public bool ShowTurnEndTelegraphs => _showTurnEndTelegraphs;
 
     public void SetPlayerName(int seat, string name)
     {
@@ -58,14 +57,17 @@ public class GameView : StateView
     private static readonly Color32 FallbackTimerPanelFill = new Color32(22, 26, 33, 244);
 
     private bool _showDanger;
-    private bool _showTurnEndTelegraphs;
+    private bool _showAllyRange;
     private bool _cardHudApplied;
     private RectTransform _sharedTimerContainer;
     private Image _sharedTimerIcon;
     private TMP_Text _sharedTimerText;
     private int _shownSharedTimerSeconds = int.MinValue;
     private HashSet<GridPosition> _cachedThreatAll;
+    private HashSet<GridPosition> _cachedAllyThreatAll;
     private readonly Dictionary<int, HashSet<GridPosition>> _cachedThreatByUnit = new();
+    private readonly HashSet<string> _disabledPreviewAbilities = new();
+    private (int EntityUid, string SummonUnitId) _previewTargetKey;
 
     protected override void Start()
     {
@@ -75,9 +77,27 @@ public class GameView : StateView
         if (_endTurnPreview != null) _endTurnPreview.OnClickCompleted += _gridManager.Player.ToggleEndTurnPreview;
         _gridManager.Player.TargetingChanged += RenderShown;
         _gridManager.Player.SelectionChanged += OnSelectionChanged;
-        if (_toggleHealth != null) _toggleHealth.OnClickCompleted += ToggleHealth;
+        if (_toggleInfo != null)
+        {
+            _toggleInfo.OnClickCompleted += ToggleInfo;
+            var infoIcon = _toggleInfo.transform.Find("Icon")?.GetComponent<Image>();
+            if (infoIcon != null)
+            {
+                infoIcon.sprite = TermIconSprites.HeartSprite;
+                infoIcon.preserveAspect = true;
+            }
+        }
         if (_toggleDanger != null) _toggleDanger.OnClickCompleted += ToggleDanger;
-        if (_toggleTurnEnd != null) _toggleTurnEnd.OnClickCompleted += ToggleTurnEnd;
+        if (_toggleDelay != null)
+        {
+            _toggleDelay.OnClickCompleted += ToggleAllyRange;
+            var allyRangeIcon = _toggleDelay.transform.Find("Icon")?.GetComponent<Image>();
+            if (allyRangeIcon != null)
+            {
+                allyRangeIcon.sprite = TermIconSprites.SwordSprite;
+                allyRangeIcon.preserveAspect = true;
+            }
+        }
         if (_togglePerspective != null) _togglePerspective.OnClickCompleted += TogglePerspective;
         if (_cameraCenter != null) _cameraCenter.OnClickCompleted += _cameraRig.ResetView;
         if (_cameraRotate != null) _cameraRotate.OnClickCompleted += _cameraRig.Rotate;
@@ -103,9 +123,9 @@ public class GameView : StateView
             _gridManager.Player.TargetingChanged -= RenderShown;
             _gridManager.Player.SelectionChanged -= OnSelectionChanged;
         }
-        if (_toggleHealth != null) _toggleHealth.OnClickCompleted -= ToggleHealth;
+        if (_toggleInfo != null) _toggleInfo.OnClickCompleted -= ToggleInfo;
         if (_toggleDanger != null) _toggleDanger.OnClickCompleted -= ToggleDanger;
-        if (_toggleTurnEnd != null) _toggleTurnEnd.OnClickCompleted -= ToggleTurnEnd;
+        if (_toggleDelay != null) _toggleDelay.OnClickCompleted -= ToggleAllyRange;
         if (_togglePerspective != null) _togglePerspective.OnClickCompleted -= TogglePerspective;
         if (_gridManager != null) _gridManager.DisplayChanged -= ClearDangerCache;
         if (_cameraCenter != null && _cameraRig != null) _cameraCenter.OnClickCompleted -= _cameraRig.ResetView;
@@ -199,7 +219,7 @@ public class GameView : StateView
             _cameraRig.SetBottomInsetFraction(0.22f);
         }
 
-        var controlsPanel = FindAncestorByName(_toggleHealth != null ? _toggleHealth.transform : null, "ControlsPanel");
+        var controlsPanel = FindAncestorByName(_toggleInfo != null ? _toggleInfo.transform : null, "ControlsPanel");
         if (controlsPanel != null)
         {
             controlsPanel.anchorMin = new Vector2(1f, 1f);
@@ -476,53 +496,183 @@ public class GameView : StateView
 
     private void OnSelectionChanged(GridSource? source) => RefreshDanger();
 
+    public Dictionary<string, Color32> GetActivePreviewAbilityColors()
+    {
+        var colors = new Dictionary<string, Color32>();
+        if (_gridManager == null || !_gridManager.IsGameStarted || _gridManager.Player == null) return colors;
+        var palette = _gridManager.Renderer != null && _gridManager.Renderer.Highlights != null
+            ? _gridManager.Renderer.Highlights.Palette
+            : null;
+        if (palette == null) return colors;
+
+        SyncPreviewTarget();
+        var state = _gridManager.DisplayedState;
+        if (state == null) return colors;
+
+        Entity entity = null;
+        var isPlayerControlled = false;
+        var isAlly = false;
+
+        if (_gridManager.Player.CurrentSelection is { Entity: { } selected })
+        {
+            entity = FindEntity(state, selected);
+            if (entity != null
+                && entity.TryGetComponent<ControlComponent>(out var control)
+                && control.PlayerController != 0)
+            {
+                isPlayerControlled = true;
+                isAlly = control.Side == state.Definition.SideOf(_gridManager.LocalSeat);
+            }
+        }
+        else if (_gridManager.Player.State is SummonPreviewState summonPreview)
+        {
+            entity = state.GetEntity(summonPreview.Target);
+            isPlayerControlled = true;
+            isAlly = true;
+        }
+
+        if (entity == null || !entity.TryGetComponent<AbilityComponent>(out var abilities)) return colors;
+
+        for (var i = 0; i < abilities.List.Count; i++)
+        {
+            var ability = abilities.List[i];
+            if (_disabledPreviewAbilities.Contains(ability.Id)) continue;
+
+            if (GridState.IsDelayTelegraphedAbility(ability))
+            {
+                var delayColor = GridState.IsImminentDelayTelegraphedAbility(ability)
+                    ? palette.DangerSelectedUIColor
+                    : palette.DelayWarningSelectedUIColor;
+                colors[ability.Id] = (Color32)delayColor;
+                continue;
+            }
+
+            if (isPlayerControlled && ThreatMap.IsThreatAbility(ability))
+            {
+                var threatColor = isAlly
+                    ? palette.AllyThreatUIColor
+                    : palette.ThreatSelectedUIColor;
+                colors[ability.Id] = (Color32)threatColor;
+            }
+        }
+
+        return colors;
+    }
+
+    public void TogglePreviewAbility(string abilityId)
+    {
+        if (string.IsNullOrEmpty(abilityId)) return;
+        SyncPreviewTarget();
+        if (!_disabledPreviewAbilities.Add(abilityId))
+        {
+            _disabledPreviewAbilities.Remove(abilityId);
+        }
+        RefreshDanger();
+    }
+
+    private void SyncPreviewTarget()
+    {
+        (int EntityUid, string SummonUnitId) key = (0, null);
+        if (_gridManager != null && _gridManager.Player != null)
+        {
+            if (_gridManager.Player.CurrentSelection is { Entity: { } selected })
+            {
+                key = (selected.Uid, null);
+            }
+            else if (_gridManager.Player.State is SummonPreviewState summonPreview)
+            {
+                key = (0, summonPreview.UnitId);
+            }
+        }
+        if (key != _previewTargetKey)
+        {
+            _previewTargetKey = key;
+            _disabledPreviewAbilities.Clear();
+        }
+    }
+
     private void ClearDangerCache()
     {
         _cachedThreatAll = null;
+        _cachedAllyThreatAll = null;
         _cachedThreatByUnit.Clear();
     }
 
     private void RefreshDanger()
     {
         if (!_gridManager.IsGameStarted) return;
+        SyncPreviewTarget();
+        var excluded = _disabledPreviewAbilities.Count > 0 ? _disabledPreviewAbilities : null;
         var state = _gridManager.DisplayedState;
-        var overlay = new HashSet<GridPosition>();
+        HashSet<GridPosition> threats = null;
         if (_showDanger)
         {
             if (_cachedThreatAll == null)
             {
                 _cachedThreatAll = ThreatMap.For(state, _gridManager.LocalSeat);
             }
-            foreach (var pos in _cachedThreatAll) overlay.Add(pos);
+            threats = _cachedThreatAll;
         }
-        foreach (var pos in state.GetTelegraphedPositions(_showTurnEndTelegraphs)) overlay.Add(pos);
+        HashSet<GridPosition> allyThreats = null;
+        if (_showAllyRange)
+        {
+            if (_cachedAllyThreatAll == null)
+            {
+                _cachedAllyThreatAll = ThreatMap.ForAllies(state, _gridManager.LocalSeat);
+            }
+            allyThreats = _cachedAllyThreatAll;
+        }
+        HashSet<GridPosition> futureDelays = null;
+        var imminentDelays = state.GetImminentTelegraphedPositions();
 
-        HashSet<GridPosition> focused = null;
+        HashSet<GridPosition> focusedThreats = null;
+        HashSet<GridPosition> focusedAllyThreats = null;
+        HashSet<GridPosition> focusedFutureDelays = null;
+        HashSet<GridPosition> focusedImminentDelays = null;
         List<PreviewLine> dangerLines = null;
+        Color? dangerLineColor = null;
         if (_gridManager.Player.CurrentSelection is { Entity: { } selected })
         {
-            focused = new HashSet<GridPosition>();
             var selectedInState = FindEntity(state, selected);
-            if (_showDanger
-                && selectedInState != null
+            if (selectedInState != null
                 && selectedInState.TryGetComponent<ControlComponent>(out var control)
-                && control.PlayerController != 0
-                && control.Side != state.Definition.SideOf(_gridManager.LocalSeat))
+                && control.PlayerController != 0)
             {
-                if (!_cachedThreatByUnit.TryGetValue(selectedInState.Uid, out var unitThreat))
+                HashSet<GridPosition> unitThreat;
+                if (excluded != null)
+                {
+                    unitThreat = ThreatMap.ForUnit(state, selectedInState, excluded);
+                }
+                else if (!_cachedThreatByUnit.TryGetValue(selectedInState.Uid, out unitThreat))
                 {
                     unitThreat = ThreatMap.ForUnit(state, selectedInState);
                     _cachedThreatByUnit[selectedInState.Uid] = unitThreat;
                 }
-                foreach (var pos in unitThreat) focused.Add(pos);
+                if (control.Side == state.Definition.SideOf(_gridManager.LocalSeat))
+                {
+                    focusedAllyThreats = unitThreat;
+                }
+                else
+                {
+                    focusedThreats = unitThreat;
+                }
             }
             if (selectedInState != null)
             {
-                foreach (var pos in state.GetTelegraphedPositionsFor(selectedInState, _showTurnEndTelegraphs))
+                var delayPositions = state.GetDelayTelegraphedPositionsFor(selectedInState, out var delayRemaining, excluded);
+                if (delayPositions.Count > 0)
                 {
-                    focused.Add(pos);
+                    if (delayRemaining == 1)
+                    {
+                        focusedImminentDelays = delayPositions;
+                    }
+                    else
+                    {
+                        focusedFutureDelays = delayPositions;
+                        dangerLineColor = _gridManager.Renderer.Highlights.Palette.DelayWarningLineColor;
+                    }
                 }
-                dangerLines = state.GetTelegraphedLinesFor(selectedInState, _showTurnEndTelegraphs);
+                dangerLines = state.GetDelayTelegraphedLinesFor(selectedInState, excluded);
             }
         }
         else if (_gridManager.Player.State is SummonPreviewState summonPreview)
@@ -530,20 +680,38 @@ public class GameView : StateView
             var previewEntity = state.GetEntity(summonPreview.Target);
             if (previewEntity != null)
             {
-                focused = new HashSet<GridPosition>();
-                foreach (var pos in state.GetTelegraphedPositionsFor(previewEntity, _showTurnEndTelegraphs))
+                var unitThreat = ThreatMap.ForUnit(state, previewEntity, excluded);
+                if (unitThreat.Count > 0)
                 {
-                    overlay.Add(pos);
-                    focused.Add(pos);
+                    focusedAllyThreats = unitThreat;
                 }
-                dangerLines = state.GetTelegraphedLinesFor(previewEntity, _showTurnEndTelegraphs);
+                var delayPositions = state.GetDelayTelegraphedPositionsFor(previewEntity, out var delayRemaining, excluded);
+                if (delayPositions.Count > 0)
+                {
+                    if (delayRemaining == 1)
+                    {
+                        focusedImminentDelays = delayPositions;
+                    }
+                    else
+                    {
+                        focusedFutureDelays = delayPositions;
+                        dangerLineColor = _gridManager.Renderer.Highlights.Palette.DelayWarningLineColor;
+                    }
+                }
+                dangerLines = state.GetDelayTelegraphedLinesFor(previewEntity, excluded);
             }
         }
 
         _gridManager.Renderer.Highlights.SetDanger(
-            overlay.Count > 0 ? overlay : null,
-            focused is { Count: > 0 } ? focused : null);
-        _gridManager.Renderer.Highlights.SetDangerLines(dangerLines);
+            threats,
+            futureDelays is { Count: > 0 } ? futureDelays : null,
+            imminentDelays.Count > 0 ? imminentDelays : null,
+            focusedThreats,
+            focusedAllyThreats,
+            focusedFutureDelays,
+            focusedImminentDelays,
+            allyThreats);
+        _gridManager.Renderer.Highlights.SetDangerLines(dangerLines, dangerLineColor);
     }
 
     private static Entity FindEntity(GridState state, Entity target)
@@ -556,10 +724,9 @@ public class GameView : StateView
         return null;
     }
 
-    private void ToggleTurnEnd()
+    private void ToggleAllyRange()
     {
-        _showTurnEndTelegraphs = !_showTurnEndTelegraphs;
-        ClearDangerCache();
+        _showAllyRange = !_showAllyRange;
         RefreshDanger();
         ShowToggles();
     }
@@ -570,17 +737,17 @@ public class GameView : StateView
         ShowToggles();
     }
 
-    private void ToggleHealth()
+    private void ToggleInfo()
     {
-        _entityRenderer.ShowHealthCounters = !_entityRenderer.ShowHealthCounters;
+        _entityRenderer.ShowEntityInfo = !_entityRenderer.ShowEntityInfo;
         ShowToggles();
     }
 
     private void ShowToggles()
     {
-        Tint(_healthBorder, _entityRenderer.ShowHealthCounters);
+        Tint(_infoBorder, _entityRenderer.ShowEntityInfo);
         Tint(_dangerBorder, _showDanger);
-        Tint(_turnEndBorder, _showTurnEndTelegraphs);
+        Tint(_delayBorder, _showAllyRange);
         Tint(_perspectiveBorder, !_cameraRig.TopDown);
     }
 

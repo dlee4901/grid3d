@@ -20,7 +20,7 @@ public sealed partial class GridState
         if (!_resolvedDelayAbilities.Contains(key)) _resolvedDelayAbilities.Add(key);
     }
 
-    internal bool ResolvedDelayThisTurn(Entity entity, Ability ability)
+    public bool ResolvedDelayThisTurn(Entity entity, Ability ability)
     {
         if (entity == null || ability == null) return false;
         return _resolvedDelayAbilities.Contains((entity.Uid, ability.Id));

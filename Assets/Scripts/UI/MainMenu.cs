@@ -18,7 +18,7 @@ public class MainMenu : LoggableBehaviour
         if (_lastMatch == null && UIPalette.Active != null) _quickstart.GetComponentInChildren<TMP_Text>().color = UIPalette.Active.UnavailableText;
         _quickstart.OnClickCompleted += Quickstart;
         _multiplayer.OnClickCompleted += OpenMultiplayer;
-        _teams.OnClickCompleted += OpenTeamBuilder;
+        _teams.OnClickCompleted += OpenCards;
         _quit.OnClickCompleted += Quit;
     }
 
@@ -34,9 +34,9 @@ public class MainMenu : LoggableBehaviour
         SceneManager.LoadScene(SceneNames.MultiplayerMenu);
     }
 
-    private void OpenTeamBuilder()
+    private void OpenCards()
     {
-        SceneManager.LoadScene(SceneNames.TeamBuilder);
+        SceneManager.LoadScene(SceneNames.Cards);
     }
 
     private void Quit()

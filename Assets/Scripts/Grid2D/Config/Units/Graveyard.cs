@@ -8,7 +8,7 @@ public static partial class NewUnitConfigs
         DisplayName = "Graveyard",
         Cost = 0,
         Health = 1,
-        HasFacing = false,
+        HasFacing = true,
         IsSummon = true,
         Abilities = new List<string>
         {
@@ -25,10 +25,9 @@ public static partial class NewAbilityConfigs
         Id = "GraveyardSummon",
         DisplayName = "Rise",
         Description = "Set health to 0.",
-        Delay = 2,
         Trigger = new Trigger
         {
-            On = GameEvent.Summoned
+            On = GameEvent.TurnEnd
         },
         EffectTarget = new ShapeTargeting
         {

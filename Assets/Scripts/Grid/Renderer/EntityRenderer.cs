@@ -63,7 +63,7 @@ public partial class EntityRenderer : LoggableBehaviour
     [SerializeField] private int _overlaySortingOrder = -1;
     [SerializeField] private float _referenceDistance = 10f;
     [SerializeField] private float _minScale = 0.6f;
-    [SerializeField] private bool _showHealthCounters = true;
+    [SerializeField] private bool _showEntityInfo = true;
     [SerializeField] private bool _useHealthPips;
     [SerializeField] private float _pulseStrength = 0.35f;
     [SerializeField] private float _pulseFrequency = 1f;
@@ -116,6 +116,7 @@ public partial class EntityRenderer : LoggableBehaviour
     private EntityCastVfxPlayer _castVfx;
     private Camera _camera;
     private int _hiddenUid = -1;
+    private int _selectedUid = -1;
     private bool _previewMode;
     private int _dropsQueued;
     private string _viewsMapId;
@@ -126,13 +127,13 @@ public partial class EntityRenderer : LoggableBehaviour
 
     private GridState Displayed => _gridManager.DisplayedState;
 
-    public bool ShowHealthCounters
+    public bool ShowEntityInfo
     {
-        get => _showHealthCounters;
+        get => _showEntityInfo;
         set
         {
-            if (_showHealthCounters == value) return;
-            _showHealthCounters = value;
+            if (_showEntityInfo == value) return;
+            _showEntityInfo = value;
             foreach (var view in _views.Values) ApplyCounterVisibility(view);
         }
     }
@@ -204,17 +205,27 @@ public partial class EntityRenderer : LoggableBehaviour
             _referenceDistance,
             _minScale);
         _castVfx = new EntityCastVfxPlayer(_gridManager, _gridRenderer, transform);
+        _selectedUid = _gridManager.Player != null && _gridManager.Player.CurrentSelection is { Entity: { } selected } ? selected.Uid : -1;
         RefreshEntities();
         _gridManager.StateChanged += OnStateChanged;
         _gridManager.DisplayChanged += RefreshEntities;
         _gridManager.Restarted += ClearViews;
         _gridManager.CommandApplied += OnCommandApplied;
+        if (_gridManager.Player != null) _gridManager.Player.SelectionChanged += OnSelectionChanged;
         RenderPipelineManager.beginCameraRendering += ProjectCounters;
     }
 
     private void OnStateChanged()
     {
         _stateChanged = true;
+    }
+
+    private void OnSelectionChanged(GridSource? selection)
+    {
+        var nextUid = selection is { Entity: { } entity } ? entity.Uid : -1;
+        if (_selectedUid == nextUid) return;
+        _selectedUid = nextUid;
+        foreach (var view in _views.Values) ApplyCounterVisibility(view);
     }
 
     private void OnDestroy()
@@ -226,6 +237,7 @@ public partial class EntityRenderer : LoggableBehaviour
             _gridManager.DisplayChanged -= RefreshEntities;
             _gridManager.Restarted -= ClearViews;
             _gridManager.CommandApplied -= OnCommandApplied;
+            if (_gridManager.Player != null) _gridManager.Player.SelectionChanged -= OnSelectionChanged;
         }
         ClearDying();
         _castVfx?.ClearActiveVfx();
@@ -304,6 +316,7 @@ public partial class EntityRenderer : LoggableBehaviour
     private void ClearViews()
     {
         _hiddenUid = -1;
+        _selectedUid = -1;
         _dropsQueued = 0;
         _stateChanged = false;
         _landed.Clear();
@@ -441,12 +454,14 @@ public partial class EntityRenderer : LoggableBehaviour
 
     private void ApplyCounterVisibility(EntityView view)
     {
+        var isSelected = view.Entity != null && view.Entity.Uid == _selectedUid;
         EntityOverlayRenderer.ApplyCounterVisibility(
             view.Counter,
             view.Entity,
             _previewMode,
             view.Shown,
-            _showHealthCounters);
+            _showEntityInfo,
+            isSelected);
     }
 
     private void UpdateMarkers(EntityView view)

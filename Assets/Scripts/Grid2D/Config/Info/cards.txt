@@ -21,7 +21,7 @@ MOVE:3:pass +
 
 Knight 3 2
 MOVE:3 +
-- ON PLAY (north 1 linear) PUSH:1 "Gain shield."
+- ON PLAY (north 1 linear) "Gain shield." PUSH:1
 - ON MOVE (north 1 linear) DMG:2
 
 Sniper 3 2

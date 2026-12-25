@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 
@@ -37,9 +38,8 @@ public class CardItemView : LoggableBehaviour
     private UISdfGraphic _healthSquare;
     private TMP_Text _healthText;
     private TMP_Text _nameText;
+    private RectTransform _portraitSlotRect;
     private SquarePortrait _squarePortrait;
-    private Image _fallbackPortraitFrame;
-    private UnityEngine.UI.Outline _fallbackPortraitOutline;
     private Image _fallbackPortraitImage;
     private RawImage _livePortraitImage;
     private Image _mulliganGreyOutImage;
@@ -51,6 +51,10 @@ public class CardItemView : LoggableBehaviour
 
     private readonly Dictionary<string, TooltipContent> _links = new();
     private readonly List<(RectTransform Rect, string LinkId)> _badgeLinks = new();
+    private readonly List<(RectTransform Rect, string AbilityId, GameObject Brackets)> _miniGridTargets = new();
+    private readonly List<(RectTransform Rect, string AbilityId, Image Background)> _abilitySections = new();
+    private readonly Dictionary<string, Color32> _abilityAccents = new();
+    private readonly HashSet<string> _activeMiniGridAbilityIds = new();
     private readonly List<TMP_Text> _bodyTexts = new();
 
     private string _boundUnitId;
@@ -62,7 +66,8 @@ public class CardItemView : LoggableBehaviour
     private float _slideVelocity;
     private bool _spinningPortrait;
     private bool _isPlayable;
-    private bool _isSelected;
+    private bool _hasHealth;
+    private bool _healthHidden;
 
     public RectTransform RootRect => _rootRect;
     public RectTransform VisualRect => _visualRect;
@@ -132,11 +137,11 @@ public class CardItemView : LoggableBehaviour
         _borderImage.raycastTarget = true;
 
         _button = visualObj.GetComponent<InteractableUI>();
+        _button.OnHoldTriggered += OnCardHoldTriggered;
 
         var borderThick = Mathf.RoundToInt(p.BorderThickness);
-        var bodyInset = Mathf.Max(0, borderThick - 1);
         _outerLayout = visualObj.GetComponent<VerticalLayoutGroup>();
-        _outerLayout.padding = new RectOffset(bodyInset, bodyInset, bodyInset, bodyInset);
+        _outerLayout.padding = new RectOffset(borderThick, borderThick, borderThick, borderThick);
         _outerLayout.childControlWidth = true;
         _outerLayout.childControlHeight = true;
         _outerLayout.childForceExpandWidth = true;
@@ -151,7 +156,7 @@ public class CardItemView : LoggableBehaviour
             typeof(VerticalLayoutGroup));
         bodyObj.transform.SetParent(_visualRect, false);
         _bodyImage = bodyObj.GetComponent<Image>();
-        _bodyImage.sprite = GetRoundedSprite(Mathf.Max(0, p.OuterCornerRadius - bodyInset));
+        _bodyImage.sprite = GetRoundedSprite(Mathf.Max(0, p.OuterCornerRadius - borderThick));
         _bodyImage.type = Image.Type.Sliced;
         _bodyImage.color = p.CardBodyFill;
         _bodyImage.raycastTarget = false;
@@ -452,7 +457,7 @@ public class CardItemView : LoggableBehaviour
         _manaText = manaTextObj.GetComponent<TextMeshProUGUI>();
         var manaFont = p.ResolveFont(p.ManaFont, _font);
         if (manaFont != null) _manaText.font = manaFont;
-        _manaText.fontSize = p.HeaderFontSize;
+        _manaText.fontSize = p.ManaFontSize;
         _manaText.color = Color.white;
         _manaText.alignment = TextAlignmentOptions.Center;
         _manaText.raycastTarget = false;
@@ -466,9 +471,10 @@ public class CardItemView : LoggableBehaviour
         _nameText.enableAutoSizing = true;
         _nameText.fontSizeMin = Mathf.Min(p.PillFontSize, p.HeaderFontSize);
         _nameText.fontSizeMax = p.HeaderFontSize;
+        _nameText.lineSpacing = p.HeaderLineSpacing;
         _nameText.color = p.TitleColor;
         _nameText.alignment = TextAlignmentOptions.BottomLeft;
-        _nameText.margin = Vector4.zero;
+        ApplyNameDescenderMargin(p);
         _nameText.overflowMode = TextOverflowModes.Ellipsis;
         _nameText.textWrappingMode = TextWrappingModes.Normal;
         _nameText.raycastTarget = false;
@@ -478,11 +484,27 @@ public class CardItemView : LoggableBehaviour
         nameElem.flexibleHeight = 1f;
     }
 
+    private void ApplyNameDescenderMargin(CardPalette p)
+    {
+        if (_nameText == null) return;
+        var bottomMargin = 0f;
+        var titleFont = _nameText.font;
+        if (titleFont != null && titleFont.faceInfo.pointSize > 0f && p.HeaderFontSize > 0f)
+        {
+            var face = titleFont.faceInfo;
+            var faceScale = face.scale > 0f ? face.scale : 1f;
+            var fontScale = p.HeaderFontSize / face.pointSize * faceScale;
+            bottomMargin = Mathf.Min(0f, face.descentLine * fontScale);
+        }
+        _nameText.margin = new Vector4(0f, 0f, 0f, bottomMargin);
+    }
+
     private void BuildTopRightPortrait(Transform parent, SquarePortrait portraitPrefab, float portraitSize)
     {
         var p = Palette;
         var slotObj = new GameObject("PortraitSlot", typeof(RectTransform), typeof(LayoutElement));
         var slotRect = (RectTransform)slotObj.transform;
+        _portraitSlotRect = slotRect;
         slotRect.SetParent(parent, false);
 
         var slotElem = slotObj.GetComponent<LayoutElement>();
@@ -509,24 +531,17 @@ public class CardItemView : LoggableBehaviour
             if (_squarePortrait.Button != null) _squarePortrait.Button.enabled = false;
             _squarePortrait.SetArmed(false);
             _squarePortrait.SetBorderOverride(p.PortraitFrameBorder);
+            _squarePortrait.SetFrameVisible(p.ShowPortraitFrame);
         }
         else
         {
-            _fallbackPortraitFrame = slotObj.AddComponent<Image>();
-            _fallbackPortraitFrame.color = p.PortraitRecessFill;
-            _fallbackPortraitFrame.raycastTarget = false;
-
-            _fallbackPortraitOutline = slotObj.AddComponent<UnityEngine.UI.Outline>();
-            _fallbackPortraitOutline.effectColor = p.PortraitFrameBorder;
-            _fallbackPortraitOutline.effectDistance = new Vector2(p.HeaderOutlineThickness, -p.HeaderOutlineThickness);
-
             var imgObj = new GameObject("Portrait", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             var imgRect = (RectTransform)imgObj.transform;
             imgRect.SetParent(slotRect, false);
             imgRect.anchorMin = Vector2.zero;
             imgRect.anchorMax = Vector2.one;
-            imgRect.offsetMin = new Vector2(p.PortraitInset, p.PortraitInset);
-            imgRect.offsetMax = new Vector2(-p.PortraitInset, -p.PortraitInset);
+            imgRect.offsetMin = Vector2.zero;
+            imgRect.offsetMax = Vector2.zero;
 
             _fallbackPortraitImage = imgObj.GetComponent<Image>();
             _fallbackPortraitImage.preserveAspect = true;
@@ -551,8 +566,8 @@ public class CardItemView : LoggableBehaviour
             liveRect.SetParent(slotRect, false);
             liveRect.anchorMin = Vector2.zero;
             liveRect.anchorMax = Vector2.one;
-            liveRect.offsetMin = new Vector2(p.LivePortraitInset, p.LivePortraitInset);
-            liveRect.offsetMax = new Vector2(-p.LivePortraitInset, -p.LivePortraitInset);
+            liveRect.offsetMin = Vector2.zero;
+            liveRect.offsetMax = Vector2.zero;
         }
         _livePortraitImage = liveObj.GetComponent<RawImage>();
         _livePortraitImage.raycastTarget = false;
@@ -570,7 +585,7 @@ public class CardItemView : LoggableBehaviour
         _healthBadgeRect.anchorMin = new Vector2(1f, 0f);
         _healthBadgeRect.anchorMax = new Vector2(1f, 0f);
         _healthBadgeRect.pivot = new Vector2(1f, 0f);
-        _healthBadgeRect.anchoredPosition = new Vector2(-p.PortraitInset, p.PortraitInset);
+        _healthBadgeRect.anchoredPosition = Vector2.zero;
         _healthBadgeRect.sizeDelta = new Vector2(p.HealthBadgeSize, p.HealthBadgeSize);
 
         var healthSquareObj = new GameObject(
@@ -600,7 +615,7 @@ public class CardItemView : LoggableBehaviour
         _healthText = healthTextObj.GetComponent<TextMeshProUGUI>();
         var manaFont = p.ResolveFont(p.ManaFont, _font);
         if (manaFont != null) _healthText.font = manaFont;
-        _healthText.fontSize = p.HeaderFontSize;
+        _healthText.fontSize = p.HealthFontSize;
         _healthText.color = Color.white;
         _healthText.alignment = TextAlignmentOptions.Center;
         _healthText.raycastTarget = false;
@@ -636,14 +651,13 @@ public class CardItemView : LoggableBehaviour
         var p = Palette;
         var borderPad = p.BorderPadding;
         var borderThick = Mathf.RoundToInt(p.BorderThickness);
-        var bodyInset = Mathf.Max(0, borderThick - 1);
 
         _fullHeight = p.CardHeight;
         _visualRect.sizeDelta = new Vector2(p.CardWidth, p.CardHeight);
 
         if (_outerLayout != null)
         {
-            _outerLayout.padding = new RectOffset(bodyInset, bodyInset, bodyInset, bodyInset);
+            _outerLayout.padding = new RectOffset(borderThick, borderThick, borderThick, borderThick);
         }
         if (_borderImage != null)
         {
@@ -656,7 +670,7 @@ public class CardItemView : LoggableBehaviour
         }
         if (_bodyImage != null)
         {
-            _bodyImage.sprite = GetRoundedSprite(Mathf.Max(0, p.OuterCornerRadius - bodyInset));
+            _bodyImage.sprite = GetRoundedSprite(Mathf.Max(0, p.OuterCornerRadius - borderThick));
             _bodyImage.color = p.CardBodyFill;
         }
         if (_headerImage != null) _headerImage.color = p.HeaderFill;
@@ -701,11 +715,11 @@ public class CardItemView : LoggableBehaviour
         {
             var manaFont = p.ResolveFont(p.ManaFont, _font);
             if (manaFont != null) _manaText.font = manaFont;
-            _manaText.fontSize = p.HeaderFontSize;
+            _manaText.fontSize = p.ManaFontSize;
         }
         if (_healthBadgeRect != null)
         {
-            _healthBadgeRect.anchoredPosition = new Vector2(-p.PortraitInset, p.PortraitInset);
+            _healthBadgeRect.anchoredPosition = Vector2.zero;
             _healthBadgeRect.sizeDelta = new Vector2(p.HealthBadgeSize, p.HealthBadgeSize);
         }
         if (_healthSquareRect != null)
@@ -720,7 +734,7 @@ public class CardItemView : LoggableBehaviour
         {
             var manaFont = p.ResolveFont(p.ManaFont, _font);
             if (manaFont != null) _healthText.font = manaFont;
-            _healthText.fontSize = p.HeaderFontSize;
+            _healthText.fontSize = p.HealthFontSize;
             _healthText.rectTransform.offsetMin = new Vector2(0f, p.HealthBadgeSize * 0.10f);
         }
         if (_nameText != null)
@@ -730,15 +744,26 @@ public class CardItemView : LoggableBehaviour
             _nameText.fontSize = p.HeaderFontSize;
             _nameText.fontSizeMin = Mathf.Min(p.PillFontSize, p.HeaderFontSize);
             _nameText.fontSizeMax = p.HeaderFontSize;
+            _nameText.lineSpacing = p.HeaderLineSpacing;
             _nameText.color = p.TitleColor;
+            ApplyNameDescenderMargin(p);
         }
-        if (_squarePortrait != null) _squarePortrait.SetBorderOverride(p.PortraitFrameBorder);
-        if (_fallbackPortraitFrame != null) _fallbackPortraitFrame.color = p.PortraitRecessFill;
-        if (_fallbackPortraitOutline != null)
+        if (_squarePortrait != null)
         {
-            _fallbackPortraitOutline.effectColor = p.PortraitFrameBorder;
-            _fallbackPortraitOutline.effectDistance = new Vector2(p.HeaderOutlineThickness, -p.HeaderOutlineThickness);
+            _squarePortrait.SetBorderOverride(p.PortraitFrameBorder);
+            _squarePortrait.SetFrameVisible(p.ShowPortraitFrame);
+            if (_livePortraitImage != null && _squarePortrait.Image != null)
+            {
+                var portraitImageRect = _squarePortrait.Image.rectTransform;
+                var liveRect = _livePortraitImage.rectTransform;
+                liveRect.anchorMin = portraitImageRect.anchorMin;
+                liveRect.anchorMax = portraitImageRect.anchorMax;
+                liveRect.pivot = portraitImageRect.pivot;
+                liveRect.offsetMin = portraitImageRect.offsetMin;
+                liveRect.offsetMax = portraitImageRect.offsetMax;
+            }
         }
+
         if (_mulliganGreyOutImage != null)
         {
             _mulliganGreyOutImage.sprite = GetRoundedSprite(p.OuterCornerRadius);
@@ -772,14 +797,20 @@ public class CardItemView : LoggableBehaviour
         var p = Palette;
         _manaText.text = config.Cost.ToString();
         _nameText.text = DisplayNames.Of(config).ToUpperInvariant();
-        var hasHealth = !config.IsSpell && config.Health > 0;
+        if (unitChanged)
+        {
+            _healthHidden = false;
+            _abilityAccents.Clear();
+            _activeMiniGridAbilityIds.Clear();
+        }
+        _hasHealth = !config.IsSpell && config.Health > 0;
         if (_healthBadgeObj != null)
         {
-            _healthBadgeObj.SetActive(hasHealth);
-            if (hasHealth && _healthText != null)
+            if (_hasHealth && _healthText != null)
             {
                 _healthText.text = config.Health.ToString();
             }
+            UpdateHealthBadgeVisibility();
         }
 
         if (_squarePortrait != null)
@@ -788,6 +819,7 @@ public class CardItemView : LoggableBehaviour
             _squarePortrait.BindUnit(unitId, teamColor);
             _squarePortrait.SetArmed(false);
             _squarePortrait.SetBorderOverride(p.PortraitFrameBorder);
+            _squarePortrait.SetFrameVisible(p.ShowPortraitFrame);
         }
         else if (_fallbackPortraitImage != null)
         {
@@ -843,9 +875,100 @@ public class CardItemView : LoggableBehaviour
         if (_fallbackPortraitImage != null) _fallbackPortraitImage.enabled = _fallbackPortraitImage.sprite != null;
     }
 
+    private void Update()
+    {
+        if (!_healthHidden) return;
+        if (_visualRect == null || !TryGetPointerPosition(out var pointerPos))
+        {
+            SetHealthHidden(false);
+            return;
+        }
+        if (!RectTransformUtility.RectangleContainsScreenPoint(_visualRect, pointerPos, null))
+        {
+            SetHealthHidden(false);
+            return;
+        }
+        if (WasPointerPressedThisFrame())
+        {
+            var insidePortrait = _portraitSlotRect != null
+                && RectTransformUtility.RectangleContainsScreenPoint(_portraitSlotRect, pointerPos, null);
+            if (!insidePortrait)
+            {
+                SetHealthHidden(false);
+            }
+        }
+    }
+
+    private void OnCardHoldTriggered()
+    {
+        if (!_hasHealth || _portraitSlotRect == null) return;
+        if (!TryGetPointerPosition(out var pointerPos)) return;
+        if (!RectTransformUtility.RectangleContainsScreenPoint(_portraitSlotRect, pointerPos, null)) return;
+        SetHealthHidden(!_healthHidden);
+    }
+
+    private void SetHealthHidden(bool hidden)
+    {
+        if (_healthHidden == hidden) return;
+        _healthHidden = hidden;
+        UpdateHealthBadgeVisibility();
+    }
+
+    private void UpdateHealthBadgeVisibility()
+    {
+        if (_healthBadgeObj == null) return;
+        _healthBadgeObj.SetActive(_hasHealth && !_healthHidden);
+    }
+
+    private static bool TryGetPointerPosition(out Vector2 position)
+    {
+        var touch = Touchscreen.current;
+        if (touch != null && touch.primaryTouch.press.isPressed)
+        {
+            position = touch.primaryTouch.position.ReadValue();
+            return true;
+        }
+        var mouse = Mouse.current;
+        if (mouse != null)
+        {
+            position = mouse.position.ReadValue();
+            return true;
+        }
+        if (touch != null)
+        {
+            position = touch.primaryTouch.position.ReadValue();
+            return true;
+        }
+        if (Pointer.current != null)
+        {
+            position = Pointer.current.position.ReadValue();
+            return true;
+        }
+        position = default;
+        return false;
+    }
+
+    private static bool WasPointerPressedThisFrame()
+    {
+        var touch = Touchscreen.current;
+        if (touch != null && touch.primaryTouch.press.wasPressedThisFrame)
+        {
+            return true;
+        }
+        var mouse = Mouse.current;
+        if (mouse != null)
+        {
+            if (mouse.leftButton.wasPressedThisFrame) return true;
+            if (mouse.rightButton.wasPressedThisFrame) return true;
+            if (mouse.middleButton.wasPressedThisFrame) return true;
+        }
+        return Pointer.current != null && Pointer.current.press.wasPressedThisFrame;
+    }
+
     private void OnDisable()
     {
         CardPalette.AnyChanged -= OnPaletteChanged;
+        SetHealthHidden(false);
         if (_spinningPortrait)
         {
             _spinningPortrait = false;
@@ -856,6 +979,7 @@ public class CardItemView : LoggableBehaviour
     private void OnDestroy()
     {
         CardPalette.AnyChanged -= OnPaletteChanged;
+        if (_button != null) _button.OnHoldTriggered -= OnCardHoldTriggered;
         SpinningPortraitPreview.Release(this);
     }
 
@@ -863,14 +987,14 @@ public class CardItemView : LoggableBehaviour
     {
         if (entity == null || state == null) return;
         BindUnit(entity.Id, state, teamColor);
-        var hasHealth = entity.TryGetComponent<HealthComponent>(out var health) && health.Current > 0;
+        _hasHealth = entity.TryGetComponent<HealthComponent>(out var health) && health.Current > 0;
         if (_healthBadgeObj != null)
         {
-            _healthBadgeObj.SetActive(hasHealth);
-            if (hasHealth && _healthText != null)
+            if (_hasHealth && _healthText != null)
             {
                 _healthText.text = health.Current.ToString();
             }
+            UpdateHealthBadgeVisibility();
         }
         if (_squarePortrait != null)
         {
@@ -878,6 +1002,7 @@ public class CardItemView : LoggableBehaviour
             _squarePortrait.SetHealthVisible(false);
             _squarePortrait.SetArmed(false);
             _squarePortrait.SetBorderOverride(Palette.PortraitFrameBorder);
+            _squarePortrait.SetFrameVisible(Palette.ShowPortraitFrame);
         }
         FitSlotToFullHeight();
     }
@@ -920,16 +1045,13 @@ public class CardItemView : LoggableBehaviour
 
     private Color32 ResolveBorderColor(CardPalette p)
     {
-        if (_isSelected) return p.CardSelectedBorder;
-        if (_isPlayable) return p.CardPlayableBorder;
-        return p.CardNeutralBorder;
+        return _isPlayable ? p.CardPlayableBorder : p.CardNeutralBorder;
     }
 
-    public void SetVisualState(bool playable, bool selected, bool mulliganReplace, bool hidden)
+    public void SetVisualState(bool playable, bool mulliganReplace, bool hidden)
     {
         var p = Palette;
         _isPlayable = playable;
-        _isSelected = selected;
         _borderImage.color = Color.clear;
         if (_frameOverlay != null) _frameOverlay.FillColor = ResolveBorderColor(p);
 
@@ -954,6 +1076,7 @@ public class CardItemView : LoggableBehaviour
             _mulliganGreyOut.SetActive(mulliganReplace);
             if (mulliganReplace) _mulliganGreyOut.transform.SetAsLastSibling();
         }
+        if (hidden) SetHealthHidden(false);
         _canvasGroup.alpha = hidden ? 0f : (mulliganReplace ? p.MulliganAlpha : 1f);
         _canvasGroup.blocksRaycasts = !hidden;
     }
@@ -1001,8 +1124,91 @@ public class CardItemView : LoggableBehaviour
         return false;
     }
 
+    public bool TryGetAbilityGridAt(Vector2 screenPoint, out string abilityId)
+    {
+        for (var i = 0; i < _miniGridTargets.Count; i++)
+        {
+            var target = _miniGridTargets[i];
+            if (target.Rect == null || !target.Rect.gameObject.activeInHierarchy) continue;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(target.Rect, screenPoint, null)) continue;
+            abilityId = target.AbilityId;
+            return true;
+        }
+        abilityId = null;
+        return false;
+    }
+
+    public bool TryGetAbilitySectionAt(Vector2 screenPoint, out string abilityId)
+    {
+        for (var i = 0; i < _abilitySections.Count; i++)
+        {
+            var section = _abilitySections[i];
+            if (section.Rect == null || !section.Rect.gameObject.activeInHierarchy) continue;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(section.Rect, screenPoint, null)) continue;
+            abilityId = section.AbilityId;
+            return true;
+        }
+        abilityId = null;
+        return false;
+    }
+
+    public void SetActiveMiniGrids(IReadOnlyCollection<string> abilityIds)
+    {
+        _activeMiniGridAbilityIds.Clear();
+        if (abilityIds != null)
+        {
+            foreach (var id in abilityIds)
+            {
+                if (!string.IsNullOrEmpty(id)) _activeMiniGridAbilityIds.Add(id);
+            }
+        }
+        ApplyActiveMiniGrid();
+    }
+
+    private void ApplyActiveMiniGrid()
+    {
+        for (var i = 0; i < _miniGridTargets.Count; i++)
+        {
+            var target = _miniGridTargets[i];
+            if (target.Brackets == null) continue;
+            var active = _activeMiniGridAbilityIds.Contains(target.AbilityId);
+            target.Brackets.SetActive(active);
+        }
+    }
+
+    public void SetAbilityAccents(Dictionary<string, Color32> accents)
+    {
+        _abilityAccents.Clear();
+        if (accents != null)
+        {
+            foreach (var pair in accents)
+            {
+                _abilityAccents[pair.Key] = pair.Value;
+            }
+        }
+        ApplyAbilityAccents();
+    }
+
+    private void ApplyAbilityAccents()
+    {
+        var p = Palette;
+        var fillBlend = p.SectionAccentFillBlend;
+        for (var i = 0; i < _abilitySections.Count; i++)
+        {
+            var section = _abilitySections[i];
+            var hasAccent = _abilityAccents.TryGetValue(section.AbilityId, out var accent);
+            if (section.Background != null)
+            {
+                section.Background.color = hasAccent
+                    ? Color32.Lerp(p.CardBodyFill, accent, fillBlend)
+                    : p.CardBodyFill;
+            }
+        }
+    }
+
     private sealed class PreparedAbilitySection
     {
+        public string AbilityId;
         public TooltipContent Tooltip;
         public bool HasTabRow;
         public bool HasBadges;
@@ -1018,6 +1224,8 @@ public class CardItemView : LoggableBehaviour
     {
         _links.Clear();
         _badgeLinks.Clear();
+        _miniGridTargets.Clear();
+        _abilitySections.Clear();
         _bodyTexts.Clear();
 
         for (var i = _abilitiesContainer.childCount - 1; i >= 0; i--)
@@ -1070,6 +1278,7 @@ public class CardItemView : LoggableBehaviour
             var initialLines = hasBadges || !string.IsNullOrEmpty(body) ? 1 : 0;
             sections.Add(new PreparedAbilitySection
             {
+                AbilityId = otherAbilities[i].Id,
                 Tooltip = tooltip,
                 HasTabRow = hasTabRow,
                 HasBadges = hasBadges,
@@ -1120,6 +1329,11 @@ public class CardItemView : LoggableBehaviour
         if (moveGridSlot != null && moveShapes != null && moveShapes.Count > 0)
         {
             var moveMini = CardShapeMiniGrid.Create(moveGridSlot, moveShapes, bodyFont, 0f, cellSize);
+            if (moveAbility != null)
+            {
+                var brackets = BuildMiniGridBrackets((RectTransform)moveMini.transform, scale, p);
+                _miniGridTargets.Add(((RectTransform)moveMini.transform, moveAbility.Id, brackets));
+            }
             if (moveGridSlotElem != null)
             {
                 moveGridSlotElem.minWidth = moveMini.TotalWidth;
@@ -1135,6 +1349,11 @@ public class CardItemView : LoggableBehaviour
             if (section.GridSlot != null && section.Tooltip.Shapes.Count > 0)
             {
                 var mini = CardShapeMiniGrid.Create(section.GridSlot, section.Tooltip.Shapes, bodyFont, 0f, cellSize);
+                if (!string.IsNullOrEmpty(section.AbilityId))
+                {
+                    var brackets = BuildMiniGridBrackets((RectTransform)mini.transform, scale, p);
+                    _miniGridTargets.Add(((RectTransform)mini.transform, section.AbilityId, brackets));
+                }
                 var topPad = ComputeGridTopPad(section.HasTabRow, section.LineCount, mini.TotalHeight, p);
                 var bottomPad = ComputeGridBottomPad(topPad, p);
                 var gridSlotLayout = section.GridSlot.GetComponent<VerticalLayoutGroup>();
@@ -1156,6 +1375,63 @@ public class CardItemView : LoggableBehaviour
         {
             _bodyImage.color = p.CardBodyFill;
         }
+        ApplyAbilityAccents();
+        ApplyActiveMiniGrid();
+    }
+
+    private static GameObject BuildMiniGridBrackets(RectTransform miniGridRect, float scale, CardPalette p)
+    {
+        var outset = p.MiniGridBracketOutset > 0f
+            ? UIPixelSnap.Snap(p.MiniGridBracketOutset, scale, 1f)
+            : 0f;
+        var thickness = UIPixelSnap.Snap(p.MiniGridBracketThickness, scale, 1f);
+        var armLength = UIPixelSnap.Snap(p.MiniGridBracketLength, scale, 1f);
+        var color = p.MiniGridBracketColor;
+
+        var rootObj = new GameObject(
+            "MiniGridBrackets",
+            typeof(RectTransform),
+            typeof(LayoutElement));
+        var rootRect = (RectTransform)rootObj.transform;
+        rootRect.SetParent(miniGridRect, false);
+        rootRect.anchorMin = Vector2.zero;
+        rootRect.anchorMax = Vector2.one;
+        rootRect.offsetMin = new Vector2(-outset, -outset);
+        rootRect.offsetMax = new Vector2(outset, outset);
+        rootObj.GetComponent<LayoutElement>().ignoreLayout = true;
+
+        AddCornerBracket(rootRect, new Vector2(0f, 0f), thickness, armLength, color);
+        AddCornerBracket(rootRect, new Vector2(1f, 0f), thickness, armLength, color);
+        AddCornerBracket(rootRect, new Vector2(0f, 1f), thickness, armLength, color);
+        AddCornerBracket(rootRect, new Vector2(1f, 1f), thickness, armLength, color);
+
+        rootObj.SetActive(false);
+        return rootObj;
+    }
+
+    private static void AddCornerBracket(RectTransform parent, Vector2 corner, float thickness, float armLength, Color32 color)
+    {
+        AddBracketArm(parent, corner, new Vector2(armLength, thickness), color);
+        AddBracketArm(parent, corner, new Vector2(thickness, armLength), color);
+    }
+
+    private static void AddBracketArm(RectTransform parent, Vector2 corner, Vector2 size, Color32 color)
+    {
+        var armObj = new GameObject(
+            "BracketArm",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image));
+        var armRect = (RectTransform)armObj.transform;
+        armRect.SetParent(parent, false);
+        armRect.anchorMin = corner;
+        armRect.anchorMax = corner;
+        armRect.pivot = corner;
+        armRect.anchoredPosition = Vector2.zero;
+        armRect.sizeDelta = size;
+        var img = armObj.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
     }
 
     private static float ComputeIdRowHeight(float cellSize, float scale, CardPalette p)
@@ -1452,6 +1728,14 @@ public class CardItemView : LoggableBehaviour
         sectionLayout.childControlHeight = true;
         sectionLayout.childForceExpandWidth = true;
         sectionLayout.childForceExpandHeight = false;
+
+        if (!string.IsNullOrEmpty(section.AbilityId))
+        {
+            _abilitySections.Add((
+                (RectTransform)sectionObj.transform,
+                section.AbilityId,
+                sectionBg));
+        }
 
         if (section.HasTabRow)
         {

@@ -24,21 +24,43 @@ public static partial class NewAbilityConfigs
     {
         Id = "SkeletonSpawnerTurnEnd",
         DisplayName = "Spawn Skeleton",
-        Delay = 1,
         Trigger = new Trigger
         {
             On = GameEvent.TurnEnd
         },
-        EffectTarget = new ShapeTargeting
+        Steps = new List<EffectStep>
         {
-            Shape = GridSelection.Ray(GridDirection.North, 1),
-            ApplyRangeBonus = false
-        },
-        Effects = new List<AbilityEffect>
-        {
-            new SpawnEffect
+            new EffectStep
             {
-                Unit = "Skeleton"
+                Target = new ShapeTargeting
+                {
+                    Shape = GridSelection.Ray(GridDirection.North, 1),
+                    ApplyRangeBonus = false
+                },
+                Effects = new List<AbilityEffect>
+                {
+                    new SpawnEffect
+                    {
+                        Unit = "Skeleton"
+                    }
+                }
+            },
+            new EffectStep
+            {
+                Target = new ShapeTargeting
+                {
+                    Shape = GridSelection.Steps(GridDirection.All, 0, minDistance: 0),
+                    ApplyRangeBonus = false
+                },
+                Effects = new List<AbilityEffect>
+                {
+                    new DamageEffect
+                    {
+                        Relation = Occupant.Self,
+                        Amount = 1,
+                        IgnoreDefense = true
+                    }
+                }
             }
         }
     };

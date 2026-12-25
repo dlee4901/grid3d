@@ -17,14 +17,12 @@ MonoBehaviour:
   _cardAspectRatio: 1.5
   _borderThickness: 4
   _outerCornerRadius: 8
-  _innerCornerRadius: 8
   _portraitSize: 112
   _restingPeekHeight: 131
   _expandedSlideExtra: 12
   _mulliganAlpha: 0.52
   _headerOutlineThickness: 2
-  _portraitInset: 2
-  _livePortraitInset: 3
+  _showPortraitFrame: 0
   _cardBodyFill:
     serializedVersion: 2
     rgba: 4282400832
@@ -32,15 +30,16 @@ MonoBehaviour:
     serializedVersion: 2
     rgba: 4280295456
   _sectionDividerThickness: 4
-  _portraitRecessFill:
-    serializedVersion: 2
-    rgba: 4279965203
+  _sectionAccentFillBlend: 0.125
   _portraitFrameBorder:
     serializedVersion: 2
     rgba: 4282400832
   _cardNeutralBorder:
     serializedVersion: 2
     rgba: 4286611584
+  _cardPlayableBorder:
+    serializedVersion: 2
+    rgba: 4294967295
   _mulliganGreyOverlay:
     serializedVersion: 2
     rgba: 2518357266
@@ -56,21 +55,24 @@ MonoBehaviour:
   _manaBorder:
     serializedVersion: 2
     rgba: 4294950506
-  _manaDiamondSlotSize: 48
-  _manaDiamondInnerSize: 30
+  _manaDiamondSlotSize: 54
+  _manaDiamondInnerSize: 34
   _healthFill:
     serializedVersion: 2
     rgba: 4280962286
   _healthBorder:
     serializedVersion: 2
     rgba: 4287530751
-  _healthBadgeSize: 34
-  _titleFont: {fileID: 0}
+  _healthBadgeSize: 40
+  _titleFont: {fileID: 11400000, guid: a4de306103002499a8e48d82eacf019f, type: 2}
   _manaFont: {fileID: 0}
   _triggerFont: {fileID: 0}
   _bodyFont: {fileID: 0}
   _pillFont: {fileID: 0}
-  _headerFontSize: 18
+  _headerFontSize: 22
+  _headerLineSpacing: -35
+  _manaFontSize: 28
+  _healthFontSize: 22
   _pillFontSize: 16
   _statBadgeFontSize: 16
   _bodyFontSize: 18
@@ -115,6 +117,12 @@ MonoBehaviour:
   _miniGridMultiArrowScale: 0.92
   _miniGridSingleArrowScale: 0.86
   _miniGridAlignTop: 1
+  _miniGridBracketColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  _miniGridBracketThickness: 2
+  _miniGridBracketLength: 8
+  _miniGridBracketOutset: 4
   _tabFill:
     serializedVersion: 2
     rgba: 4281608482

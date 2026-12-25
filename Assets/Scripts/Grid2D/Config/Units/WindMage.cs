@@ -24,7 +24,6 @@ public static partial class NewAbilityConfigs
     {
         Id = "WindMageSummon",
         DisplayName = "Gust",
-        Delay = 1,
         Trigger = new Trigger
         {
             On = GameEvent.Played

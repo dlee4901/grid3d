@@ -1148,11 +1148,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6009078784704395636, guid: 2eb9a3fea81f94fb69bd37a9b328499d, type: 3}
       propertyPath: m_Name
-      value: Teams
+      value: Cards
       objectReference: {fileID: 0}
     - target: {fileID: 8358893417301456666, guid: 2eb9a3fea81f94fb69bd37a9b328499d, type: 3}
       propertyPath: m_text
-      value: TEAMS
+      value: CARDS
       objectReference: {fileID: 0}
     - target: {fileID: 8358893417301456666, guid: 2eb9a3fea81f94fb69bd37a9b328499d, type: 3}
       propertyPath: m_fontAsset

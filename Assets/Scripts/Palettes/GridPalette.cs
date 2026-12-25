@@ -16,7 +16,7 @@ public class HighlightGroup
 public class SelectableHighlights
 {
     [ColorUsage(false, true)] public Color Color = new(4f, 4f, 0f, 1f);
-    public float PossibleTargetsOffset = -2f;
+    public float PossibleTargetsOffset = -1f;
 }
 
 [CreateAssetMenu(fileName = "GridPalette", menuName = "Grid3D/Grid Palette")]
@@ -26,14 +26,19 @@ public class GridPalette : ScriptableObject
     [SerializeField] private GlobalPalette _global;
 
     [Header("Board Tiles & Capture Zone")]
-    [SerializeField] private Color _tileFace = new(160f / 255f, 160f / 255f, 160f / 255f, 1f);
+    [SerializeField] private Color _tileFace = new(112f / 255f, 112f / 255f, 112f / 255f, 1f);
     [SerializeField] private Color _waterFace = new(46f / 255f, 118f / 255f, 178f / 255f, 1f);
     [SerializeField] private Color _energyFace = new(192f / 255f, 152f / 255f, 56f / 255f, 1f);
-    [SerializeField] private Color _tileEdge = new(64f / 255f, 64f / 255f, 64f / 255f, 1f);
-    [SerializeField, ColorUsage(false, true)] private Color _captureFace = new(160f / 255f, 160f / 255f, 112f / 255f, 1f);
+    [SerializeField] private Color _tileEdge = new(48f / 255f, 48f / 255f, 48f / 255f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _captureFace = new(112f / 255f, 112f / 255f, 78f / 255f, 1f);
     [SerializeField, Range(0f, 1f)] private float _captureTeamOpacity = 0.5f;
     [SerializeField, ColorUsage(false, true)] private Color _dangerFace = new(0.9f, 0.16f, 0.12f, 1f);
     [SerializeField, ColorUsage(false, true)] private Color _dangerSelectedFace = new(2.2f, 0.28f, 0.12f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _delayWarningFace = new(0.78f, 0.62f, 0.05f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _delayWarningSelectedFace = new(1.35f, 1.05f, 0.08f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _threatFace = new(0.85f, 0.28f, 0.05f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _threatSelectedFace = new(1.55f, 0.46f, 0.08f, 1f);
+    [SerializeField, ColorUsage(false, true)] private Color _allyThreatFace = new(0.06f, 0.72f, 0.28f, 1f);
 
     [Header("Tile Selection & Ability Highlights")]
     [SerializeField] private HighlightGroup _positionSelected = new(new Color(4f, 4f, 4f, 1f));
@@ -62,6 +67,16 @@ public class GridPalette : ScriptableObject
     public Color CaptureFace => _captureFace;
     public Color DangerFace => _dangerFace;
     public Color DangerSelectedFace => _dangerSelectedFace;
+    public Color DelayWarningFace => _delayWarningFace;
+    public Color DelayWarningSelectedFace => _delayWarningSelectedFace;
+    public Color ThreatFace => _threatFace;
+    public Color ThreatSelectedFace => _threatSelectedFace;
+    public Color AllyThreatFace => _allyThreatFace;
+    public Color DangerSelectedUIColor => Unglowed(_dangerSelectedFace);
+    public Color DelayWarningSelectedUIColor => Unglowed(_delayWarningSelectedFace);
+    public Color ThreatSelectedUIColor => Unglowed(_threatSelectedFace);
+    public Color AllyThreatUIColor => Unglowed(_allyThreatFace);
+    public Color DelayWarningLineColor => new(_delayWarningFace.r, _delayWarningFace.g, _delayWarningFace.b, 1f);
     public Color FacingOutline => _facingOutline;
     public Color DirectionChevronBody => _directionChevronBody;
     public Color DirectionChevronOutline => _directionChevronOutline;

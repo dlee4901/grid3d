@@ -55,6 +55,7 @@ public sealed class SpawnEffect : AbilityEffect
         }
         var player = 0;
         if (template != null && template.TryGetComponent<ControlComponent>(out var control)) player = control.PlayerController;
-        return ctx.State.Definition.CreateEntity(config, player);
+        var facing = template != null ? template.Facing : ctx.State.Definition.FacingOf(player);
+        return ctx.State.Definition.CreateEntity(config, player, facing);
     }
 }

@@ -887,7 +887,7 @@ MonoBehaviour:
   _overlaySortingOrder: -1
   _referenceDistance: 10
   _minScale: 0.6
-  _showHealthCounters: 1
+  _showEntityInfo: 1
   _useHealthPips: 0
   _pulseStrength: 0.35
   _pulseFrequency: 1
@@ -1407,13 +1407,13 @@ MonoBehaviour:
   _gridManager: {fileID: 998935874}
   _entityRenderer: {fileID: 477549196}
   _cameraRig: {fileID: 1006811952}
-  _toggleHealth: {fileID: 1652454251}
+  _toggleInfo: {fileID: 1652454251}
   _toggleDanger: {fileID: 6572935342059680887}
-  _toggleTurnEnd: {fileID: 510707261306977580}
+  _toggleDelay: {fileID: 510707261306977580}
   _togglePerspective: {fileID: 4002465679151534653}
-  _healthBorder: {fileID: 3708614898733149120}
+  _infoBorder: {fileID: 3708614898733149120}
   _dangerBorder: {fileID: 6819385114304686466}
-  _turnEndBorder: {fileID: 9217610951889818966}
+  _delayBorder: {fileID: 9217610951889818966}
   _perspectiveBorder: {fileID: 2324038564755188718}
   _cameraCenter: {fileID: 5470335761375716885}
   _cameraRotate: {fileID: 4053686895408101126}
@@ -3102,7 +3102,7 @@ GameObject:
   - component: {fileID: 1652454250}
   - component: {fileID: 1652454251}
   m_Layer: 5
-  m_Name: Health
+  m_Name: Info
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3348,9 +3348,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: c344b37dff2984b7995dd0963c7fc236, type: 3}
+  m_Sprite: {fileID: 21300000, guid: fd76fd4cc030a4ac5a4f12a2c8ed7941, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -4066,7 +4066,7 @@ GameObject:
   - component: {fileID: 8883334034481719636}
   - component: {fileID: 510707261306977580}
   m_Layer: 5
-  m_Name: Info
+  m_Name: Delay
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4544,7 +4544,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: fd76fd4cc030a4ac5a4f12a2c8ed7941, type: 3}
+  m_Sprite: {fileID: -7443036056633600223, guid: e5f6a7b8c9d04e1f2a3b4c5d6e7f8091, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1

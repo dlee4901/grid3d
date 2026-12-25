@@ -29,6 +29,10 @@ public class SquarePortrait : LoggableBehaviour
     [SerializeField] private GameObject _cooldown;
     [SerializeField] private TMP_Text _cooldownText;
 
+    private bool _portraitOffsetsCaptured;
+    private Vector2 _defaultPortraitOffsetMin;
+    private Vector2 _defaultPortraitOffsetMax;
+
     public InteractableUI Button => _button;
     public RectTransform Visual => _visual;
     public Health Health => _health;
@@ -161,6 +165,39 @@ public class SquarePortrait : LoggableBehaviour
     {
         var frame = Frame;
         if (frame != null) frame.SetBorderOverride(color);
+    }
+
+    public void SetFrameVisible(bool visible)
+    {
+        var frame = Frame;
+        if (frame != null)
+        {
+            frame.gameObject.SetActive(visible);
+        }
+        else if (_border != null)
+        {
+            _border.gameObject.SetActive(visible);
+        }
+        if (_portrait == null) return;
+        var rect = _portrait.rectTransform;
+        if (!_portraitOffsetsCaptured)
+        {
+            _defaultPortraitOffsetMin = rect.offsetMin;
+            _defaultPortraitOffsetMax = rect.offsetMax;
+            _portraitOffsetsCaptured = true;
+        }
+        if (visible)
+        {
+            rect.offsetMin = _defaultPortraitOffsetMin;
+            rect.offsetMax = _defaultPortraitOffsetMax;
+        }
+        else
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
     }
 
     public void SetArmed(bool armed)

@@ -20,6 +20,7 @@ public static class TermIconSprites
     private static Sprite _swordSprite;
     private static Sprite _shoeSprite;
     private static Sprite _clockSprite;
+    private static Sprite _heartSprite;
 
     public static TMP_SpriteAsset Asset
     {
@@ -54,6 +55,15 @@ public static class TermIconSprites
         {
             if (_clockSprite == null) _clockSprite = BuildSingleSprite("TermIconClock", SdfClock);
             return _clockSprite;
+        }
+    }
+
+    public static Sprite HeartSprite
+    {
+        get
+        {
+            if (_heartSprite == null) _heartSprite = BuildSingleSprite("TermIconHeart", SdfHeart);
+            return _heartSprite;
         }
     }
 
@@ -209,6 +219,27 @@ public static class TermIconSprites
         var minuteHand = SdfSegment(x, y, 0f, 0f, 0f, 0.42f, 0.095f);
         var hourHand = SdfSegment(x, y, 0f, 0f, 0.32f, -0.18f, 0.095f);
         return Mathf.Min(ring, Mathf.Min(minuteHand, hourHand));
+    }
+
+    private static float SdfHeart(float x, float y)
+    {
+        const float scale = 0.76f;
+        var px = Mathf.Abs(x) * scale;
+        var py = y * scale + 0.5518f;
+        if (py + px > 1f)
+        {
+            var dx = px - 0.25f;
+            var dy = py - 0.75f;
+            return (Mathf.Sqrt(dx * dx + dy * dy) - 0.35355339f) / scale;
+        }
+        var d1x = px;
+        var d1y = py - 1f;
+        var d1 = d1x * d1x + d1y * d1y;
+        var m = 0.5f * Mathf.Max(px + py, 0f);
+        var d2x = px - m;
+        var d2y = py - m;
+        var d2 = d2x * d2x + d2y * d2y;
+        return Mathf.Sqrt(Mathf.Min(d1, d2)) * Mathf.Sign(px - py) / scale;
     }
 
     private static float SdfSegment(float px, float py, float ax, float ay, float bx, float by, float radius)

@@ -21,6 +21,7 @@ public class Ability : INameId, ITriggered
 
     public int DelayRemaining { get; private set; }
     public bool IsDelayed => DelayRemaining > 0;
+    public bool HasStartedDelay { get; private set; }
     public bool Locked { get; private set; }
 
     internal Ability(AbilityConfig config)
@@ -35,6 +36,7 @@ public class Ability : INameId, ITriggered
         Config = source.Config;
         Count = source.Count;
         DelayRemaining = source.DelayRemaining;
+        HasStartedDelay = source.HasStartedDelay;
         Locked = source.Locked;
     }
 
@@ -102,6 +104,7 @@ public class Ability : INameId, ITriggered
     internal void StartDelay()
     {
         DelayRemaining = Config.Delay;
+        HasStartedDelay = true;
     }
 
     internal bool TickDelay()

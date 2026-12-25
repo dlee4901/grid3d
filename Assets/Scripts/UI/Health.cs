@@ -65,6 +65,8 @@ public class Health : LoggableBehaviour
     private GameObject _delayBadge;
     private TMP_Text _delayText;
     private CanvasGroup _delayGroup;
+    private int? _delayTurns;
+    private int _shownStatusCount;
     
     public bool ForceVisible { get; set; }
     public int Change { get; private set; }
@@ -156,10 +158,9 @@ public class Health : LoggableBehaviour
         Dead = dead;
         if (_aliveSprite == null) _aliveSprite = _healthIcon.sprite;
         _healthIcon.sprite = dead ? _deathSprite : _aliveSprite;
-        if (dead && _statusContainer != null) _statusContainer.gameObject.SetActive(false);
         if (dead && _cooldownBadge != null) _cooldownBadge.SetActive(false);
-        if (dead && _delayBadge != null) _delayBadge.SetActive(false);
-        UpdateStatusContainerPosition();
+        ApplyStatusVisibility();
+        ApplyDelayBadgeState();
         ApplyDisplayMode();
         ApplyIconColor();
     }
@@ -194,7 +195,8 @@ public class Health : LoggableBehaviour
     {
         if (Dead || entity == null || !entity.TryGetComponent<StatusComponent>(out var statusComponent) || statusComponent.Statuses.Count == 0)
         {
-            if (_statusContainer != null) _statusContainer.gameObject.SetActive(false);
+            _shownStatusCount = 0;
+            ApplyStatusVisibility();
             return;
         }
         var statuses = statusComponent.Statuses;
@@ -214,9 +216,16 @@ public class Health : LoggableBehaviour
             if (hasLabel) badge.Count.text = label;
             shown++;
         }
+        _shownStatusCount = shown;
         if (_statusContainer == null) return;
         for (var i = shown; i < _statusBadges.Count; i++) _statusBadges[i].Root.SetActive(false);
-        _statusContainer.gameObject.SetActive(shown > 0);
+        ApplyStatusVisibility();
+    }
+
+    private void ApplyStatusVisibility()
+    {
+        if (_statusContainer == null) return;
+        _statusContainer.gameObject.SetActive(!Dead && _shownStatusCount > 0);
         UpdateStatusContainerPosition();
     }
 
@@ -315,14 +324,21 @@ public class Health : LoggableBehaviour
 
     public void SetDelay(int? turns)
     {
-        if (Dead || !turns.HasValue || turns.Value <= 0)
+        _delayTurns = turns;
+        ApplyDelayBadgeState();
+    }
+
+    private void ApplyDelayBadgeState()
+    {
+        var active = !Dead && _delayTurns.HasValue;
+        if (!active)
         {
             if (_delayBadge != null) _delayBadge.SetActive(false);
             UpdateStatusContainerPosition();
             return;
         }
         EnsureDelayBadge();
-        _delayText.text = turns.Value.ToString();
+        _delayText.text = _delayTurns.Value < 0 ? "-" : _delayTurns.Value.ToString();
         _delayBadge.SetActive(true);
         LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)_delayBadge.transform);
         UpdateStatusContainerPosition();
